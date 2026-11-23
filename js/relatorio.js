@@ -1,0 +1,202 @@
+// ---------- montagem do relatório
+function exportPDF() {
+  const R = S.cur;
+  if (!R || !R.pcs) { status("Escolha um projeto (Calcular ou Avaliar manual) antes de exportar."); return; }
+  if (!R.ok && !confirm("Este projeto está marcado como inviável (" + R.reasons.join("; ") + "). Exportar assim mesmo?")) return;
+  const ctx = S.ctx, W = ctx.wind, C = ctx.cons, core = R.core, T = ctx.tgt;
+  const pdf = new PdfDoc(), M = 14, CW = 210 - 2 * M, YMAX = 297 - 15;
+  const pname = ((S.info && S.info.nome) || "").trim();
+  const date = new Date().toLocaleDateString("pt-BR");
+  const beff = core.b * 1e-3 - 2 * C.margin;
+  const lens = windLengths(R);
+  const kT = 1 / (1 + 0.00393 * (ctx.op.T - 20));
+  const ID = identity(), INF = S.info || {};
+  const BR = ID.c1, ACC = ID.c2, INK = "#1c2127", MUT = "#626a78", LINE = mixHex(BR, "#ffffff", 0.82);
+  const HEAD = mixHex(BR, "#ffffff", 0.88), HTXT = lum(ACC) > 0.55 ? mixHex(ACC, "#000000", 0.35) : ACC;
+  const logo = ID.logoJpg ? pdf.addJpeg(ID.logoJpg, ID.logoW, ID.logoH, ID.logoA, ID.logoAz) : null;
+  const code = (INF.codigo || "").trim(), rev = (INF.rev || "").trim();
+  let y = 0;
+  const newPage = () => {
+    pdf.page();
+    pdf.rect(0, 0, 210, 20, { fill: BR });
+    pdf.rect(0, 20, 210, 1.2, { fill: ACC });
+    let tx = M;
+    if (logo) {
+      const lh = 12, lw = Math.min(36, lh * ID.logoW / ID.logoH);
+      if (ID.logoBox) pdf.rect(M - 1.5, 4 - 1.5, lw + 3, lh + 3, { fill: "#ffffff" });
+      pdf.image(logo, M, 4, lw, lh);
+      tx = M + lw + 6;
+    }
+    const ttl = "Relatório de produção – Transformador / Indutor";
+    let ts = 13;
+    while (ts > 8.5 && tx + pdf.tw(ttl, ts, true) > 210 - M) ts -= 0.25;
+    pdf.text(tx, 9, ttl, { size: ts, bold: true, color: "#ffffff" });
+    pdf.text(tx, 14.6, ID.org || "", { size: 8.5, color: mixHex(ACC, "#ffffff", 0.45) });
+    y = 27;
+  };
+  const need = (h) => { if (y + h > YMAX) newPage(); };
+  const h2 = (t) => { need(14); y += 2; pdf.rect(M, y, 1.4, 5.6, { fill: ACC }); pdf.text(M + 3.4, y + 4.3, t, { size: 11, bold: true, color: BR }); pdf.line(M, y + 6.6, M + CW, y + 6.6, { stroke: mixHex(BR, "#ffffff", 0.7), lw: 0.25 }); y += 10; };
+  const para = (t, o = {}) => { const sz = o.size || 8.5; pdf.wrap(t, CW, sz, o.bold).forEach((l) => { need(sz * 0.45); pdf.text(M, y + sz * 0.35, l, { size: sz, color: o.color || INK, bold: o.bold }); y += sz * 0.45; }); y += 1; };
+  // tabela: cols = [{t, w, al}], rows = [[...]]; células podem ser {v, bold, color, fill}
+  const table = (cols, rows, o = {}) => {
+    const sz = o.size || 8, lh = sz * 0.41, pad = 1.0, dc = o.dotCol || 0;
+    const xs = []; let xx = M; cols.forEach((c) => { xs.push(xx); xx += c.w; });
+    const head = () => {
+      const hl = cols.map((c) => pdf.wrap(c.t, c.w - 2 * pad, sz, true));
+      const hh = Math.max(...hl.map((l) => l.length)) * lh + 2 * pad;
+      need(hh + lh + 2 * pad);
+      pdf.rect(M, y, CW, hh, { fill: HEAD });
+      hl.forEach((ls, j) => ls.forEach((l, k) => pdf.text(cols[j].al === "r" ? xs[j] + cols[j].w - pad : cols[j].al === "c" ? xs[j] + cols[j].w / 2 : xs[j] + pad, y + pad + (k + 0.8) * lh, l, { size: sz, bold: true, color: BR, align: cols[j].al === "r" ? "right" : cols[j].al === "c" ? "center" : "left" })));
+      y += hh;
+    };
+    head();
+    rows.forEach((r) => {
+      const cells = r.map((c) => (c !== null && typeof c === "object" ? c : { v: c }));
+      const ls = cells.map((c, j) => pdf.wrap(c.v === undefined || c.v === null ? "" : String(c.v), cols[j].w - 2 * pad - (r._dot && j === dc ? 3.4 : 0), sz, !!c.bold));
+      const rh = Math.max(o.minH || 0, Math.max(...ls.map((l) => l.length)) * lh + 2 * pad);
+      if (y + rh > YMAX) { newPage(); head(); }
+      cells.forEach((c, j) => { if (c.fill) pdf.rect(xs[j], y, cols[j].w, rh, { fill: c.fill }); });
+      ls.forEach((l, j) => l.forEach((t, k) => {
+        const al = cols[j].al, x = al === "r" ? xs[j] + cols[j].w - pad : al === "c" ? xs[j] + cols[j].w / 2 : xs[j] + pad + (r._dot && j === dc ? 3.4 : 0);
+        pdf.text(x, y + pad + (k + 0.8) * lh, t, { size: sz, bold: !!cells[j].bold, color: cells[j].color || INK, align: al === "r" ? "right" : al === "c" ? "center" : "left" });
+      }));
+      if (r._dot) pdf.circle(xs[dc] + pad + 1.1, y + pad + 0.55 * lh, 1.1, { fill: r._dot });
+      pdf.line(M, y + rh, M + CW, y + rh, { stroke: LINE, lw: 0.15 });
+      y += rh;
+    });
+    y += 3;
+  };
+  const kv = (pairs) => {
+    // duas colunas de pares rótulo/valor
+    const half = Math.ceil(pairs.length / 2), cw = CW / 2, sz = 8.3, lh = 4.4;
+    need(half * lh + 2);
+    pairs.forEach(([a, b], i) => {
+      const col = i < half ? 0 : 1, row = i < half ? i : i - half, x = M + col * cw, yy = y + row * lh + 3.2;
+      pdf.text(x, yy, a, { size: sz, color: MUT });
+      let vs = sz;
+      while (vs > 6 && pdf.tw(a, sz) + pdf.tw(b, vs, true) + 2 > cw - 4) vs -= 0.2;
+      pdf.text(x + cw - 4, yy, b, { size: vs, bold: true, align: "right" });
+      pdf.line(x, yy + 1.2, x + cw - 4, yy + 1.2, { stroke: mixHex(BR, "#ffffff", 0.9), lw: 0.12 });
+    });
+    y += half * lh + 4;
+  };
+
+  // ---------------- página 1
+  newPage();
+  // carimbo: campos vazios ficam em branco para preencher à mão
+  const cells = [
+    ["Projeto", pname], ["Cliente / aplicação", INF.cliente], ["Código do item", code], ["Revisão", rev],
+    ["Projetista", INF.projetista], ["E-mail / contato", INF.email], ["Emissão", date], ["Núcleo / espiras", `${core.n} · ${R.d.N.join(":")}`],
+  ];
+  const cw4 = [CW * 0.3, CW * 0.3, CW * 0.22, CW * 0.18], rh4 = 10.5;
+  pdf.rect(M, y, CW, rh4 * 2, { stroke: mixHex(BR, "#ffffff", 0.45), lw: 0.35 });
+  cells.forEach(([lab, val], i) => {
+    const r = Math.floor(i / 4), c = i % 4, x = M + cw4.slice(0, c).reduce((a, b) => a + b, 0), yy = y + r * rh4;
+    if (c > 0) pdf.line(x, yy, x, yy + rh4, { stroke: mixHex(BR, "#ffffff", 0.7), lw: 0.2 });
+    if (r > 0 && c === 0) pdf.line(M, yy, M + CW, yy, { stroke: mixHex(BR, "#ffffff", 0.7), lw: 0.2 });
+    pdf.text(x + 1.8, yy + 3.4, lab.toUpperCase(), { size: 6.3, color: MUT });
+    const v = String(val || "").trim();
+    if (v) { let vs = 9.5; while (vs > 6.5 && pdf.tw(v, vs, true) > cw4[c] - 3.6) vs -= 0.25; pdf.text(x + 1.8, yy + 8.3, v, { size: vs, bold: true, color: INK }); }
+  });
+  y += rh4 * 2 + 3;
+  if ((INF.obs || "").trim()) para("Observações: " + INF.obs.trim(), { size: 8.2 });
+  if (!R.ok) para("ATENÇÃO: projeto inviável pelos critérios de projeto — " + R.reasons.join("; ") + ".", { color: "#b91c1c", bold: true });
+
+  h2("1. Núcleo, entreferro e ponto de operação");
+  const g = R.ce.gap;
+  kv([
+    ["Núcleo / material", `${core.n} / ${R.mat.n}`],
+    [`Indutância (enr. ${W[0].name})`, `${fx(ctx.op.L * 1e6, 1)} µH a 10 kHz`],
+    ["AL resultante", `${fx(g.AL, 0)} nH/esp²`],
+    ["Entreferro (perna central)", `${fx(g.lg * 1e3, 2)} mm (sem espraiamento ${fx(g.lg0 * 1e3, 2)})`],
+    ["Ae · le · Ve", `${fx(core.Ae, 0)} mm² · ${fx(core.le, 1)} mm · ${fx(core.Ve, 0)} mm³`],
+    ["Carretel útil (larg. × alt.)", `${fx(core.b, 1)} × ${fx(core.h, 2)} mm, margem ${fx(C.margin * 1e3, 1)} mm`],
+    ["Frequência / temperatura", `${fx(ctx.op.f / 1e3, 1)} kHz / ${fx(ctx.op.T, 0)} °C`],
+    ["Bpk / ΔB", `${fx(R.ce.Bpk, 3)} T / ${fx(R.ce.dB, 3)} T (limite ${fx(T.Bmax, 2)} T)`],
+    ["Perdas: cobre + núcleo", `${fx(R.Pcu, 2)} + ${fx(R.Pcore, 2)} = ${fx(R.Ptot, 2)} W`],
+    ["Elevação de temperatura", `${fx(R.dT, 0)} °C (estimada)`],
+    ["Dispersão estimada", isFinite(R.Llk) ? `${fx(R.Llk * 1e6, 2)} µH (${fx(R.LlkPct, 2)}% de L)` : "—"],
+    ["Altura ocupada", `${fx(R.build * 1e3, 2)} de ${fx(core.h, 2)} mm (${fx(R.fill * 100, 0)}%)`],
+  ]);
+
+  h2("2. Corte da janela");
+  need(75);
+  const hs = svgToPdf(pdf, drawSection(R), M, y, CW);
+  y += hs + 2;
+  R.toks.forEach((t, i) => {
+    const pc = R.pcs[i];
+    need(4.2);
+    pdf.circle(M + 1.3, y + 1.7, 1.2, { fill: COLORS[t.w % COLORS.length] });
+    pdf.text(M + 4, y + 2.8, `${i + 1}. ${partName(R, i)}: ${t.T} esp. de ${pc.wire.label}${pc.wire.npar > 1 ? " (" + pc.wire.npar + " fios juntos)" : ""} em ${pc.layers.length} camada(s) [${pc.layers.join(" + ")}], máx. ${pc.tpl}/camada`, { size: 8 });
+    y += 4.2;
+  });
+  y += 2;
+
+  h2("3. Enrolamentos");
+  table([
+    { t: "Enrolamento", w: 26 }, { t: "N", w: 12, al: "r" }, { t: "Fio", w: 40 }, { t: "Irms (A)", w: 18, al: "r" }, { t: "J (A/mm²)", w: 18, al: "r" },
+    { t: "Rcc a 20 °C (mΩ)", w: 24, al: "r" }, { t: "Fr (CA/CC)", w: 18, al: "r" }, { t: "Pcu (mW)", w: CW - 156, al: "r" },
+  ], W.map((w, i) => { const r = [{ v: w.name, bold: true }, R.d.N[i], R.d.wires[i].label, fx(R.ws.sp[i].Irms, 3), fx(R.J[i], 2), fx(R.Rdc[i] * kT * 1e3, 0), fx(R.Fr[i], 2), fx(R.Pw[i] * 1e3, 0)]; r._dot = COLORS[i % COLORS.length]; return r; }));
+
+  // ---------------- página 2: produção
+  newPage();
+  h2("4. Esquema elétrico");
+  { const svg = diagramSVG(R), vb = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/), wd = 100, hd = vb ? (wd * +vb[2]) / +vb[1] : 40; need(hd + 4); svgToPdf(pdf, svg, M + (CW - wd) / 2, y, wd); y += hd + 3; }
+  h2("5. Sequência de bobinagem (do carretel para fora)");
+  const tapeT = C.ntape * C.ttape;
+  table([
+    { t: "Passo", w: 10, al: "c" }, { t: "Enrolamento", w: 27 }, { t: "Fio (fios juntos)", w: 26 }, { t: "Espiras", w: 12, al: "r" }, { t: "Espiras por camada", w: 22 },
+    { t: "Pinos (início – fim)", w: 18, al: "c" }, { t: "Espira média (mm)", w: 16, al: "r" }, { t: "Compr. por fio (m)", w: 16, al: "r" }, { t: "Depois do passo", w: CW - 147 },
+  ], R.toks.map((t, i) => {
+    const pc = R.pcs[i], L = lens[i];
+    const lay = pc.layers.join(" + ") + (C.fill === "even" && pc.layers.some((x) => x < pc.tpl) ? " (espaçadas)" : "");
+    const after = i < R.toks.length - 1 ? (C.ntape > 0 ? `fita ${C.ntape} × ${fx(C.ttape * 1e3, 2)} mm` : "—") : C.nout > 0 ? `fita ${C.nout} × ${fx(C.ttape * 1e3, 2)} mm (acabamento)` : "—";
+    const r = [{ v: String(i + 1), bold: true }, { v: partName(R, i), bold: true }, pc.wire.label, t.T, lay, pinosPasso(R, i).cell || "—", fx(L.Mavg * 1e3, 1), fx(L.len, 2), after];
+    r._dot = COLORS[t.w % COLORS.length];
+    return r;
+  }), { size: 7.8, dotCol: 1 });
+  para("Comece cada enrolamento pelo início (ponto • no esquema; pino de início, se informado) e mantenha o mesmo sentido de bobinagem em todos os passos. Partes do mesmo enrolamento ficam em série, no mesmo sentido: podem ser feitas com um único pedaço contínuo (some os comprimentos) ou terminadas em pinos e ligadas na placa. Fios em paralelo (n×) são enrolados juntos, lado a lado, sem cruzar. “Espaçadas”: camada incompleta, com as espiras distribuídas por toda a largura.", { size: 8, color: "#2e3a4f" });
+
+  h2("6. Materiais");
+  const mats = new Map();
+  R.toks.forEach((t, i) => {
+    const pc = R.pcs[i], ws = wireSpec(pc.wire, beff), L = lens[i];
+    const cut = (L.len + 2 * EXP_CFG.lead) * (1 + EXP_CFG.folga);
+    const m = mats.get(ws.key) || { name: ws.name, unit: ws.unit, wound: 0, cut: 0, pieces: [] };
+    m.wound += L.len * ws.per; m.cut += cut * ws.per;
+    m.pieces.push(`${ws.per} × ${fx(cut, 2)} m (passo ${i + 1})`);
+    mats.set(ws.key, m);
+  });
+  let tapeLen = 0;
+  const MLTin = core.MLT * 1e-3 - Math.PI * core.h * 1e-3;
+  R.toks.forEach((t, i) => { if (i < R.toks.length - 1) { const p = R.st.pos[i]; tapeLen += C.ntape * (MLTin + 2 * Math.PI * (p.x0 + p.bl + tapeT / 2)); } });
+  tapeLen += C.nout * (MLTin + 2 * Math.PI * R.build);
+  const mrows = [
+    [{ v: "Núcleo", bold: true }, `${core.n}, material ${R.mat.n} — 1 par; entreferro na perna central ≈ ${fx(g.lg * 1e3, 2)} mm (ou AL ≈ ${fx(g.AL, 0)} nH/esp²)`, "1 par"],
+    [{ v: "Carretel", bold: true }, `Carretel ${core.n} — largura útil ${fx(core.b, 1)} mm, altura útil ${fx(core.h, 2)} mm`, "1"],
+  ];
+  mats.forEach((m) => mrows.push([{ v: "Fio", bold: true }, `${m.name} — enrolado ${fx(m.wound, 2)} m; pedaços: ${m.pieces.join("; ")}`, { v: `${fx(m.cut, 2)} m`, bold: true }]));
+  if (C.ntape + C.nout > 0) mrows.push([{ v: "Fita", bold: true }, `Fita isolante (poliéster), largura ${fx(core.b, 1)} mm, ${fx(C.ttape * 1e3, 2)} mm de espessura — ${C.ntape} volta(s) entre passos e ${C.nout} de acabamento`, { v: `${fx(tapeLen * 1.2 * 1e3, 0)} mm`, bold: true }]);
+  table([{ t: "Item", w: 20 }, { t: "Especificação", w: CW - 48 }, { t: "Separar", w: 28, al: "r" }], mrows);
+  para(`Comprimentos calculados camada a camada pelo raio médio de cada camada. "Separar" inclui ${fx(EXP_CFG.lead * 1e3, 0)} mm de terminal em cada ponta e ${fx(EXP_CFG.folga * 100, 0)}% de folga; a fita inclui 20% de sobreposição.`, { size: 7.8, color: MUT });
+
+  if (R.flags.length) { h2("Observações do cálculo"); para(R.flags.join(" · "), { size: 7.8 }); }
+  // rodapé
+  const n = pdf.pages.length;
+  pdf.pages.forEach((p, i) => {
+    pdf.cur = p;
+    pdf.rect(M, 285.6, CW, 0.5, { fill: ACC });
+    pdf.text(M, 289.6, [ID.org, ID.unit].filter(Boolean).join(" · "), { size: 6.8, color: BR, bold: true });
+    pdf.text(M, 293, ID.contact || "", { size: 6.5, color: MUT });
+    pdf.text(210 - M, 289.6, `página ${i + 1} de ${n}`, { size: 7.5, bold: true, color: BR, align: "right" });
+    if (code || rev) pdf.text(210 - M, 293, `${code}${rev ? " rev. " + rev : ""}`, { size: 6.5, color: MUT, align: "right" });
+  });
+
+  const bytes = pdf.save();
+  const fname = `Producao_${((code ? code + "_" : "") + (pname || "trafo")).replace(/[^\w\-]+/g, "_")}${rev ? "_rev" + rev.replace(/[^\w\-]+/g, "") : ""}_${core.n.replace(/[^\w\-]+/g, "-")}_${R.d.N.join("-")}.pdf`;
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = fname; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  status(`Relatório exportado: ${fname}`);
+}

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Projeto de transformadores e indutores — GEDRE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span id="logoBox" class="logo" hidden><img id="logoImg" alt="logo"></span><span class="vsep"></span><div><h1>Projeto de transformadores e indutores</h1><div class="org" id="orgName"></div></div></div>
+  <button class="bs" id="bNew" title="Volta às entradas iniciais (o banco de núcleos é mantido)">Novo</button>
+  <label class="bs" title="Abrir um projeto salvo (.json)">Abrir<input type="file" id="fOpen" accept=".json,application/json" hidden></label>
+  <button class="bs" id="bSave" title="Salvar entradas e banco de núcleos em .json">Salvar</button>
+  <div class="sp"></div>
+  <button class="bs" id="bMan" title="Monta um projeto com o 1º núcleo/arranjo selecionado para editar à mão">Avaliar manual</button>
+  <button class="bp" id="bOpt">Calcular</button>
+  <button class="bs" id="bExp" title="Exporta o relatório de produção (PDF) do projeto selecionado: corte, sequência de bobinagem, comprimentos de fio, materiais e ensaios">Exportar PDF</button>
+</header>
+<nav class="tabs"><button data-t="proj" class="on">Projeto</button><button data-t="db">Tabelas</button><button data-t="model">Modelos e premissas</button><button data-t="ident">Identidade e relatório</button></nav>
+
+<section class="pane" id="p-proj">
+  <div class="wrap">
+    <aside id="inputs"></aside>
+    <main>
+      <div class="statusbar"><span id="status">Pronto.</span><div id="prog"></div></div>
+      <div id="results"></div>
+      <div id="detail"></div>
+    </main>
+  </div>
+</section>
+<section class="pane" id="p-db" hidden><div id="db"></div></section>
+<section class="pane" id="p-ident" hidden><div id="ident"></div></section>
+<section class="pane" id="p-model" hidden>
+<h2>O que a ferramenta faz</h2>
+<p>Para cada núcleo e material selecionados, varre o número de espiras do enrolamento de referência (mantendo as relações de espiras dentro da tolerância), os arranjos de intercalação e os fios candidatos de cada enrolamento. Descarta o que viola Bpk, J, entreferro máximo, altura da janela, ΔT e (se exigido) dispersão. Os viáveis são classificados por uma nota ponderada: <code>wP·P/Pmín + wL·Llk/Llkmín + wF·(1+F)/(1+Fmín) + wV·Ve/Vemín</code>. Cada critério é dividido pelo melhor valor entre os viáveis, então a nota é adimensional e <b>menor é melhor</b>; um projeto que fosse o melhor em tudo teria nota igual à soma dos pesos. A lista sai ordenada pela nota e o 1º é o escolhido.</p>
+<p><b>Fabricação (F)</b>: índice empírico, 0 = trivial. Soma +0,4 por fio extra em paralelo, +0,8 litz, +1,2 folha, +0,3 TIW (por enrolamento); +0,15 por porção extra de intercalação; +0,2 por porção que termina em camada parcial (&lt; 60%); +0,05 por camada; +0,5 por mm de entreferro acima de 1,5 mm; +0,3 se a janela passa de 95%. Na tabela, o tooltip de cada célula mostra as parcelas.</p>
+<h2>Correntes</h2>
+<p>Cada enrolamento recebe só Ipk e Irms. A forma de onda é deduzida da razão entre as duas:</p>
+<ul><li><b>Irms/Ipk ≤ 1/√3</b>: pulso triangular partindo de zero (flyback em DCM/BCM), com condução <code>d = 3·(Irms/Ipk)²</code>.</li>
+<li><b>Irms/Ipk &gt; 1/√3</b>: ondulação triangular simétrica sobre um nível contínuo (CCM), com <code>Idc</code> e <code>ΔI</code> resolvidos de <code>Irms² = Idc² + ΔI²/12</code> e <code>Ipk = Idc + ΔI/2</code>.</li></ul>
+<p>O espectro sai por série de Fourier até o harmônico escolhido; o resíduo acima dele entra no último harmônico (conservador). Na varredura de espiras, as correntes dos outros enrolamentos são reescaladas para conservar ampère-espiras.</p>
+<h2>Perdas no cobre</h2>
+<ul>
+<li>Dowell camada a camada: <code>Fr = Δ[G1·(m²+(m−1)²) − 4·G2·m(m−1)]</code>, com Δ = h/δ·√η (h = d·√(π/4), η = porosidade da camada), avaliado em cada harmônico.</li>
+<li><b>Dowell por porção</b> (padrão, o mesmo critério do otimizador do KP): o MMF parte de zero no início de cada porção. <b>1D com equilíbrio de A·esp</b>: usa o perfil de MMF da comutação (primário contra a soma dos secundários), que dá mais crédito à intercalação. No flyback os enrolamentos não conduzem juntos, então o segundo modo é otimista; o primeiro é a referência usual.</li>
+<li>Litz: cada camada vira √n subcamadas de fio elementar. Folha: h = espessura, η = 1, sem efeito de borda.</li>
+<li>Resistividade do cobre corrigida para a temperatura informada; MLT de cada porção no seu raio médio.</li>
+</ul>
+<h2>Dispersão</h2>
+<p>Modelo 1D: <code>Llk = µ0/b · ∫ (F(x)/I1)²·MLT(x) dx</code>, com F rampando dentro da altura de cobre equivalente de cada camada (área de cobre da camada ÷ largura) e constante no espaço do esmalte e das fitas. Os secundários e auxiliares devolvem as ampère-espiras do primário na proporção de N·Ipk. Para auxiliares de corrente quase nula, a contribuição é desprezível, mas a fita e a altura deles ainda afastam P de S.</p>
+<h2>Núcleo</h2>
+<ul>
+<li>Bpk = L·Ipk/(N·Ae) com Ipk do 1º enrolamento. Em pulso, ΔB = Bpk; em CCM, ΔB = L·ΔI/(N·Ae).</li>
+<li>Perdas pela iGSE a partir de Steinmetz ancorado em 100 kHz/200 mT a quente. Tempo de subida = condução do 1º enrolamento; tempo de descida = maior condução entre os secundários (sem secundário em pulso: o resto do período). Em CCM, subida e descida iguais (meio período cada), o que tende a subestimar a perda se a razão cíclica for muito assimétrica.</li>
+<li>Entreferro: <code>lg = F·µ0N²Ae/L − le/µr</code>, com espraiamento <code>F = 1 + lg/√Ae·ln(2G/lg)</code> (G ≈ largura do carretel + 1 mm), iterado.</li>
+<li>ΔT ≈ Rth·Ptot com <code>Rth ≈ 53·Ve^−0,54</code> (Ve em cm³), convecção natural; só para comparação.</li>
+</ul>
+<h2>Geometria</h2>
+<p>Espiras por camada = ⌊k·b_útil / largura axial do fio⌋, com fios em paralelo lado a lado. Os diâmetros de cobre e externos dos fios vêm da tabela fios.js (esmaltado grau 2, TIW e litz comerciais). A altura de cada porção é multiplicada pelo fator de abaulamento. Nos núcleos (nucleos.js), Ae, le, Ve, AN e lN são de datasheet; a largura b e a altura h do carretel foram estimadas (b·h = AN): meça o seu carretel e corrija a tabela.</p>
+<h2>Limites conhecidos</h2>
+<ul><li>Não modela perdas por espraiamento do entreferro nas camadas próximas (só alerta acima de 1,5 mm).</li><li>Isolação e distâncias de escoamento ficam a cargo das entradas de margem, fita e TIW: a ferramenta não verifica norma.</li><li>Um único ponto de operação por vez: use o pior caso de perdas e coloque como Ipk do 1º enrolamento o pico que deve respeitar o Bmax.</li><li>As entradas ficam salvas neste navegador; use Salvar/Abrir para guardar cada projeto em .json (inclui o banco de núcleos e materiais).</li></ul>
+</section>
+<script src="nucleos.js"></script>
+<script src="materiais.js"></script>
+<script src="fios.js"></script>
+<script src="js/logo_gedre.js"></script>
+<script src="js/motor.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/interface.js"></script>
+<script src="js/identidade.js"></script>
+<script src="js/relatorio.js"></script>
+<script src="js/inicio.js"></script>
+<script src="js/dicas.js"></script>
+</body>
+</html>

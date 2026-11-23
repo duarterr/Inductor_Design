@@ -1,0 +1,15 @@
+window.addEventListener("DOMContentLoaded", () => {
+  applyTheme();
+  applySnap(store.get("magd_state"));
+  $("#bSave").addEventListener("click", saveFile);
+  $("#fOpen").addEventListener("change", (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ""; });
+  $("#bNew").addEventListener("click", resetAll);
+  document.addEventListener("input", (e) => { if (e.target.closest("#inputs")) autosave(); });
+  document.addEventListener("change", (e) => { if (e.target.closest("#inputs")) autosave(); });
+  $("#bOpt").addEventListener("click", runOpt);
+  $("#bMan").addEventListener("click", evalManual);
+  $("#bExp").addEventListener("click", exportPDF);
+  $("#bExp").disabled = true;
+  document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => tab(b.dataset.t)));
+  renderInputs(); renderResults();
+});
