@@ -1,8 +1,16 @@
+/* ===================================================================
+   Estilo da ferramenta (tons de azul GEDRE). As cores de marca (--brand, --acc…)
+   são definidas em js/ui/identidade.js (applyTheme) a partir da identidade GEDRE.
+   =================================================================== */
+/* cores base e tipografia */
 :root{--bg:#f3f4f6;--pan:#fff;--ink:#1c2127;--mut:#6b7079;--line:#e1e3e8;--brand:#13294b;--brand2:#2b3e5d;--brand3:#465673;--accf:#5b8fd9;--acc:#2f5fa8;--acc2:#244a85;--acc-ink:#1c2127;--sel:#e8f0fb}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 "IBM Plex Sans",system-ui,sans-serif}
 .mono,input[type=number],pre,.kv{font-family:"IBM Plex Mono",ui-monospace,monospace}
-header{display:flex;align-items:center;gap:14px;padding:8px 18px;background:var(--brand);border-bottom:3px solid var(--accf);color:#f3f6fb;position:sticky;top:0;z-index:5;flex-wrap:nowrap}
+/* cabeçalho (faixa azul com logo, título e botões) */
+header{display:flex;align-items:center;gap:14px;padding:8px 18px;background:var(--brand);border-bottom:3px solid var(--accf);color:#f3f6fb;flex-wrap:nowrap}
+/* cabeçalho + abas fixos no topo durante a rolagem */
+.topbar{position:sticky;top:0;z-index:5}
 header h1{font-size:15px;font-weight:600;margin:0;letter-spacing:.2px}
 header h1 span{color:var(--accf);font-weight:500}
 .brand{display:flex;align-items:center;gap:12px}.brand .org{font-size:11.5px;color:var(--accf);opacity:.95;margin-top:1px}
@@ -10,14 +18,18 @@ header h1 span{color:var(--accf);font-weight:500}
 header .pn{background:var(--brand2);color:#f3f6fb;border:1px solid var(--brand3);border-radius:6px;padding:5px 8px;font:inherit;width:180px}
 header select{background:var(--brand2);color:#f3f6fb;border:1px solid var(--brand3);border-radius:6px;padding:5px 8px;font:inherit}
 header .sp{flex:1}
+/* botões: principal (bp, Calcular) e secundários do cabeçalho (bs) */
 button{font:inherit;cursor:pointer}
 .bp{background:var(--accf);color:var(--acc-ink);border:0;border-radius:6px;padding:7px 16px;font-weight:600}
 .bp:hover{filter:brightness(.92)} .bp:disabled{opacity:.5;cursor:wait}
+.bp.cancel{background:#dc2626;color:#fff}
 .bs:disabled{opacity:.45;cursor:not-allowed}
 .bs{background:transparent;color:#f3f6fb;border:1px solid #5a616b;border-radius:6px;padding:6px 12px}
+/* abas */
 .tabs{display:flex;gap:2px;padding:0 18px;background:var(--brand2)}
 .tabs button{background:none;border:0;color:#c9cfda;padding:8px 14px;border-bottom:2px solid transparent}
 .tabs button.on{color:#fff;border-bottom-color:var(--accf)}
+/* layout da aba Projeto: coluna de entradas (fixa na rolagem) + resultados; cards recolhíveis das entradas */
 .wrap{display:grid;grid-template-columns:minmax(400px,470px) 1fr;gap:14px;padding:14px 18px;align-items:start}
 @media (max-width:1100px){.wrap{grid-template-columns:1fr}}
 #inputs{position:sticky;top:96px;max-height:calc(100vh - 110px);overflow:auto;padding-right:4px}
@@ -25,6 +37,7 @@ button{font:inherit;cursor:pointer}
 .sec>summary{padding:8px 12px;font-weight:600;cursor:pointer;list-style:none}
 .sec>summary::before{content:"▸ ";color:var(--mut)} .sec[open]>summary::before{content:"▾ "}
 .secb{padding:2px 12px 12px}
+/* grades de campos: rótulo, caixa e unidade */
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
 .span2{grid-column:span 2}
 .fld{display:flex;align-items:center;gap:6px;min-width:0}
@@ -37,6 +50,7 @@ input[type=number]{width:74px;text-align:right}
 input.n3{width:52px} input.n4{width:64px} input.wide{width:100%;min-width:180px} input.nm{width:56px}
 input.err,textarea.err{border-color:#dc2626;background:#fef2f2}
 textarea{width:100%;margin-top:6px;font-family:"IBM Plex Mono",monospace;font-size:12px}
+/* caixas de marcar, subtítulos, chips de seleção (núcleos, materiais, litz, arranjos), botões-link e controles deslizantes */
 .chk{display:flex;align-items:center;gap:6px;margin-top:6px}
 .sub{margin:10px 0 4px;font-weight:600;font-size:12px;color:#2e3a4f}
 .chips{display:flex;flex-wrap:wrap;gap:4px}
@@ -47,6 +61,7 @@ textarea{width:100%;margin-top:6px;font-family:"IBM Plex Mono",monospace;font-si
 .lk{background:none;border:0;color:var(--acc);padding:0 4px;font-size:12px;text-decoration:underline}
 .rng{display:grid;grid-template-columns:110px 1fr 40px;align-items:center;gap:8px}
 .rng b{font-family:"IBM Plex Mono",monospace;font-weight:500;text-align:right}
+/* cards de enrolamento (borda na cor do enrolamento), linhas internas e tabela de fios */
 .wlist{display:grid;gap:6px}
 .wbox{border:1px solid #e3e8f0;border-left:4px solid;border-radius:6px;padding:5px 8px;display:grid;gap:4px}
 .wr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -61,6 +76,7 @@ textarea{width:100%;margin-top:6px;font-family:"IBM Plex Mono",monospace;font-si
 .irms{font-family:"IBM Plex Mono",monospace;font-size:11px;color:#4b5058}
 .irms small{color:var(--mut)}
 .allow{white-space:normal;max-width:120px}
+/* pequenos elementos: marcador de cor, botão ×, botões secundários, linhas, textos auxiliares */
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
 .x{background:none;border:0;color:#9ca3af;font-size:15px;line-height:1;padding:0 4px} .x:hover{color:#dc2626}
 .sm{background:#fff;border:1px solid #ccd3de;border-radius:5px;padding:3px 10px;font-size:12px}
@@ -68,49 +84,63 @@ textarea{width:100%;margin-top:6px;font-family:"IBM Plex Mono",monospace;font-si
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}
 .muted{color:var(--mut);font-size:12px}
 .note{font-size:12px;color:#2b3e5d;background:#eef3fb;border:1px solid #cfdcf0;border-radius:8px;padding:8px 10px;margin-bottom:10px}
+/* barra de status com progresso, cards e estado vazio */
 .statusbar{background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:10px;position:relative;overflow:hidden}
 #prog{position:absolute;left:0;bottom:0;height:3px;background:var(--accf);width:0;transition:width .15s}
 .card{background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:12px;min-width:0}
 .ch{display:flex;align-items:baseline;gap:6px;margin-bottom:6px;flex-wrap:wrap}
 .ch .sm{margin-left:auto}
 .empty{background:var(--pan);border:1px dashed #c3cbd8;border-radius:8px;padding:22px;color:var(--mut)}
-.pareto,.mmf{display:block;max-width:100%;height:auto}.sect{width:100%;max-width:860px;height:auto;display:block}
+/* gráficos SVG (Pareto, MMF, ocupação na placa): grade e textos de eixo */
+.pareto,.mmf,.fp{display:block;max-width:100%;height:auto;margin:0 auto}
+.fpd{font:500 10.5px "IBM Plex Mono",monospace;fill:#1c2127}.sect{width:100%;max-width:860px;height:auto;display:block;margin:0 auto}
 .pareto .pt{cursor:pointer} .pareto .pt:hover{stroke:#111;stroke-width:1.2}
 .grid{stroke:#e6eaf0;stroke-width:1} .ax{font:10px "IBM Plex Mono",monospace;fill:#6b7079} .axl{font:11px "IBM Plex Sans",sans-serif;fill:#4b5058}
+/* tabela de resultados (rolagem própria, cabeçalho fixo, linha selecionada) */
 .tblw{overflow:auto;max-height:440px}
 .rt{border-collapse:collapse;width:100%;font-size:12px}
 .rt th{position:sticky;top:0;background:#f2f5f9;text-align:left;font-weight:500;color:#4b5058;padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
 .rt th.s{cursor:pointer} .rt th.on{color:var(--acc2)}
 .rt td{padding:4px 6px;border-bottom:1px solid #eceff4;white-space:nowrap}
 .rt tr{cursor:pointer} .rt tr:hover td{background:#f6f8fb} .rt tr.sel td{background:var(--sel)}
+.rt tr.cmp:not(.sel) td{background:#f4f8ff}
+.rt th.cmp,.rt td.cmp{width:28px;min-width:28px;text-align:center;padding-left:3px;padding-right:3px}
+.rt td.cmp input{margin:0;accent-color:var(--acc)}
 .rt td.arr{white-space:normal;min-width:120px;font-size:11.5px} .rt td.wires{white-space:normal;font-size:11.5px;min-width:130px}
 .rt td.b{font-weight:600}
 .fam{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:5px}
+.comparebox{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.compare-scroll{overflow:auto}
+.compare{border-collapse:collapse;width:100%;font-size:12px}
+.compare th,.compare td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid #eceff4;min-width:110px}
+.compare thead th{background:#f2f5f9;color:#2e3a4f}
+.compare tbody th{font-weight:500;color:#4b5058;white-space:nowrap}
+.compare small{display:block;color:var(--mut);font-size:10.5px;font-weight:400;margin-top:2px}
+/* detalhe do projeto e títulos */
 #detail{margin-top:4px}
 .dh{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;background:var(--pan);border:1px solid var(--line);border-left:4px solid var(--accf);border-radius:8px;padding:10px 14px;margin-bottom:10px}
 .dt{color:var(--brand)}
 .sec>summary{color:var(--brand)}
 .card .ch b{color:var(--brand)}
 .ff{flex-direction:column;align-items:stretch;gap:2px}.ff .fl{font-size:11.5px;color:var(--mut)}.ff input,.ff textarea{width:100%;min-width:0;margin:0}
-#p-ident{padding:14px 18px}.idg{display:grid;grid-template-columns:minmax(400px,640px) minmax(380px,1fr);gap:14px;align-items:start}@media (max-width:1000px){.idg{grid-template-columns:1fr}}
-.idg .card .fld{margin-bottom:6px}.idg .row .ff{flex:1}
-.logoed{border:1px dashed #cfd3da;border-radius:8px;padding:12px;display:flex;justify-content:center;background:#fafbfc;margin-bottom:8px}.logoed img{max-height:90px;max-width:100%}
-.idg input[type=color]{width:100%;height:32px;padding:2px;border:1px solid #ccd3de;border-radius:5px;background:#fff}
-.pv{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff;font-family:Helvetica,Arial,sans-serif}
-.pvband{display:flex;align-items:center;gap:12px;padding:10px 14px;color:#fff}.pvlogo{display:inline-flex;height:44px;align-items:center}.pvlogo.plate{background:#fff;border-radius:3px;padding:3px 6px}.pvlogo img{max-height:38px;max-width:130px}.pvlogo.empty{color:#9aa0a8;font-size:11px;width:80px;justify-content:center}
-.pvt{font-weight:700;font-size:15px}.pvo{font-size:11.5px}.pvr{margin-left:auto;text-align:right;font-size:11.5px}.pvr b{font-size:13px}
-.pvh{margin:14px;padding:2px 0 4px 8px;font-weight:700;font-size:14px;border-bottom:1px solid #e1e3e8}
-.pvf{margin:60px 14px 10px;padding-top:4px;font-size:10.5px;color:#6b7079}
+/* aba Prévia do relatório: linha de informação e quadro do PDF */
+#p-ident{padding:14px 18px}
+.pvbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}.pvbar .warn{color:#b91c1c}
+.pvframe{display:block;width:100%;border:1px solid var(--line);border-radius:8px;background:#525659}
 .dt{font-size:17px;font-weight:600}
+/* indicadores (kpi): mantidos para uso futuro */
 .kpis{display:flex;gap:6px;flex-wrap:wrap}
 .kpi{border:1px solid var(--line);border-radius:6px;padding:4px 10px;min-width:96px}
 .kt{font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}
 .kv{font-size:15px;font-weight:500}
 .ks{font-size:10.5px;color:var(--mut)}
-.bad{color:#b91c1c;font-weight:500;max-width:520px}
+/* aviso de projeto inviável e lista de alertas */
+.bad{color:#b91c1c;font-weight:500;background:#fdeeee;border:1px solid #f1c4c4;border-radius:8px;padding:8px 12px;margin-bottom:10px}
 .flags{margin:0 0 10px;padding:8px 12px 8px 28px;background:#eef3fb;border:1px solid #c7d6ee;border-radius:8px;color:#24406e;font-size:12px}
+/* grade de cards do detalhe: duas colunas em telas largas, uma em telas estreitas */
 .dg{display:grid;grid-template-columns:1.25fr 1fr;gap:12px}
 @media (max-width:1400px){.dg{grid-template-columns:1fr}}
+/* corte da janela (SVG): núcleo, janela, entreferro, carretel e fita; legenda, tabelas do detalhe, folha de bobinagem, editor */
 .sect .core{fill:#8d9299} .sect .win{fill:#fff} .sect .gap{fill:#fff;stroke:#dc2626;stroke-width:.6}
 .sect .bob{fill:#dfe6f0} .sect .tape{fill:#7fb3d5;fill-opacity:.85}
 .gapt{font:9px "IBM Plex Mono";fill:#b91c1c} .pl{font:600 11px "IBM Plex Sans"}
@@ -123,19 +153,42 @@ textarea{width:100%;margin-top:6px;font-family:"IBM Plex Mono",monospace;font-si
 .ed .row .fld .fl{flex:none} .ed .mt{width:auto} .ed .mt td{padding:3px 10px 3px 4px} .arrf{flex:1} .arrf input{flex:1}
 .dbt input[type=text]{width:90px} .dbt input[type=number]{width:80px}
 .pad{padding:6px}
+/* aba Modelos e premissas */
 #p-model{max-width:900px;padding:18px}
 #p-model h2{font-size:15px;margin:18px 0 6px} #p-model p,#p-model li{font-size:13px;color:#2f343b}
 #p-model code{font-family:"IBM Plex Mono",monospace;font-size:12px;background:#e8edf4;padding:0 4px;border-radius:3px}
 #p-db{padding:14px 18px}
 input.pin{width:52px;text-align:center}
-.diag{width:100%;height:auto;display:block;max-width:560px}
+/* esquema elétrico */
+.diag{width:100%;height:auto;display:block;max-width:560px;margin:0 auto}
 .diag .dt1{font:600 13px "IBM Plex Sans",sans-serif}.diag .dt2{font:11.5px "IBM Plex Sans",sans-serif;fill:#2e3a4f}.diag .dpin{font:10.5px "IBM Plex Mono",monospace;fill:#2e3a4f}
+/* aba Tabelas: formulários de inclusão e linhas acrescentadas pelo usuário */
 .addf{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
 .addg{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px 10px;margin:4px 0 6px}
 .addg input[type=number],.addg input[type=text],.addg select{width:100%}
 .dbt tr.usr td{background:#eef3fb}
 .card .ch .sm{margin-left:auto}
 .fmsg{color:#b91c1c}
+
+/* popup da forma de onda de corrente */
+.wave-btn{padding:2px 8px;color:var(--acc2);font-size:11px}
+.wave-dialog{width:min(620px,calc(100vw - 24px));max-width:620px;max-height:calc(100vh - 24px);padding:0;border:1px solid var(--line);border-radius:12px;background:var(--pan);color:var(--ink);box-shadow:0 18px 55px #0f172a40}
+.wave-dialog::backdrop{background:#0f172a80}
+.wave-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 18px 10px;border-bottom:1px solid var(--line)}
+.wave-head b{font-size:15px;color:var(--brand)}
+.wave-head .muted{margin-top:2px}
+.wave-close{font-size:22px;padding:0 5px}
+.wave-body{padding:12px 18px 16px}
+.wave-chart{width:100%;overflow:hidden;border:1px solid var(--line);border-radius:7px;background:#fff}
+.wave-plot{display:block;width:100%;height:auto}
+.wave-grid{stroke:#e8ecf2;stroke-width:1}
+.wave-axis-line{stroke:#9ca3af;stroke-width:1}
+.wave-axis{font:10px "IBM Plex Mono",monospace;fill:#6b7079}
+.wave-label{font:11px "IBM Plex Sans",sans-serif;fill:#4b5058}
+.wave-model{fill:none;stroke:#2f5fa8;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+.wave-values,.wave-note,.wave-warning{font-size:12px;margin:10px 0 0}
+.wave-note{padding:8px 10px;background:#eef3fb;border:1px solid #cfdcf0;border-radius:7px;color:#24406e}
+.wave-warning{color:#b91c1c}
 
 /* cabeçalho em uma linha: o título encolhe, os botões não quebram */
 header .brand{min-width:0;flex:0 1 auto;overflow:hidden}
@@ -146,6 +199,22 @@ header .sp{min-width:8px}
 @media (max-width:1150px){header h1{font-size:13.5px}}
 @media (max-width:900px){header .vsep,header .org{display:none} header{gap:8px;padding:8px 10px}}
 
+/* ajustes gerais: grade de uma coluna, busca, editor dentro do card da tabela, cards do detalhe com a imagem centrada */
 .g1{display:grid;grid-template-columns:1fr;gap:6px;margin-top:6px} .g1 .fld .fl{flex:0 0 110px}
 input[type=search]{width:300px;max-width:100%}
 .ed .mt td{white-space:nowrap}
+.edin{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.dg>.card{display:flex;flex-direction:column} .imgc{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;min-width:0}
+/* telas grandes: conteúdo com largura máxima, centrado (menos movimento de olhos e mouse) */
+:root{--maxw:1720px}
+header,.tabs{padding-left:max(18px,calc((100vw - var(--maxw))/2 + 18px));padding-right:max(18px,calc((100vw - var(--maxw))/2 + 18px))}
+.wrap,#p-db,#p-ident{max-width:var(--maxw);margin-left:auto;margin-right:auto}
+#p-model{margin-left:auto;margin-right:auto}
+/* campos que não se aplicam (ex.: um enrolamento só) */
+.off{opacity:.45;cursor:not-allowed}.off input,.off select{cursor:not-allowed}
+/* botão de remover enrolamento: no canto direito do card, maior */
+.wbox{position:relative;padding-right:40px}
+.wbox>.wdel{position:absolute;top:4px;right:4px;width:30px;height:30px;font-size:24px;line-height:28px;padding:0;border-radius:6px;text-align:center}
+.wbox>.wdel:hover{background:#fdeeee;color:#dc2626}
+/* aba Modelos e premissas: lista de referências */
+#p-model .refs li{font-size:12.5px;margin-bottom:4px;color:#2f343b}

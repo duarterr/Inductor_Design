@@ -1,0 +1,80 @@
+// ===================================================================
+//  Avaliação completa de um projeto: junta todos os modelos, verifica as
+//  restrições (motivos de inviabilidade) e gera os alertas
+//  d = { ci, mi, N:[], arr:[{w,k}], wires:[fio por enrolamento] }
+// ===================================================================
+class AvaliadorProjeto {
+  // projeto d → resultado R com perdas, dispersão, núcleo, ocupação, alertas e motivos de inviabilidade
+  avaliar(d, ctx) {
+    const M = MODELOS;
+    const core = ctx.cores[d.ci], mat = ctx.mats[d.mi], C = ctx.cons, W = ctx.wind.length;
+    const beff = core.b * 1e-3 - 2 * C.margin;
+    const ws = M.formaOnda.correntesPara(ctx, d.N);
+    const toks = M.arranjos.dividirEspiras(d.arr, d.N);
+    const R = { d, core, mat, ok: true, reasons: [], flags: [], ws };
+    if (!toks) { R.ok = false; R.reasons.push("arranjo inválido"); return R; }
+    if (beff <= 0) { R.ok = false; R.reasons.push("margem maior que o carretel"); return R; }
+    let Fb = 0;
+    const pcs = [];
+    for (let i = 0; i < toks.length; i++) {
+      const w = toks[i].w;
+      const pc = M.bobinagem.porcao(d.wires[w], toks[i].T, beff, Fb, ws.s[w], ws.sp[w], C, ctx, true);
+      if (!pc) { R.ok = false; R.reasons.push(`${ctx.wind[w].name}: fio mais largo que o carretel`); return R; }
+      pcs.push(pc); Fb = pc.FbEnd;
+    }
+    const st = M.bobinagem.empilhar(core, toks, pcs, C, W);
+    const ce = M.nucleo.avaliar(core, mat, d.N[0], ctx);
+    R.toks = toks; R.pcs = pcs; R.st = st; R.ce = ce;
+    R.Pw = st.Pw; R.Pcu = st.Pw.reduce((a, b) => a + b, 0);
+    R.Pcore = ce.Pcore; R.Ptot = R.Pcu + R.Pcore;
+    R.Rth = M.termico.rth(core); R.dT = M.termico.elevacao(core, R.Ptot);
+    R.Llk = ws.hasSec ? M.dispersao.indutancia(core, st.LI) : NaN;
+    R.LlkPct = (R.Llk / ctx.op.L) * 100;
+    R.build = st.build; R.fill = st.build / (core.h * 1e-3);
+    R.Ve = M.volume.volume(core, R);
+    R.fp = M.footprint.dimensoes(core, ctx.cores); R.Afp = R.fp.area;
+    R.J = d.wires.map((w, i) => {
+      const pc = pcs.find((p, k) => toks[k].w === i);
+      return ws.sp[i].Irms / (pc ? pc.Acu : w.Acu) / 1e6;
+    });
+    // resistências equivalentes por enrolamento
+    R.Rdc = new Array(W).fill(0); R.Fr = new Array(W).fill(1);
+    pcs.forEach((pc, i) => { R.Rdc[toks[i].w] += ((ctx.rho * pc.layers.reduce((a, b) => a + b, 0)) / pc.Acu) * st.pos[i].M; });
+    for (let i = 0; i < W; i++) { const I = ws.sp[i].Irms; R.Fr[i] = I > 0 && R.Rdc[i] > 0 ? R.Pw[i] / (R.Rdc[i] * I * I) : 1; }
+    this.restricoes(R, ctx);
+    this.alertas(R, ctx);
+    R.manufWhy = [];
+    R.manuf = M.fabricacao.calcular(d, pcs, toks, ce.gap.lg, R.fill, W, R.manufWhy);
+    return R;
+  }
+
+  // motivos de inviabilidade (R.ok = false)
+  restricoes(R, ctx) {
+    const T = ctx.tgt, ce = R.ce, core = R.core;
+    if (ce.Bpk > T.Bmax * 1.0005) { R.ok = false; R.reasons.push(`Bpk ${ce.Bpk.toFixed(3)} T > ${T.Bmax} T`); }
+    if (!ce.gap.ok) { R.ok = false; R.reasons.push("L exige AL acima do núcleo sem entreferro"); }
+    else if (ce.gap.lg > T.gapMax * 1e-3) { R.ok = false; R.reasons.push(`entreferro ${(ce.gap.lg * 1e3).toFixed(2)} mm > ${T.gapMax} mm`); }
+    if (R.fill > 1.0001) { R.ok = false; R.reasons.push(`não cabe: altura ${(R.st.build * 1e3).toFixed(2)} de ${core.h} mm`); }
+    R.J.forEach((j, i) => { if (j > T.J * 1.0005) { R.ok = false; R.reasons.push(`${ctx.wind[i].name}: J = ${j.toFixed(1)} A/mm²`); } });
+    if (R.dT > T.dT) { R.ok = false; R.reasons.push(`ΔT ≈ ${R.dT.toFixed(0)} °C > ${T.dT} °C`); }
+    if (T.LlkReq && R.ws.hasSec && R.LlkPct > T.Llk) { R.ok = false; R.reasons.push(`dispersão ${R.LlkPct.toFixed(2)}% > ${T.Llk}%`); }
+  }
+
+  // alertas (não tornam o projeto inviável)
+  alertas(R, ctx) {
+    const T = ctx.tgt, C = ctx.cons, ce = R.ce, ws = R.ws, d = R.d;
+    if (ws.hasSec && R.LlkPct > T.Llk) R.flags.push(`dispersão ${R.LlkPct.toFixed(2)}% acima do alvo (${T.Llk}%)`);
+    if (ce.gap.ok && ce.gap.lg > 1.5e-3) R.flags.push("entreferro > 1,5 mm: espraiamento aquece as camadas próximas — afaste a 1ª camada ou distribua o entreferro");
+    R.pcs.forEach((pc, i) => {
+      const w = ctx.wind[R.toks[i].w];
+      if (pc.layers.length > 1 && C.fill === "full" && pc.layers[pc.layers.length - 1] < 0.6 * pc.tpl) R.flags.push(`${w.name}: última camada parcial (${pc.layers[pc.layers.length - 1]}/${pc.tpl}) — espaçar as espiras`);
+      if (pc.wire.kind !== "foil" && pc.wire.dcu > 2.2 * ctx.delta1) R.flags.push(`${w.name}: fio Ø${(pc.wire.dcu * 1e3).toFixed(2)} mm > 2,2·δ (${(ctx.delta1 * 1e3).toFixed(3)} mm)`);
+    });
+    if (R.fp.estimado) R.flags.push(`área na placa estimada pelo Ve (${R.core.n} sem placa X/Y na tabela de núcleos)`);
+    if (R.fill > 0.95 && R.fill <= 1) R.flags.push(`ocupação ${(R.fill * 100).toFixed(0)}% da altura — pouca folga para abaulamento e fita`);
+    if (ws.hasSec && !d.wires.some((w) => w.kind === "tiw") && C.margin <= 0) R.flags.push("sem fio triplo isolado nem margem: confirme a isolação P–S exigida");
+    const dev = d.N.map((n, i) => (i === 0 ? 0 : (d.N[0] / n) / (ctx.wind[0].N / ctx.wind[i].N) - 1));
+    R.ratioDev = dev;
+    dev.forEach((e, i) => { if (Math.abs(e) > 0.005) R.flags.push(`${ctx.wind[i].name}: relação N1/N desvia ${(e * 100).toFixed(1)}% da original`); });
+  }
+}

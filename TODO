@@ -1,0 +1,84 @@
+- A parcela CA da corrente é considerada no dimensionamento? Exemplo: Corrente CCM com pouco ripple, se fizer pelo efeito skin do rms, vai exigir litz, mas como parte CA é pouca, fio sólido talvez compense. Isso é levado em conta?
+  (OBS: o cobre já separa CC/harmônicos por Dowell; a parcela CA vem do espectro de Ipk/Irms.)
+
+- Colocar também no meu github.io
+- Commitar e push
+
+====================================================================
+FORMA DE ONDA / ENVOLTÓRIA  (1ª ABA = MODO DE PROJETO)
+====================================================================
+VISÃO: a 1ª aba do programa escolhe o MODO DE PROJETO.
+
+[ BÁSICO ]  um único ponto de operação (o de hoje):
+  - fsw fixa, Bpk, Irms por enrolamento. Onda HF de amplitude constante (CC-CC).
+
+[ AVANÇADO ]  inclui uma ENVOLTÓRIA de baixa frequência sobre a onda HF. Tipos:
+  - CA  ............. corrente bipolar (passa por negativo). Fluxo bipolar: laço maior
+                     de baixa frequência (ΔB grande em f_LF) + laços menores HF. Ex.:
+                     indutor/filtro de saída de inversor. O laço maior já pesa no núcleo.
+  - CC + ripple LF .. nível CC com ondulação de baixa frequência (ex.: barramento,
+                     indutor com ripple de 100/120 Hz). Unipolar, bias CC alto ~constante.
+  - CA retificado ... envoltória |sen| de PFC/retificador; pode ser DCM, BCM ou misto.
+                     (hoje há o 1º caso: |sen| com fsw fixo e ripple ∝ envoltória.)
+
+ESTADO ATUAL (já implementado, caso "CA retificado |sen|", fsw fixo):
+  - Operação → "Forma de onda": CC-CC (básico) ou "Envoltória de rede |sen|".
+  - No modo |sen|, Ipk/Irms são do ciclo de comutação na crista (pico da rede):
+    Bpk usa a crista; perda do núcleo integrada ao longo de |sen| (perdasNucleo via
+    ctx.env); espectro do cobre reescalado por rms(env)=1/√2 (formaOnda.envoltoria +
+    buildCtx). Agnóstico ao conversor (sem Vout). Interface comum de forma de onda.
+
+IDEAL (unificar entrada): tudo passa por um GERADOR DE ONDA que produz i(t) e dele
+  extrai os parâmetros que a ferramenta precisa (por enrolamento: Ipk/Irms da crista,
+  forma HF D1/D2, bias/laço LF, espectro). Duas portas para o mesmo gerador:
+  - WAVEFORM BUILDER paramétrico: a partir de poucos parâmetros (tipo de envoltória,
+    f_LF, nível CC, amplitude CA, ripple HF, duty, modo DCM/BCM/misto, fsw) gera o i(t)
+    de qualquer caso acima.
+  - IMPORTADOR DE CSV: lê tempo × corrente (de sim/medida) e reduz aos mesmos parâmetros.
+  Ambos são implementações da mesma interface; a redução i(t) → parâmetros é única.
+
+FUTURO (refinamentos, valem para todos os modos avançados):
+  * fsw variável ao longo da envoltória (BCM/CrM): hoje supõe fsw fixo. Exigiria laço
+    em φ com Dowell/perdas por ponto (ctx.env já traz as amostras de e(φ)).
+  * laço MAIOR de baixa frequência no núcleo (casos CA e CC+ripple): somar a perda do
+    laço LF (f_LF, ΔB_LF) às dos laços menores HF (loop-splitting / iGSE por laço).
+  * correção de bias CC no núcleo: curvas de perda são AC simétrico; em onda unipolar
+    (PFC, CC+ripple) isso subestima a perda. Precisa de dado com Hdc ou fator por laço.
+
+====================================================================
+NÚCLEOS E GEOMETRIAS — PENDÊNCIAS
+====================================================================
+
+REGRA GERAL (footprint por orientação do carretel):
+- Carretéis com versão HORIZONTAL e VERTICAL devem ser LINHAS SEPARADAS
+  na tabela de núcleos: a mesma geometria magnética (Ae, le, Ve, AN, lN,
+  b, h, tubo) mas placa X/Y e altura Z diferentes (deitado x em pé).
+  Nomear por orientação, ex.: "ATQ23.7/14.6 H" e "ATQ23.7/14.6 V".
+
+ATQ (Ouge) — JÁ ADICIONADO, mas refinar:
+- b, h, AN, lN, placa X/Y, altura Z e tubo A foram DERIVADOS da geometria
+  do núcleo (ATQ Core.pdf), NÃO dos desenhos dos carretéis. Reler
+  "ATQ Bobbin.pdf" e corrigir com os valores reais de bobinagem/footprint.
+- Separar por orientação do carretel (footprints diferentes):
+    Horizontais: ATQ2301, ATQ2304, ATQ2516, ATQ2520, ATQ2521, ATQ2522, ATQ2522A
+    Verticais:   ATQ2307, ATQ2310, ATQ2401
+  (hoje há 1 linha por tamanho, footprint quadrado aproximado = A×A, sem
+   distinguir H/V.)
+- 3 tamanhos têm Ae·le ≠ Ve no próprio datasheet Ouge (ATQ17/13, ATQ17/15.6
+  ~13%; ATQ23.7/13 ~5%): conferir contra a Ouge se forem usados.
+
+ED (Ouge) — NÃO ADICIONADO:
+- 28 tamanhos em 10 formas distintas (Fig 1-10). Datasheet com problemas:
+  colunas deslocadas, erros de digitação (ex.: ED25.8/11/36 Ae=16.032, deve
+  ser ~160), e linhas sem dados (ED18/12.6/9.4). Precisa derivação de janela
+  POR FORMA + leitura do carretel (ED BOBBIN.pdf). Separar H/V.
+
+EDR (Ouge) — NÃO ADICIONADO:
+- 30 tamanhos em 6 formas. Le/Ae/Ve limpos no datasheet. Cores baixo-perfil/
+  alongados, muitas variantes -B/-C/-D. Precisa derivação de janela por forma
+  + carretel (EDR BOBBIN(1).pdf). Separar H/V.
+
+ETD (Ouge) — PULADO (série padrão já coberta pelas linhas TDK ETD29-59):
+- Únicos tamanhos novos: ETD39/42 e ETD39/45 (ETD39 mais altos; le=103,4 mm).
+  Têm Ae/le/Ve idênticos entre si no datasheet (verificar antes de usar).
+  Adicionar só se forem necessários.

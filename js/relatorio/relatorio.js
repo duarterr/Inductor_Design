@@ -1,21 +1,32 @@
-// ---------- montagem do relatório
+// ---------- relatório de produção
+// exportar: monta e baixa o PDF do projeto selecionado
 function exportPDF() {
   const R = S.cur;
-  if (!R || !R.pcs) { status("Escolha um projeto (Calcular ou Avaliar manual) antes de exportar."); return; }
+  if (!R || !R.pcs) { status("Calcule e escolha um projeto antes de exportar."); return; }
   if (!R.ok && !confirm("Este projeto está marcado como inviável (" + R.reasons.join("; ") + "). Exportar assim mesmo?")) return;
+  const { bytes, fname } = montaRelatorio(R);
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = fname; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  status(`Relatório exportado: ${fname}`);
+}
+// monta o PDF do projeto R (usado no exportar e na prévia): { bytes, fname, pages }
+function montaRelatorio(R) {
   const ctx = S.ctx, W = ctx.wind, C = ctx.cons, core = R.core, T = ctx.tgt;
   const pdf = new PdfDoc(), M = 14, CW = 210 - 2 * M, YMAX = 297 - 15;
   const pname = ((S.info && S.info.nome) || "").trim();
   const date = new Date().toLocaleDateString("pt-BR");
   const beff = core.b * 1e-3 - 2 * C.margin;
-  const lens = windLengths(R);
-  const kT = 1 / (1 + 0.00393 * (ctx.op.T - 20));
+  const lens = MODELOS.comprimento.porPasso(R, C);
+  const kT = MODELOS.cobre.fator20(ctx.op.T);
   const ID = identity(), INF = S.info || {};
   const BR = ID.c1, ACC = ID.c2, INK = "#1c2127", MUT = "#626a78", LINE = mixHex(BR, "#ffffff", 0.82);
   const HEAD = mixHex(BR, "#ffffff", 0.88), HTXT = lum(ACC) > 0.55 ? mixHex(ACC, "#000000", 0.35) : ACC;
   const logo = ID.logoJpg ? pdf.addJpeg(ID.logoJpg, ID.logoW, ID.logoH, ID.logoA, ID.logoAz) : null;
   const code = (INF.codigo || "").trim(), rev = (INF.rev || "").trim();
   let y = 0;
+  // página nova com a faixa do cabeçalho (logo, título e instituição)
   const newPage = () => {
     pdf.page();
     pdf.rect(0, 0, 210, 20, { fill: BR });
@@ -34,8 +45,11 @@ function exportPDF() {
     pdf.text(tx, 14.6, ID.org || "", { size: 8.5, color: mixHex(ACC, "#ffffff", 0.45) });
     y = 27;
   };
+  // garante h mm livres na página; senão começa outra
   const need = (h) => { if (y + h > YMAX) newPage(); };
+  // título de seção, com filete de destaque
   const h2 = (t) => { need(14); y += 2; pdf.rect(M, y, 1.4, 5.6, { fill: ACC }); pdf.text(M + 3.4, y + 4.3, t, { size: 11, bold: true, color: BR }); pdf.line(M, y + 6.6, M + CW, y + 6.6, { stroke: mixHex(BR, "#ffffff", 0.7), lw: 0.25 }); y += 10; };
+  // parágrafo com quebra de linha automática
   const para = (t, o = {}) => { const sz = o.size || 8.5; pdf.wrap(t, CW, sz, o.bold).forEach((l) => { need(sz * 0.45); pdf.text(M, y + sz * 0.35, l, { size: sz, color: o.color || INK, bold: o.bold }); y += sz * 0.45; }); y += 1; };
   // tabela: cols = [{t, w, al}], rows = [[...]]; células podem ser {v, bold, color, fill}
   const table = (cols, rows, o = {}) => {
@@ -66,6 +80,7 @@ function exportPDF() {
     });
     y += 3;
   };
+  // pares rótulo/valor em duas colunas
   const kv = (pairs) => {
     // duas colunas de pares rótulo/valor
     const half = Math.ceil(pairs.length / 2), cw = CW / 2, sz = 8.3, lh = 4.4;
@@ -111,12 +126,14 @@ function exportPDF() {
     ["Entreferro (perna central)", `${fx(g.lg * 1e3, 2)} mm (sem espraiamento ${fx(g.lg0 * 1e3, 2)})`],
     ["Ae · le · Ve", `${fx(core.Ae, 0)} mm² · ${fx(core.le, 1)} mm · ${fx(core.Ve, 0)} mm³`],
     ["Carretel útil (larg. × alt.)", `${fx(core.b, 1)} × ${fx(core.h, 2)} mm, margem ${fx(C.margin * 1e3, 1)} mm`],
-    ["Frequência / temperatura", `${fx(ctx.op.f / 1e3, 1)} kHz / ${fx(ctx.op.T, 0)} °C`],
+    ["Frequência / T cobre / T núcleo", `${fx(ctx.op.f / 1e3, 1)} kHz / ${fx(ctx.op.T, 0)} / ${fx(ctx.op.Tcore, 0)} °C`],
+    ["Modelo de perdas no núcleo", R.ce.lossModel],
     ["Bpk / ΔB", `${fx(R.ce.Bpk, 3)} T / ${fx(R.ce.dB, 3)} T (limite ${fx(T.Bmax, 2)} T)`],
     ["Perdas: cobre + núcleo", `${fx(R.Pcu, 2)} + ${fx(R.Pcore, 2)} = ${fx(R.Ptot, 2)} W`],
     ["Elevação de temperatura", `${fx(R.dT, 0)} °C (estimada)`],
     ["Dispersão estimada", isFinite(R.Llk) ? `${fx(R.Llk * 1e6, 2)} µH (${fx(R.LlkPct, 2)}% de L)` : "—"],
     ["Altura ocupada", `${fx(R.build * 1e3, 2)} de ${fx(core.h, 2)} mm (${fx(R.fill * 100, 0)}%)`],
+    ["Ocupação (X × Y × Z)", `${fx(R.fp.x, 1)} × ${fx(R.fp.y, 1)} × ${fx(R.fp.z, 1)} mm, ${fx(R.Afp / 100, 1)} cm²${R.fp.estimado || R.fp.zEstimado ? " (estimada)" : ""}`],
   ]);
 
   h2("2. Corte da janela");
@@ -143,7 +160,6 @@ function exportPDF() {
   h2("4. Esquema elétrico");
   { const svg = diagramSVG(R), vb = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/), wd = 100, hd = vb ? (wd * +vb[2]) / +vb[1] : 40; need(hd + 4); svgToPdf(pdf, svg, M + (CW - wd) / 2, y, wd); y += hd + 3; }
   h2("5. Sequência de bobinagem (do carretel para fora)");
-  const tapeT = C.ntape * C.ttape;
   table([
     { t: "Passo", w: 10, al: "c" }, { t: "Enrolamento", w: 27 }, { t: "Fio (fios juntos)", w: 26 }, { t: "Espiras", w: 12, al: "r" }, { t: "Espiras por camada", w: 22 },
     { t: "Pinos (início – fim)", w: 18, al: "c" }, { t: "Espira média (mm)", w: 16, al: "r" }, { t: "Compr. por fio (m)", w: 16, al: "r" }, { t: "Depois do passo", w: CW - 147 },
@@ -167,10 +183,7 @@ function exportPDF() {
     m.pieces.push(`${ws.per} × ${fx(cut, 2)} m (passo ${i + 1})`);
     mats.set(ws.key, m);
   });
-  let tapeLen = 0;
-  const MLTin = core.MLT * 1e-3 - Math.PI * core.h * 1e-3;
-  R.toks.forEach((t, i) => { if (i < R.toks.length - 1) { const p = R.st.pos[i]; tapeLen += C.ntape * (MLTin + 2 * Math.PI * (p.x0 + p.bl + tapeT / 2)); } });
-  tapeLen += C.nout * (MLTin + 2 * Math.PI * R.build);
+  const tapeLen = MODELOS.comprimento.fita(R, C);
   const mrows = [
     [{ v: "Núcleo", bold: true }, `${core.n}, material ${R.mat.n} — 1 par; entreferro na perna central ≈ ${fx(g.lg * 1e3, 2)} mm (ou AL ≈ ${fx(g.AL, 0)} nH/esp²)`, "1 par"],
     [{ v: "Carretel", bold: true }, `Carretel ${core.n} — largura útil ${fx(core.b, 1)} mm, altura útil ${fx(core.h, 2)} mm`, "1"],
@@ -178,7 +191,7 @@ function exportPDF() {
   mats.forEach((m) => mrows.push([{ v: "Fio", bold: true }, `${m.name} — enrolado ${fx(m.wound, 2)} m; pedaços: ${m.pieces.join("; ")}`, { v: `${fx(m.cut, 2)} m`, bold: true }]));
   if (C.ntape + C.nout > 0) mrows.push([{ v: "Fita", bold: true }, `Fita isolante (poliéster), largura ${fx(core.b, 1)} mm, ${fx(C.ttape * 1e3, 2)} mm de espessura — ${C.ntape} volta(s) entre passos e ${C.nout} de acabamento`, { v: `${fx(tapeLen * 1.2 * 1e3, 0)} mm`, bold: true }]);
   table([{ t: "Item", w: 20 }, { t: "Especificação", w: CW - 48 }, { t: "Separar", w: 28, al: "r" }], mrows);
-  para(`Comprimentos calculados camada a camada pelo raio médio de cada camada. "Separar" inclui ${fx(EXP_CFG.lead * 1e3, 0)} mm de terminal em cada ponta e ${fx(EXP_CFG.folga * 100, 0)}% de folga; a fita inclui 20% de sobreposição.`, { size: 7.8, color: MUT });
+  para(`Comprimentos calculados camada a camada: cada espira contorna o tubo do carretel (medidas do datasheet) à altura do centro da sua camada, então as camadas internas são mais curtas que as externas. "Separar" inclui ${fx(EXP_CFG.lead * 1e3, 0)} mm de terminal em cada ponta e ${fx(EXP_CFG.folga * 100, 0)}% de folga; a fita inclui 20% de sobreposição.`, { size: 7.8, color: MUT });
 
   if (R.flags.length) { h2("Observações do cálculo"); para(R.flags.join(" · "), { size: 7.8 }); }
   // rodapé
@@ -192,11 +205,8 @@ function exportPDF() {
     if (code || rev) pdf.text(210 - M, 293, `${code}${rev ? " rev. " + rev : ""}`, { size: 6.5, color: MUT, align: "right" });
   });
 
+  // nome do arquivo: Producao_<código>_<projeto>_rev<rev>_<núcleo>_<espiras>.pdf
   const bytes = pdf.save();
   const fname = `Producao_${((code ? code + "_" : "") + (pname || "trafo")).replace(/[^\w\-]+/g, "_")}${rev ? "_rev" + rev.replace(/[^\w\-]+/g, "") : ""}_${core.n.replace(/[^\w\-]+/g, "-")}_${R.d.N.join("-")}.pdf`;
-  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-  const a = document.createElement("a");
-  a.href = url; a.download = fname; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-  status(`Relatório exportado: ${fname}`);
+  return { bytes, fname, pages: n };
 }

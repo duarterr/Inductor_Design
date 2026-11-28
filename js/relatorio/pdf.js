@@ -1,11 +1,20 @@
+// ===================================================================
+//  Gerador de PDF próprio (sem bibliotecas): páginas A4 com texto, retângulos, linhas,
+//  círculos, polígonos e imagens JPEG; e a conversão dos desenhos SVG da tela em PDF vetorial.
+//  Coordenadas em mm a partir do canto superior esquerdo da página.
+// ===================================================================
+// largura dos caracteres (em milésimos do tamanho da fonte) da Helvetica (F1) e Helvetica-Bold (F2),
+// do espaço (32) ao ÿ (255), para medir texto e quebrar linhas
 const PDF_W = { F1: [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,556,556,278,222,556,333,1000,556,556,333,1000,667,333,1000,278,611,278,278,222,222,333,333,350,556,1000,333,1000,500,333,944,278,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,556,556,333,556,537,278,333,556,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500], F2: [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,556,556,278,278,556,500,1000,556,556,333,1000,667,333,1000,278,611,278,278,278,278,500,500,350,556,1000,333,1000,556,333,944,278,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,556,556,333,611,556,278,333,556,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556] };
 
 // ===================================================================
 //  Exportar: relatório de produção em PDF (gerado no próprio navegador, sem bibliotecas)
 // ===================================================================
 const WINANSI_X = { "€": 128, "‚": 130, "ƒ": 131, "„": 132, "…": 133, "†": 134, "‡": 135, "ˆ": 136, "‰": 137, "Š": 138, "‹": 139, "Œ": 140, "Ž": 142, "‘": 145, "’": 146, "“": 147, "”": 148, "•": 149, "–": 150, "—": 151, "˜": 152, "™": 153, "š": 154, "›": 155, "œ": 156, "ž": 158, "Ÿ": 159 };
+// símbolos sem glifo nas fontes padrão: substituídos por texto equivalente
 const PDF_SUB = { "≈": "~", "≥": ">=", "≤": "<=", "→": "->", "←": "<-", "−": "-", "√": "raiz ", "η": "eta", "μ": "µ", "ρ": "rho", "π": "pi", "✓": "ok", "′": "'", "″": "\"", " ": " ", " ": " ", " ": " ", "₁": "1", "₂": "2" };
 const PDF_GREEK = { "Δ": "Delta ", "δ": "delta ", "Ω": "ohm" };
+// texto → bytes WinAnsi (o que não tem glifo vira substituto ou "?")
 function pdfEnc(s) {
   let out = "";
   for (const ch of String(s).normalize("NFC")) {
@@ -19,6 +28,7 @@ function pdfEnc(s) {
   }
   return out;
 }
+// cor CSS (#rgb, #rrggbb, white, black, none) → [r, g, b] de 0 a 1 (null = sem cor)
 function pdfColor(c) {
   if (!c) return null;
   c = String(c).trim().toLowerCase();
@@ -31,7 +41,9 @@ function pdfColor(c) {
   if (!m) return [0, 0, 0];
   return [parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255];
 }
+// documento PDF montado em memória; save() devolve os bytes do arquivo
 class PdfDoc {
+  // k = pontos PDF por mm; H e Wd = altura e largura da página A4 em mm
   constructor() { this.pages = []; this.gs = new Map(); this.imgs = []; this.H = 297; this.Wd = 210; this.k = 72 / 25.4; }
   // JPEG (dataURL) → XObject; devolve o nome
   addJpeg(dataURL, wpx, hpx, alphaB64, alphaZ) {
@@ -39,18 +51,25 @@ class PdfDoc {
     this.imgs.push({ bin, w: wpx, h: hpx, a: alphaB64 ? atob(alphaB64) : null, az: !!alphaZ });
     return "Im" + this.imgs.length;
   }
+  // desenha a imagem name (de addJpeg) no retângulo x, y, w, h (mm)
   image(name, x, y, w, h) { this.o(`q ${(w * this.k).toFixed(2)} 0 0 ${(h * this.k).toFixed(2)} ${this.X(x)} ${this.Y(y + h)} cm /${name} Do Q`); }
+  // começa uma página nova; os desenhos seguintes vão para ela
   page() { this.cur = { ops: [] }; this.pages.push(this.cur); return this.cur; }
+  // acrescenta um operador PDF à página atual
   o(s) { this.cur.ops.push(s); }
+  // mm → pontos PDF (x da esquerda; y invertido, pois o PDF mede de baixo para cima)
   X(x) { return (x * this.k).toFixed(2); }
   Y(y) { return ((this.H - y) * this.k).toFixed(2); }
+  // operador de cor de preenchimento (rg) ou de traço (RG)
   col(c, op) { const v = pdfColor(c); return v ? `${v.map((t) => t.toFixed(3)).join(" ")} ${op}` : ""; }
+  // transparência: registra um estado gráfico com a opacidade a e devolve o operador para usá-lo
   alpha(a) {
     if (a === undefined || a >= 0.999) return "";
     const n = "GA" + Math.round(a * 100);
     this.gs.set(n, Math.round(a * 100) / 100);
     return `/${n} gs`;
   }
+  // pinta um caminho com preenchimento (o.fill), traço (o.stroke, o.lw em mm, o.dash) e opacidade (o.alpha)
   paint(o, pathOps) {
     const f = o.fill ? pdfColor(o.fill) : null, s = o.stroke ? pdfColor(o.stroke) : null;
     if (!f && !s) return;
@@ -60,6 +79,7 @@ class PdfDoc {
     p += pathOps + " " + (f && s ? "B" : f ? "f" : "S") + " Q";
     this.o(p);
   }
+  // formas básicas (mm); o = { fill, stroke, lw, dash, alpha, close }
   rect(x, y, w, h, o = {}) { this.paint(o, `${this.X(x)} ${this.Y(y + h)} ${(w * this.k).toFixed(2)} ${(h * this.k).toFixed(2)} re`); }
   line(x1, y1, x2, y2, o = {}) { this.paint({ stroke: o.stroke || "#000", lw: o.lw, dash: o.dash, alpha: o.alpha }, `${this.X(x1)} ${this.Y(y1)} m ${this.X(x2)} ${this.Y(y2)} l`); }
   poly(pts, o = {}) {
@@ -69,6 +89,7 @@ class PdfDoc {
     if (o.close) d += "h";
     this.paint(o, d);
   }
+  // círculo aproximado por quatro curvas de Bézier
   circle(cx, cy, r, o = {}) {
     const K = 0.5523 * r, X = (v) => this.X(v), Y = (v) => this.Y(v);
     const d = `${X(cx + r)} ${Y(cy)} m ${X(cx + r)} ${Y(cy + K)} ${X(cx + K)} ${Y(cy + r)} ${X(cx)} ${Y(cy + r)} c ` +
@@ -77,12 +98,14 @@ class PdfDoc {
       `${X(cx + K)} ${Y(cy - r)} ${X(cx + r)} ${Y(cy - K)} ${X(cx + r)} ${Y(cy)} c h`;
     this.paint(o, d);
   }
+  // largura (mm) do texto s no tamanho size
   tw(s, size = 9, bold = false) {
     const W = bold ? PDF_W.F2 : PDF_W.F1, e = pdfEnc(s);
     let t = 0;
     for (let i = 0; i < e.length; i++) { const c = e.charCodeAt(i); t += c >= 32 && c <= 255 ? W[c - 32] : 556; }
     return (t / 1000) * size / this.k;
   }
+  // escreve s na linha de base y; o = { size, bold, mono, color, alpha, align: left|center|right }
   text(x, y, s, o = {}) {
     const size = o.size || 9, bold = !!o.bold, e = pdfEnc(s);
     if (o.align === "center") x -= this.tw(s, size, bold) / 2;
@@ -94,6 +117,7 @@ class PdfDoc {
     }
     this.o(`q ${this.alpha(o.alpha)} ${this.col(o.color || "#1c2127", "rg")} BT /${bold ? "F2" : o.mono ? "F3" : "F1"} ${size.toFixed(2)} Tf ${this.X(x)} ${this.Y(y)} Td (${str}) Tj ET Q`);
   }
+  // quebra s em linhas que cabem em width (mm); respeita as quebras de linha do texto
   wrap(s, width, size = 9, bold = false) {
     const out = [];
     String(s).split("\n").forEach((par) => {
@@ -108,6 +132,7 @@ class PdfDoc {
     });
     return out;
   }
+  // monta o arquivo: catálogo, fontes, imagens, páginas e a tabela de referências (xref)
   save() {
     const objs = [];
     const add = (s) => { objs.push(s); return objs.length; };
@@ -151,6 +176,8 @@ const SVG_CLS = {
   gapt: { fill: "#b91c1c", size: 9 }, pl: { size: 11, bold: true },
   dt1: { size: 13, bold: true }, dt2: { fill: "#2e3a4f", size: 11.5 }, dpin: { fill: "#2e3a4f", size: 10.5 },
 };
+// desenha um SVG da tela no PDF a partir de x0, y0 (mm), com largura wmm; devolve a altura ocupada (mm).
+// Entende rect, line, polyline, polygon, path simples, circle e text.
 function svgToPdf(pdf, svgStr, x0, y0, wmm) {
   const doc = new DOMParser().parseFromString(svgStr, "image/svg+xml");
   const svg = doc.documentElement;
@@ -202,23 +229,16 @@ function svgToPdf(pdf, svgStr, x0, y0, wmm) {
   return (vb[3] * s);
 }
 
-// ---------- comprimentos de fio por camada
+// ---------- materiais do relatório (comprimentos: MODELOS.comprimento, em js/calculo/comprimentoFio.js)
 const EXP_CFG = { lead: 0.05, folga: 0.10 };   // terminal por ponta (m) e folga sobre o comprimento
-function windLengths(R) {
-  const C = S.ctx.cons, hh = R.core.h * 1e-3, MLTin = R.core.MLT * 1e-3 - Math.PI * hh;
-  return R.toks.map((t, i) => {
-    const pc = R.pcs[i], p = R.st.pos[i];
-    const layers = pc.info.map((L) => { const M = MLTin + 2 * Math.PI * (p.x0 + (L.x0 + L.rad / 2) * C.bulge); return { turns: L.turns, M, len: L.turns * M }; });
-    const len = layers.reduce((a, b) => a + b.len, 0);
-    return { layers, len, Mavg: len / t.T };
-  });
-}
+// descrição de um fio para a lista de materiais do relatório (chave para agrupar, nome, quantos fios por passo)
 function wireSpec(w, beff) {
   if (w.kind === "round") return { key: `r${w.awg}`, name: `Fio esmaltado AWG ${w.awg} (Ø cobre ${fx(w.dcu * 1e3, 3)} mm)`, per: w.npar, unit: "fio" };
   if (w.kind === "tiw") return { key: `t${w.nome}`, name: `Fio triplo isolado (TIW) Ø cobre ${fx(w.dcu * 1e3, 2)} mm, Ø externo ${fx(w.dout * 1e3, 3)} mm`, per: w.npar, unit: "fio" };
   if (w.kind === "litz") return { key: `l${w.nome}`, name: `Fio litz ${w.nome} (${w.strands} × AWG ${w.awg}, Ø ${fx(w.dout * 1e3, 2)} mm)`, per: w.npar, unit: "cordão" };
   return { key: `f${w.t}`, name: `Folha de cobre ${fx(w.t * 1e3, 2)} mm × ${fx(beff * 1e3, 1)} mm`, per: 1, unit: "tira" };
 }
+// nome de um passo de bobinagem: "P" ou, quando o enrolamento é dividido, "P (parte 1/2)"
 function partName(R, i) {
   const t = R.toks[i], W = S.ctx.wind;
   const n = R.toks.filter((x) => x.w === t.w).length;

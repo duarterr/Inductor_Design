@@ -7,37 +7,40 @@ const DICAS = {
   // cabeçalho e abas
   "Novo": "Volta às entradas iniciais. Núcleos, materiais e fios acrescentados continuam salvos.",
   "Calcular": "Varre núcleos, materiais, espiras, arranjos e fios e lista os projetos viáveis, do melhor (menor nota) para o pior.",
+  "Cancelar": "Interrompe a busca em andamento e mantém os resultados do cálculo anterior.",
   "Projeto": "Entradas, resultados e detalhe do projeto escolhido.",
   "Tabelas": "Núcleos, materiais e fios usados no cálculo. Aqui também se acrescentam itens novos.",
   "Modelos e premissas": "Como perdas, dispersão, entreferro e nota são calculados.",
-  "Identidade e relatório": "Logo, cores, instituição e projetista padrão usados no PDF.",
+  "Prévia do relatório": "O relatório de produção (PDF) do projeto selecionado, completo, como sai no Exportar PDF.",
 
   // seções
-  "Identificação do projeto (vai para o relatório)": "Dados de registro. Só aparecem no PDF; não afetam o cálculo.",
+  "Identificação do projeto": "Dados de registro. Só aparecem no PDF; não afetam o cálculo.",
   "Operação (pior caso)": "Ponto de operação usado no cálculo: frequência, indutância, temperatura e nº de harmônicos.",
   "Enrolamentos": "Um bloco por enrolamento. O 1º é a referência de L, fluxo e MMF.",
   "Metas e limites": "Restrições que descartam projetos (B, J, ΔT, entreferro) e o alvo de dispersão.",
   "Construção": "Fitas, margens e fatores de empacotamento do carretel.",
-  "Otimização": "Faixas varridas no cálculo: espiras, fios, arranjos, núcleos, materiais e pesos da nota.",
+  "Otimização": "Como a busca anda: tolerâncias das relações de espiras, candidatos por enrolamento, arranjos de intercalação e pesos da nota.",
+  "Núcleos, materiais e fios": "O que o otimizador pode usar: núcleos, materiais de ferrite e fios (faixa de AWG, paralelo, litz e folhas).",
 
   // identificação
   "Nome do projeto": "Título do relatório e nome sugerido ao salvar o .json e o PDF.",
-  "Projetista": "Quem projetou. O padrão vem da aba Identidade e relatório.",
+  "Projetista": "Quem projetou (vai para o carimbo do relatório).",
   "E-mail / contato": "Contato do projetista, impresso no carimbo do relatório.",
   "Cliente / aplicação": "Para quem ou para qual circuito é o componente.",
   "Código do item": "Código interno do componente (entra no nome do PDF).",
   "Revisão": "Letra ou número da revisão (entra no nome do PDF).",
-  "Observações": "Texto livre impresso no relatório, abaixo do carimbo.",
+  "Observações": "Texto livre impresso no relatório.",
 
   // operação
   "fs": "Frequência de comutação. Define as harmônicas de corrente e a perda no núcleo.",
   "T cobre": "Temperatura do cobre para a resistividade e a profundidade pelicular.",
+  "T núcleo": "Temperatura do núcleo usada nas perdas (separada da do cobre). Só corrige as perdas nos materiais que têm curva Pv×T de datasheet; nos demais, não há correção de temperatura.",
   "Harmônicos": "Nº de harmônicas da corrente usadas no cálculo de Dowell (mais = mais preciso e mais lento).",
 
   // enrolamentos
-  "N": "Número de espiras. Com \"achar as espiras\" ligado, vale só como relação entre os enrolamentos.",
+  "N": "Número de espiras: vale só como relação entre os enrolamentos (o cálculo acha as espiras).",
   "Ipk": "Corrente de pico do enrolamento (A).",
-  "Irms": "Corrente eficaz do enrolamento (A). A forma de onda (pulso ou contínua) é deduzida de Ipk e Irms.",
+  "Irms": "Corrente eficaz do enrolamento (A). O cálculo assume onda triangular; use o botão “onda” para ver um período completo de fsw com a forma deduzida.",
   "esmaltado": "Permite fio esmaltado redondo (tabela fios.js), sozinho ou em paralelo.",
   "TIW": "Permite fio de isolação tripla (TIW), para isolação reforçada sem fita de margem.",
   "litz": "Permite fio litz comercial (cordões marcados em Otimização).",
@@ -48,9 +51,9 @@ const DICAS = {
   "B pico máx.": "Densidade de fluxo de pico máxima no núcleo (T). Define o N mínimo.",
   "J máx.": "Densidade de corrente eficaz máxima no cobre (A/mm²). Define a seção mínima de cada fio.",
   "ΔT máx.": "Elevação de temperatura máxima estimada (°C), pela resistência térmica do núcleo.",
-  "Dispersão alvo": "Dispersão desejada, em % de L. Penaliza a nota; descarta só se \"exigir\" estiver marcado.",
+  "Dispersão alvo": "Dispersão desejada, em % de L. Penaliza a nota; descarta só se \"Exigir\" estiver marcado.",
   "Entreferro máx.": "Entreferro máximo aceito na perna central (mm). Entreferros grandes aumentam o espraiamento e a perda no cobre próximo.",
-  "exigir dispersão ≤ alvo (senão só penaliza)": "Marcado: projetos acima do alvo de dispersão são descartados. Desmarcado: só pioram a nota.",
+  "Exigir dispersão ≤ alvo (senão só penaliza)": "Marcado: projetos acima do alvo de dispersão são descartados. Desmarcado: só pioram a nota.",
 
   // construção
   "Fita entre enr.": "Nº de camadas de fita entre enrolamentos diferentes.",
@@ -61,13 +64,12 @@ const DICAS = {
   "Modelo de Fr": "Modelo do fator de resistência CA. \"Dowell por porção\" é a referência; o 1D com equilíbrio é otimista no flyback.",
 
   // otimização
-  "achar as espiras: de N mín. (Bmax) até encher a janela, mantendo as relações entre enrolamentos": "Ligado: o cálculo varre N1 em cada núcleo. Desligado: usa exatamente os N digitados.",
   "AWG mín.": "Fio mais grosso permitido (AWG menor = mais grosso).",
   "AWG máx.": "Fio mais fino permitido (AWG maior = mais fino).",
   "Paralelo máx.": "Quantos fios esmaltados ou TIW iguais podem ir lado a lado no mesmo enrolamento.",
-  "Folhas (mm)": "Espessuras de folha de cobre testadas, separadas por vírgula.",
-  "todos": "Marca todos os núcleos.",
-  "nenhum": "Desmarca todos os núcleos.",
+  "Espessuras (mm)": "Espessuras de folha de cobre testadas, separadas por vírgula.",
+  "todos": "Marca todos os itens desta lista.",
+  "nenhum": "Desmarca todos os itens desta lista.",
   "filtrar (núcleo, material, arranjo, fio)…": "Mostra só as linhas que contêm o texto digitado.",
 
   // tabela de resultados
@@ -80,18 +82,11 @@ const DICAS = {
   "Bpk T": "Densidade de fluxo de pico no núcleo.",
   "lg mm": "Entreferro estimado na perna central, com espraiamento.",
   "Pcu W": "Perda no cobre (CC + CA por Dowell), todos os enrolamentos.",
-  "Pnúc W": "Perda no núcleo pela iGSE com os parâmetros de Steinmetz do material.",
+  "Pnúc W": "Perda no núcleo pela iGSE. Materiais com curvas Pv×B de datasheet usam a perda interpolada das curvas; os demais usam o Steinmetz de um ponto da tabela.",
   "Ptot W": "Perda total = cobre + núcleo.",
   "ΔT °C": "Elevação de temperatura estimada = Ptot × Rth do núcleo.",
   "Llk µH": "Indutância de dispersão vista do 1º enrolamento.",
 
-  // KPIs do detalhe
-  "kpi|Perdas": "Perda total, separada em cobre e núcleo.",
-  "kpi|ΔT est.": "Elevação de temperatura estimada e a resistência térmica usada.",
-  "kpi|Bpk": "Densidade de fluxo de pico e excursão ΔB no ciclo.",
-  "kpi|Entreferro": "Entreferro estimado na perna central e o AL resultante. Ajuste final medindo L.",
-  "kpi|Dispersão": "Indutância de dispersão vista do 1º enrolamento e em % de L.",
-  "kpi|Ocupação": "Altura radial ocupada pelos enrolamentos e fitas, contra a altura útil do carretel.",
 
   // tabela de enrolamentos e editor
   "Enrolamento": "Nome do enrolamento.",
@@ -125,7 +120,13 @@ const DICAS = {
   "h mm": "Altura útil de bobinagem (direção radial).",
   "Perna": "Formato da perna central: redonda (PQ, RM, ETD) ou retangular (E, EFD).",
   "perna": "Formato da perna central.",
-  "Pv100 kW/m³": "Perda volumétrica a 100 kHz, 200 mT de pico e ~100 °C (datasheet).",
+  "placa X mm": "Contorno do componente montado (núcleo + carretel) visto de cima, numa direção. Vazio: área estimada pelo Ve.",
+  "placa Y mm": "Contorno do componente montado (núcleo + carretel) visto de cima, na outra direção.",
+  "altura Z mm": "Altura do componente acima da placa, sem os pinos. Vazio: estimada pelo Ve.",
+  "tubo A mm": "Tubo do carretel, medida externa: diâmetro (perna redonda) ou largura (perna retangular). Define o comprimento da 1ª espira.",
+  "tubo B mm": "Profundidade externa do tubo do carretel (só perna retangular).",
+  "Pv100 kW/m³": "Perda volumétrica a 100 kHz, 200 mT de pico e ~100 °C. Usada no modelo de um ponto, quando o material não tem curvas de datasheet em perdasMateriais.js.",
+  "Fonte do material": "Fabricante ou origem dos dados de material.",
   "α": "Expoente de frequência de Steinmetz.",
   "β": "Expoente de indução de Steinmetz.",
   "Bsat T": "Indução de saturação a 100 °C.",
@@ -135,27 +136,43 @@ const DICAS = {
   "Ø externo mm": "Diâmetro externo com isolação (no litz, do cordão).",
   "Fios (litz)": "Número de fios elementares do cordão litz.",
   "fios": "Número de fios elementares (só litz).",
-  "Usar": "Se o otimizador pode usar este fio.",
-  "usar": "Se o otimizador pode usar este fio.",
   "db|Tipo": "Esmaltado, TIW ou litz.",
   "acrescentar": "Acrescenta o item à tabela; fica salvo neste navegador.",
 
-  // aba identidade
-  "ident|Nome": "Nome impresso no rodapé do relatório.",
-  "Unidade / endereço": "Segunda linha do rodapé do relatório.",
-  "Contato": "Terceira linha do rodapé do relatório.",
-  "Principal (faixas, títulos)": "Cor da faixa do cabeçalho e dos títulos.",
-  "Destaque (filetes, botão)": "Cor dos filetes e do botão Calcular.",
-  "remover": "Remove o logo.",
-  "logo GEDRE padrão": "Volta ao logo do GEDRE.",
-  "restaurar cores padrão": "Volta às cores padrão.",
-  "ident|E-mail": "E-mail padrão do projetista.",
-  "aplicar ao projeto atual": "Copia o projetista padrão para a identificação do projeto aberto.",
-  "placa branca atrás do logo (para logos escuros)": "Desenha um fundo branco atrás do logo no cabeçalho e no PDF.",
+
+  // subtítulos (coluna de entradas)
+  "proj|Núcleos": "Conjuntos núcleo + carretel testados. Clique numa família (EFD, PQ…) para marcar ou desmarcar todos dela.",
+  "proj|Materiais": "Materiais de ferrite testados em cada núcleo.",
+  "Esmaltados e TIW": "Fios redondos da tabela fios.js dentro da faixa de AWG, combinados lado a lado até o paralelo máximo. Só entram nos enrolamentos com o tipo marcado.",
+  "Litz comerciais (tabela fios.js)": "Cordões litz que o otimizador pode usar (até 2 em paralelo), só nos enrolamentos com \"litz\" marcado.",
+  "Arranjos": "Ordens de intercalação testadas, do carretel para fora. P/2 = metade das espiras de P naquela porção. Desmarque as que não quiser testar.",
+
+  // títulos dos cards de resultado e detalhe
+  "Perdas × dispersão": "Cada ponto é um projeto viável: perda total × dispersão (sem secundário, × volume do núcleo). A cor é a família do núcleo; clique num ponto para abrir o projeto.",
+  "Perdas × volume": "Com um enrolamento, não há dispersão entre enrolamentos. O gráfico mostra perda total × volume do núcleo. A cor é a família do núcleo; clique num ponto para abrir o projeto.",
+  "Editar este projeto": "Ajuste núcleo, material, arranjo, espiras e fios do projeto selecionado; tudo é recalculado na hora com as entradas atuais.",
+  "Corte da janela": "À direita, meia seção da janela em escala, com as camadas de cada porção e as fitas; à esquerda, o núcleo inteiro com o entreferro.",
+  "Esquema elétrico": "Enrolamentos com o ponto de início (mesmo sentido de bobinagem), as espiras e os pinos informados.",
+  "Perfil de MMF na comutação": "Força magnetomotriz ao longo da altura da janela no instante da comutação, por ampère-espira do 1º enrolamento. A área sob F² dá a dispersão; onde |F| é maior, as perdas por proximidade são maiores.",
+  "Ocupação na placa": "Contorno do componente montado: vista de cima (área ocupada na placa) e vista lateral (altura acima da placa), com cotas.",
+  "Folha de bobinagem": "Instruções de bobinagem em texto, passo a passo, para copiar e entregar a quem vai montar.",
+
+  // aba tabelas: títulos e formulários
+  "Núcleos (núcleo + carretel)": "Conjuntos núcleo + carretel disponíveis (arquivo js/dados/nucleos.js). As linhas destacadas foram acrescentadas aqui.",
+  "db|Materiais": "Materiais de ferrite disponíveis (arquivo js/dados/materiais.js), com os parâmetros de Steinmetz.",
+  "db|Fios": "Fios esmaltados, TIW e litz disponíveis (arquivo js/dados/fios.js).",
+  "Acrescentar núcleo": "Inclui um conjunto núcleo + carretel; fica salvo neste navegador. Use \"baixar arquivo\" para levar a outro computador.",
+  "Acrescentar material": "Inclui um material de ferrite; fica salvo neste navegador.",
+  "Acrescentar fio": "Inclui um fio; fica salvo neste navegador. Litz novo já entra marcado em \"Litz comerciais\".",
 };
 
+// texto que identifica um elemento para procurar a dica em DICAS (rótulo do campo, texto do botão,
+// cabeçalho da coluna da tabela, placeholder…)
 function _rotulo(el) {
   const t = (s) => (s || "").replace(/\s+/g, " ").replace(/[:\s]+$/, "").trim();
+  // títulos de card e subtítulos: só o texto próprio (sem os botões ao lado)
+  if (el.matches(".ch b")) return t(el.textContent);
+  if (el.classList.contains("sub")) return t([...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(""));
   if (el.classList.contains("kpi")) { const k = el.querySelector(".kt"); return k ? "kpi|" + t(k.textContent) : ""; }
   if (["BUTTON", "SUMMARY", "TH"].includes(el.tagName) || el.classList.contains("tg")) return t(el.textContent);
   if (el.tagName === "LABEL" && el.classList.contains("chk")) return t(el.textContent);
@@ -170,6 +187,7 @@ function _rotulo(el) {
   if (td) { const tb = td.closest("table"), th = tb && tb.querySelectorAll("thead th")[td.cellIndex]; if (th && t(th.textContent)) return t(th.textContent); }
   return t(el.placeholder || "");
 }
+// dica de um chip de núcleo, material ou arranjo, montada a partir dos dados do item
 function _dicaChip(el) {
   const n = el.textContent.trim();
   const c = (typeof CORES !== "undefined" ? CORES : []).find((x) => x.n === n);
@@ -179,9 +197,13 @@ function _dicaChip(el) {
   if (n.includes("·")) return "Arranjo do carretel para fora. P/2 = metade das espiras de P nessa porção. Desmarque para não testar.";
   return "";
 }
+// percorre a página e põe o tooltip (title) em cada controle que ainda não tem um
 function aplicaDicas(root) {
+  // 1º os controles; depois os títulos (.sub, cabeçalho de card), para o tooltip de um título
+  //  não esconder o dos botões dentro dele
   const sel = "input,select,textarea,button,summary,th,.tg,.chip,.kpi,label.chk";
-  (root || document).querySelectorAll(sel).forEach((el) => {
+  const R = root || document;
+  [...R.querySelectorAll(sel), ...R.querySelectorAll(".sub,.ch b")].forEach((el) => {
     if (el.title || el.closest("[title]:not([title=''])")) return;
     if (el.type === "file" || el.type === "hidden") return;
     let d = "";
@@ -192,9 +214,12 @@ function aplicaDicas(root) {
       const k = _rotulo(el), pane = (el.closest(".pane") || {}).id || "";
       d = DICAS[pane.replace("p-", "") + "|" + k] || DICAS[k] || "";
     }
-    if (d) el.title = d;
+    // num campo com rótulo, o tooltip vai no rótulo inteiro (texto + caixa + unidade)
+    if (d) (el.closest("label.fld") || el).title = d;
   });
 }
+// a tela é redesenhada com frequência: observa as mudanças no DOM e reaplica as dicas
+// (com um pequeno atraso, para juntar várias mudanças numa só passada)
 let _dicaT = null;
 new MutationObserver(() => { clearTimeout(_dicaT); _dicaT = setTimeout(() => aplicaDicas(), 60); })
   .observe(document.documentElement, { childList: true, subtree: true });
