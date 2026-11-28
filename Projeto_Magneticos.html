@@ -32,11 +32,12 @@
         title="Exporta o relatório de produção (PDF) do projeto selecionado: corte, sequência de bobinagem, comprimentos de fio, materiais e ensaios">Exportar
         PDF</button>
     </header>
-    <nav class="tabs"><button data-t="proj" class="on">Projeto</button><button data-t="db">Tabelas</button><button
+    <nav class="tabs"><button data-t="wave" class="on">Forma de onda</button><button data-t="proj">Projeto</button><button data-t="db">Tabelas</button><button
         data-t="ident">Prévia do relatório</button><button data-t="model">Modelos e premissas</button></nav>
   </div>
 
-  <section class="pane" id="p-proj">
+  <section class="pane" id="p-wave"><div id="waveWorkspace"></div></section>
+  <section class="pane" id="p-proj" hidden>
     <div class="wrap">
       <aside id="inputs"></aside>
       <main>
@@ -191,6 +192,7 @@
   <!-- relatório e interface -->
   <script src="js/relatorio/pdf.js"></script>
   <script src="js/ui/interface.js"></script>
+  <script src="js/ui/formaOndaBuilder.js"></script>
   <script src="js/ui/identidade.js"></script>
   <script src="js/relatorio/relatorio.js"></script>
   <script src="js/ui/inicio.js"></script>

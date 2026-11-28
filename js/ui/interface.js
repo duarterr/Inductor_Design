@@ -1150,6 +1150,7 @@ function tab(id) {
   document.querySelectorAll(".pane").forEach((p) => (p.hidden = p.id !== "p-" + id));
   if (id === "db") renderDB();
   if (id === "ident") renderPrevia();
+  if (id === "wave") renderWaveWorkspace();
 }
 
 // redesenha os gráficos com a largura real do contêiner (o texto mantém o mesmo tamanho)

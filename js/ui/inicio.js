@@ -16,5 +16,5 @@ window.addEventListener("DOMContentLoaded", () => {
   // sem projeto selecionado ainda, não há o que exportar
   $("#bExp").disabled = true;
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => tab(b.dataset.t)));
-  renderInputs(); renderResults();
+  renderInputs(); renderResults(); renderWaveWorkspace();
 });
