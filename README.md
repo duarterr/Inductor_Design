@@ -6,7 +6,7 @@ GEDRE – Inteligência em Iluminação · UFSM / Centro de Tecnologia.
 
 ## Como usar
 
-1. Abra `Projeto_Magneticos.html` em um navegador (Chrome, Edge ou Firefox). Funciona direto do disco (`file://`); não precisa de servidor.
+1. Abra `index.html` em um navegador (Chrome, Edge ou Firefox). Funciona direto do disco (`file://`); não precisa de servidor.
 2. Na aba **Projeto**, preencha as entradas (coluna da esquerda) e clique em **Calcular**.
 3. Escolha um projeto na tabela de resultados (ou no gráfico de Pareto) para ver o detalhe: corte do carretel, perfil de MMF, tabela de enrolamentos e núcleo.
 4. **Exportar PDF** gera o relatório de produção do projeto selecionado; a aba **Prévia do relatório** mostra o mesmo PDF inteiro, antes de baixar.
@@ -53,7 +53,7 @@ Gerado no próprio navegador, sem bibliotecas. Traz os dados do projeto e do pro
 ## Estrutura
 
 ```
-Projeto_Magneticos.html   página principal
+index.html                página principal
 css/estilo.css            estilo (tons de azul GEDRE)
 js/dados/                 fontes de dados
   nucleos.js                tabela de núcleos + carretéis
