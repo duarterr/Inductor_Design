@@ -126,11 +126,11 @@
     <h2>Núcleo</h2>
     <ul>
       <li>Bpk = L·Ipk/(N·Ae) com Ipk do 1º enrolamento. Em pulso, ΔB = Bpk; em CCM, ΔB = L·ΔI/(N·Ae).</li>
-      <li>Perdas no núcleo: quando o material tem curvas Pv×B de datasheet (em <code>perdasMateriais.js</code>),
+      <li>Perdas no núcleo: quando o material tem curvas Pv×B de datasheet (no banco <code>materiais.js</code>),
         o app interpola a perda senoidal no ponto de operação em log-log — obtendo α e β locais, que variam com f e B —
         e a iGSE [3] adapta para a onda triangular/trapezoidal; a curva Pv×T corrige a temperatura do núcleo (informe
-        T cobre e T núcleo separadamente). Materiais sem curva usam o iGSE de Steinmetz [4] de um ponto (Pv100/α/β da
-        tabela de materiais), sem correção de temperatura. É sempre uma estimativa: as curvas são senoidais e típicas
+        T cobre e T núcleo separadamente). Materiais sem curva usam o iGSE de Steinmetz [4] de um ponto (Pv100/α/β do
+        banco de materiais), sem correção de temperatura. É sempre uma estimativa: as curvas são senoidais e típicas
         (dispersão de ±20% entre peças) e não incluem polarização CC nem a perda extra do entreferro, que o flyback tem.</li>
       <li>No pulso, o tempo de subida = condução do 1º enrolamento; o tempo de descida = maior condução entre os
         secundários (sem secundário: o resto do período). Em CCM, subida e descida iguais (meio período cada).</li>
@@ -187,7 +187,6 @@
   <!-- dados: tabelas editáveis e leitura delas -->
   <script src="js/dados/nucleos.js"></script>
   <script src="js/dados/materiais.js"></script>
-  <script src="js/dados/perdasMateriais.js"></script>
   <script src="js/dados/fios.js"></script>
   <script src="js/dados/tabelas.js"></script>
   <script src="js/ui/logo_gedre.js"></script>

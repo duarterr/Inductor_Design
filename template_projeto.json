@@ -174,10 +174,11 @@
     "cores": [],
     "mats": [],
     "fios": [],
-    "_doc": "Opcional: núcleos, materiais e fios que não estão nas tabelas, no mesmo formato dos salvos pelo app (aba Tabelas). Ao abrir, entram nas tabelas se o nome ainda não existir. Deixe vazio se não precisar."
+    "_doc": "Opcional: núcleos, materiais e fios que não estão nas tabelas, no mesmo formato dos salvos pelo app (aba Tabelas). Ao abrir, entram nas tabelas se o nome ainda não existir. Deixe vazio se não precisar.",
+    "_doc_mats": "Material: { \"nome\", \"fonte\", \"Bsat\" (T, 100 °C), \"mur\", \"obs\", \"curvas\": { \"tref\" (°C), \"pv\": [[f kHz, B mT pico, Pv kW/m³], …] (≥ 2 frequências com ≥ 2 valores de B cada), \"temp\": [[T °C, Pv/Pv(tref)], …] } } — o mesmo registro de js/dados/materiais.js. Sem curvas, no lugar delas: \"steinmetz\": { \"Pv100\" (kW/m³ a 100 kHz, 200 mT), \"alfa\", \"beta\" }."
   },
   "_catalogo": {
-    "_doc": "Referência do que existe nas tabelas do app (js/dados). Só leitura: não é lido ao abrir. Dimensões em mm, mm², mm³.",
+    "_doc": "Referência do que existe nas tabelas do app (js/dados). Só leitura: não é lido ao abrir. Dimensões em mm, mm², mm³. Materiais: resumo do banco materiais.js; Pv, α e β a 100 kHz e 200 mT saem das curvas quando há.",
     "nucleos": [
       { "nome": "EFD15/8/5", "familia": "EFD", "Ae_mm2": 15, "le_mm": 34, "Ve_mm3": 510, "AN_mm2": 15.5, "largura_carretel_mm": 8.85, "altura_carretel_mm": 1.75, "placa_X_mm": 15, "placa_Y_mm": 16.5, "altura_Z_mm": 8.3 },
       { "nome": "EFD20/10/7", "familia": "EFD", "Ae_mm2": 31, "le_mm": 47, "Ve_mm3": 1460, "AN_mm2": 28.1, "largura_carretel_mm": 13.2, "altura_carretel_mm": 2.13, "placa_X_mm": 20, "placa_Y_mm": 20.3, "altura_Z_mm": 10.4 },
@@ -235,14 +236,14 @@
       { "nome": "ATQ28/18", "familia": "ATQ", "Ae_mm2": 153, "le_mm": 47.7, "Ve_mm3": 7290.5, "AN_mm2": 52.8, "largura_carretel_mm": 11.3, "altura_carretel_mm": 4.67, "placa_X_mm": 28, "placa_Y_mm": 28, "altura_Z_mm": 18.1 }
     ],
     "materiais": [
-      { "nome": "N87", "Pv100_kW_m3": 375, "alfa": 1.4, "beta": 2.6, "Bsat_T": 0.39, "mur": 2200, "curvas_datasheet": true },
-      { "nome": "N97", "Pv100_kW_m3": 300, "alfa": 1.4, "beta": 2.6, "Bsat_T": 0.41, "mur": 2300, "curvas_datasheet": true },
-      { "nome": "N95", "Pv100_kW_m3": 330, "alfa": 1.4, "beta": 2.6, "Bsat_T": 0.41, "mur": 3000, "curvas_datasheet": true },
-      { "nome": "PC40", "Pv100_kW_m3": 410, "alfa": 1.4, "beta": 2.6, "Bsat_T": 0.39, "mur": 2300, "curvas_datasheet": true },
-      { "nome": "PC95", "Pv100_kW_m3": 280, "alfa": 1.4, "beta": 2.6, "Bsat_T": 0.41, "mur": 3300, "curvas_datasheet": true },
-      { "nome": "3C95", "Pv100_kW_m3": 300, "alfa": 1.4, "beta": 2.6, "Bsat_T": 0.41, "mur": 3000, "curvas_datasheet": true },
-      { "nome": "3C90", "Pv100_kW_m3": 450, "alfa": 1.4, "beta": 2.6, "Bsat_T": 0.38, "mur": 2300, "curvas_datasheet": true },
-      { "nome": "3F3", "Pv100_kW_m3": 450, "alfa": 1.6, "beta": 2.5, "Bsat_T": 0.37, "mur": 2000, "curvas_datasheet": true }
+      { "nome": "N87", "fonte": "TDK", "Bsat_T": 0.39, "mur": 2200, "modelo": "curvas de datasheet", "faixa_f_kHz": [50, 500], "faixa_B_mT": [25, 200], "tref_C": 100, "correcao_T": true, "Pv_100kHz_200mT_kW_m3": 375, "alfa": 1.36092, "beta": 2.22882 },
+      { "nome": "N97", "fonte": "TDK", "Bsat_T": 0.41, "mur": 2300, "modelo": "curvas de datasheet", "faixa_f_kHz": [25, 500], "faixa_B_mT": [25, 200], "tref_C": 100, "correcao_T": true, "Pv_100kHz_200mT_kW_m3": 300, "alfa": 1.37084, "beta": 2.29808 },
+      { "nome": "N95", "fonte": "TDK", "Bsat_T": 0.41, "mur": 3000, "modelo": "curvas de datasheet", "faixa_f_kHz": [50, 500], "faixa_B_mT": [25, 200], "tref_C": 100, "correcao_T": true, "Pv_100kHz_200mT_kW_m3": 350, "alfa": 1.5087, "beta": 2.40682 },
+      { "nome": "PC40", "fonte": "TDK", "Bsat_T": 0.39, "mur": 2300, "modelo": "curvas de datasheet", "faixa_f_kHz": [25, 300], "faixa_B_mT": [25, 200], "tref_C": 100, "correcao_T": true, "Pv_100kHz_200mT_kW_m3": 420, "alfa": 1.29639, "beta": 2.59946 },
+      { "nome": "PC95", "fonte": "TDK", "Bsat_T": 0.41, "mur": 3300, "modelo": "curvas de datasheet", "faixa_f_kHz": [50, 300], "faixa_B_mT": [25, 200], "tref_C": 100, "correcao_T": true, "Pv_100kHz_200mT_kW_m3": 290, "alfa": 1.24917, "beta": 2.39855 },
+      { "nome": "3C95", "fonte": "Ferroxcube", "Bsat_T": 0.41, "mur": 3000, "modelo": "curvas de datasheet", "faixa_f_kHz": [50, 400], "faixa_B_mT": [50, 200], "tref_C": 100, "correcao_T": true, "Pv_100kHz_200mT_kW_m3": 290, "alfa": 1.23739, "beta": 2.39855 },
+      { "nome": "3C90", "fonte": "Ferroxcube", "Bsat_T": 0.38, "mur": 2300, "modelo": "curvas de datasheet", "faixa_f_kHz": [25, 200], "faixa_B_mT": [50, 200], "tref_C": 100, "correcao_T": true, "Pv_100kHz_200mT_kW_m3": 450, "alfa": 1.44746, "beta": 2.49185 },
+      { "nome": "3F3", "fonte": "Ferroxcube", "Bsat_T": 0.37, "mur": 2000, "modelo": "curvas de datasheet", "faixa_f_kHz": [25, 400], "faixa_B_mT": [50, 200], "tref_C": 100, "correcao_T": true, "Pv_100kHz_200mT_kW_m3": 437, "alfa": 1.06382, "beta": 2.44956 }
     ],
     "fios": {
       "esmaltado": [

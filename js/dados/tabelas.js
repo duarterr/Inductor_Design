@@ -1,5 +1,5 @@
 // ===================================================================
-//  Leitura das tabelas editáveis (nucleos.js, materiais.js, fios.js, nesta pasta js/dados)
+//  Leitura das tabelas editáveis (nucleos.js, fios.js) e do banco de materiais (materiais.js), em js/dados
 //  + itens acrescentados pela aba Tabelas (salvos neste navegador)
 // ===================================================================
 class Tabelas {
@@ -25,11 +25,28 @@ class Tabelas {
       b: n(r[8]), h: n(r[9]), shape: /^rect/i.test(r[10] || "") ? "rect" : "round", Lx: n(r[11]), Ly: n(r[12]), Lz: n(r[13]), tA: n(r[14]), tB: n(r[15]), src: r[16] || "", obs: r[17] || "",
     })).filter((c) => c.n && c.Ae > 0 && c.le > 0 && c.Ve > 0 && c.b > 0 && c.h > 0 && c.MLT > 0);
   }
+  // banco de materiais (MATERIAIS, em materiais.js)
   static materiais() {
-    const n = Tabelas.num;
-    return Tabelas.ler(typeof TABELA_MATERIAIS !== "undefined" ? TABELA_MATERIAIS : "").map((r) => ({
-      n: r[0], P100: n(r[1]), a: n(r[2]), bt: n(r[3]), Bsat: n(r[4]), mu: n(r[5]), src: r[6] || "",
-    })).filter((m) => m.n && m.P100 > 0 && m.a > 0 && m.bt > 0);
+    return (typeof MATERIAIS !== "undefined" ? MATERIAIS : []).map(Tabelas.material).filter(Boolean);
+  }
+  // registro de materiais.js (ou um material já no formato interno, como os salvos pela aba Tabelas)
+  //  → { n, src, Bsat, mu, obs, curvas?, P100, a, bt }; null se não dá para calcular perdas com ele
+  static material(r) {
+    if (!r) return null;
+    const n = Tabelas.num, st = r.steinmetz || {}, c = r.curvas;
+    const m = {
+      n: String(r.nome ?? r.n ?? "").trim(), src: r.fonte ?? r.src ?? "", Bsat: n(r.Bsat), mu: n(r.mur ?? r.mu), obs: r.obs || "",
+      P100: n(st.Pv100 ?? r.P100), a: n(st.alfa ?? r.a), bt: n(st.beta ?? r.bt),
+    };
+    if (c && Tabelas.curvasValidas(c.pv)) m.curvas = { tref: n(c.tref) || 100, pv: c.pv.map((p) => p.map(Number)), temp: (c.temp || []).map((p) => p.map(Number)) };
+    return m.n && (m.curvas || (m.P100 > 0 && m.a > 0 && m.bt > 0)) ? m : null;
+  }
+  // pontos [f, B, Pv] com pelo menos 2 frequências de pelo menos 2 valores de B cada
+  static curvasValidas(pv) {
+    if (!Array.isArray(pv)) return false;
+    const porF = new Map();
+    pv.forEach((p) => { if (Array.isArray(p) && p[0] > 0 && p[1] > 0 && p[2] > 0) porF.set(+p[0], (porF.get(+p[0]) || 0) + 1); });
+    return [...porF.values()].filter((k) => k >= 2).length >= 2;
   }
   static fios() {
     const n = Tabelas.num, W = { round: [], tiw: [], litz: [], foil: [] };
@@ -52,6 +69,6 @@ class Tabelas {
 
 // bancos de dados usados por todo o programa
 const DEF_CORES = Tabelas.nucleos().concat(Tabelas.extras("magd_add_cores").map((c) => ({ ...c, user: true })));
-const DEF_MATS = Tabelas.materiais().concat(Tabelas.extras("magd_add_mats").map((m) => ({ ...m, user: true })));
+const DEF_MATS = Tabelas.materiais().concat(Tabelas.extras("magd_add_mats").map(Tabelas.material).filter(Boolean).map((m) => ({ ...m, user: true })));
 const WIRES = Tabelas.fios();
 Tabelas.extras("magd_add_fios").forEach((o) => { const L = WIRES[o.tipo]; if (L) L.push({ ...o, user: true }); });

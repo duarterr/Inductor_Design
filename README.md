@@ -28,20 +28,19 @@ A única dependência externa é a fonte IBM Plex (Google Fonts); sem internet, 
 - **Correntes:** forma de onda triangular deduzida de Ipk e Irms (pulso DCM/BCM ou ondulação CCM) e espectro por série de Fourier.
 - **Cobre:** Dowell camada a camada em cada harmônico (por porção ou 1D com equilíbrio de ampère-espiras), com tratamento de litz e folha e resistividade corrigida pela temperatura.
 - **Dispersão:** modelo 1D pela energia do campo entre camadas.
-- **Núcleo:** Bpk; perdas pela iGSE. Materiais com curvas Pv×B de datasheet (em `perdasMateriais.js`) usam a perda interpolada das curvas (α e β locais) com correção de temperatura pela curva Pv×T; os demais usam o Steinmetz de um ponto da tabela. Entreferro com espraiamento e elevação de temperatura aproximada. T do núcleo e T do cobre são entradas separadas.
+- **Núcleo:** Bpk; perdas pela iGSE. Materiais com curvas Pv×B de datasheet (no banco `materiais.js`) usam a perda interpolada das curvas (α e β locais) com correção de temperatura pela curva Pv×T; os demais usam o Steinmetz de um ponto. Entreferro com espraiamento e elevação de temperatura aproximada. T do núcleo e T do cobre são entradas separadas.
 - **Classificação:** nota ponderada adimensional, menor é melhor: perdas, dispersão, fabricação, volume do núcleo e área ocupada na placa.
 
 Os modelos, premissas e limites conhecidos estão descritos em detalhe na aba **Modelos e premissas** da própria ferramenta.
 
 ## Tabelas (editáveis)
 
-As tabelas ficam em arquivos separados na pasta `js/dados/`, em texto, uma linha por item (separador `;`, aceita colar do Excel, decimal com ponto ou vírgula, `#` comenta a linha). Também podem ser editadas e exportadas pela aba **Tabelas**.
+As tabelas ficam em arquivos separados na pasta `js/dados/`. Núcleos e fios são texto, uma linha por item (separador `;`, aceita colar do Excel, decimal com ponto ou vírgula, `#` comenta a linha); os materiais são um banco com um registro por material. Também podem ser editadas e exportadas pela aba **Tabelas**.
 
 | Arquivo | Conteúdo |
 |---|---|
 | `nucleos.js` | Conjuntos núcleo + carretel: Ae, Amin, le, Ve, AN, lN (MLT), largura b e altura h úteis do carretel, formato da perna, contorno na placa (placa X × Y) , altura Z acima da placa e medidas externas do tubo do carretel (tubo A × B). Dados de datasheet TDK; b, h e o contorno lidos dos desenhos dos núcleos e carretéis. |
-| `materiais.js` | Ferrites: Pv100, α, β, Bsat, µr e fabricante. Pv100/α/β são o modelo de um ponto, usado quando o material não tem curvas de datasheet. |
-| `perdasMateriais.js` | Mapa de perdas por material: pontos (f, B, Pv) das curvas Pv×B do datasheet e curva Pv×T, para o cálculo mais preciso das perdas no núcleo. |
+| `materiais.js` | Banco de ferrites, um registro por material com tudo o que o cálculo usa: fabricante, Bsat, µr, origem dos dados e as curvas do datasheet (pontos f, B, Pv das curvas Pv×B, temperatura delas e curva Pv×T). Material sem curvas leva o Steinmetz de um ponto (Pv100, α, β). |
 | `fios.js` | Fios comerciais: esmaltado (paralelado à mão), TIW e litz. Quais o otimizador usa se escolhe no app, no card "Núcleos, materiais e fios" (faixa de AWG, paralelo e litz). |
 
 `datasheets/` guarda os datasheets usados para preencher as tabelas.
@@ -57,8 +56,7 @@ index.html                página principal
 css/estilo.css            estilo (tons de azul GEDRE)
 js/dados/                 fontes de dados
   nucleos.js                tabela de núcleos + carretéis
-  materiais.js              tabela de materiais de ferrite
-  perdasMateriais.js        curvas de perda (Pv×B e Pv×T) por material
+  materiais.js              banco de materiais de ferrite (dados e curvas de perda)
   fios.js                   tabela de fios
   tabelas.js                leitura das tabelas e dos itens acrescentados na aba Tabelas
 js/calculo/               cálculo: uma classe por modelo (ver abaixo)

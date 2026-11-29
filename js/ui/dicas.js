@@ -126,10 +126,13 @@ const DICAS = {
   "altura Z mm": "Altura do componente acima da placa, sem os pinos. Vazio: estimada pelo Ve.",
   "tubo A mm": "Tubo do carretel, medida externa: diâmetro (perna redonda) ou largura (perna retangular). Define o comprimento da 1ª espira.",
   "tubo B mm": "Profundidade externa do tubo do carretel (só perna retangular).",
-  "Pv100 kW/m³": "Perda volumétrica a 100 kHz, 200 mT de pico e ~100 °C. Usada no modelo de um ponto, quando o material não tem curvas de datasheet em perdasMateriais.js.",
+  "Pv100 kW/m³": "Perda volumétrica senoidal a 100 kHz, 200 mT de pico e ~100 °C. Só é usada (com α e β) no material sem curvas Pv×B.",
   "Fonte do material": "Fabricante ou origem dos dados de material.",
-  "α": "Expoente de frequência de Steinmetz.",
-  "β": "Expoente de indução de Steinmetz.",
+  "α": "Expoente de frequência de Steinmetz (só sem curvas Pv×B).",
+  "β": "Expoente de indução de Steinmetz (só sem curvas Pv×B).",
+  "Tref °C": "Temperatura em que as curvas Pv×B foram lidas no datasheet (quase sempre 100 °C).",
+  "Curvas Pv×B": "Pontos das curvas senoidais do datasheet, um por linha: f (kHz); B de pico (mT); Pv (kW/m³). Pelo menos 2 frequências, cada uma com pelo menos 2 valores de B. Com curvas, Pv100, α e β não são usados.",
+  "Curva Pv×T": "Opcional: um ponto por linha, T (°C); Pv(T)/Pv(Tref). Sem ela, não há correção de temperatura.",
   "Bsat T": "Indução de saturação a 100 °C.",
   "µr": "Permeabilidade relativa inicial.",
   "AWG": "Bitola AWG (no litz, do fio elementar).",
@@ -194,7 +197,12 @@ function _dicaChip(el) {
   const c = (typeof CORES !== "undefined" ? CORES : []).find((x) => x.n === n);
   if (c) return `${c.n}: Ae ${fx(c.Ae, 1)} mm², le ${fx(c.le, 1)} mm, Ve ${fx(c.Ve, 0)} mm³, AN ${fx(c.AN, 1)} mm², b×h ${fx(c.b, 2)}×${fx(c.h, 2)} mm, lN ${fx(c.MLT, 1)} mm`;
   const m = (typeof MATS !== "undefined" ? MATS : []).find((x) => x.n === n);
-  if (m) return `${m.n}: Pv100 ${fx(m.P100, 0)} kW/m³, α ${fx(m.a, 2)}, β ${fx(m.bt, 2)}, Bsat ${fx(m.Bsat, 2)} T, µr ${fx(m.mu, 0)}`;
+  if (m) {
+    const r = MODELOS.perdasNucleo.resumo(m);
+    return `${m.n} (${m.src || "?"}): Bsat ${fx(m.Bsat, 2)} T, µr ${fx(m.mu, 0)}; ` + (r.curvas
+      ? `curvas de datasheet ${fx(r.fmin, 0)}–${fx(r.fmax, 0)} kHz, ${fx(r.Bmin, 0)}–${fx(r.Bmax, 0)} mT a ${fx(r.tref, 0)} °C${r.corrT ? " + Pv×T" : ""}; a 100 kHz/200 mT: Pv ${fx(r.Pv100, 0)} kW/m³, α ${fx(r.alfa, 2)}, β ${fx(r.beta, 2)}`
+      : `Steinmetz de 1 ponto: Pv100 ${fx(m.P100, 0)} kW/m³, α ${fx(m.a, 2)}, β ${fx(m.bt, 2)}`);
+  }
   if (n.includes("·")) return "Arranjo do carretel para fora. P/2 = metade das espiras de P nessa porção. Desmarque para não testar.";
   return "";
 }

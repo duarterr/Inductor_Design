@@ -1322,7 +1322,7 @@ function salvaExtras() {
 // acrescenta às tabelas os itens de um projeto aberto que ainda não existem aqui (pelo nome)
 function incorporaExtras(x) {
   (x.cores || []).forEach((c) => { if (c && c.n && !CORES.some((k) => k.n === c.n)) CORES.push({ ...c, user: true }); });
-  (x.mats || []).forEach((m) => { if (m && m.n && !MATS.some((k) => k.n === m.n)) MATS.push({ ...m, user: true }); });
+  (x.mats || []).map(Tabelas.material).forEach((m) => { if (m && !MATS.some((k) => k.n === m.n)) MATS.push({ ...m, user: true }); });
   (x.fios || []).forEach((r) => { const L = r && WIRES[r.tipo]; if (L && !L.some((k) => k.nome === r.nome)) { const { tipo, ...w } = r; L.push({ ...w, user: true }); } });
   salvaExtras();
 }
@@ -1332,13 +1332,31 @@ function baixaTexto(nome, txt) {
   document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 const g6 = (v) => (isFinite(v) ? String(+(+v).toPrecision(6)) : "");
+// um material no formato de materiais.js
+function materialJS(m) {
+  const num = (v) => g6(v) || "null", L = ["  {", `    nome: ${JSON.stringify(m.n)}, fonte: ${JSON.stringify(m.src || "")}, Bsat: ${num(m.Bsat)}, mur: ${num(m.mu)},`];
+  if (m.obs) L.push(`    obs: ${JSON.stringify(m.obs)},`);
+  if (m.curvas) {
+    L.push("    curvas: {", `      tref: ${num(m.curvas.tref)},`, "      pv: [", ...m.curvas.pv.map((p) => `        [${p.map(num).join(", ")}],`), "      ],",
+      `      temp: [${(m.curvas.temp || []).map((t) => `[${t.map(num).join(", ")}]`).join(", ")}],`, "    },");
+  } else L.push(`    steinmetz: { Pv100: ${num(m.P100)}, alfa: ${num(m.a)}, beta: ${num(m.bt)} },`);
+  L.push("  },");
+  return L.join("\n");
+}
+// pares/trios de números colados (um por linha, separados por ; tab ou espaço; vírgula decimal aceita)
+function lerPontos(txt, k) {
+  return String(txt || "").split(/\r?\n/).map((ln) => ln.trim()).filter((ln) => ln && !/^(#|\/\/)/.test(ln))
+    .map((ln) => ln.split(/[;\t]|\s+/).filter(Boolean).map(Tabelas.num)).filter((r) => r.length >= k && r.slice(0, k).every(Number.isFinite)).map((r) => r.slice(0, k));
+}
 // gera o arquivo de tabela (nucleos.js, materiais.js ou fios.js) com os itens atuais, para substituir o de js/dados
 function exportaTabela(tipo) {
   const hoje = new Date().toLocaleDateString("pt-BR");
   if (tipo === "cores") baixaTexto("nucleos.js", `// Tabela de núcleos (núcleo + carretel) — gerada pelo app em ${hoje}\n// Colunas: nome; família; Ae (mm²); Amin (mm²); le (mm); Ve (mm³); AN (mm²); lN (mm); b (mm); h (mm); perna (round/rect); placa X (mm); placa Y (mm); altura Z (mm); tubo A (mm); tubo B (mm); fonte\nvar TABELA_NUCLEOS = \`\n# nome; família; Ae; Amin; le; Ve; AN; lN; b; h; perna; placa X; placa Y; altura Z; tubo A; tubo B; fonte\n` +
     CORES.map((c) => [c.n, c.fam, g6(c.Ae), g6(c.Amin), g6(c.le), g6(c.Ve), g6(c.AN), g6(c.MLT), g6(c.b), g6(c.h), c.shape, g6(c.Lx), g6(c.Ly), g6(c.Lz), g6(c.tA), g6(c.tB), c.src || ""].join("; ")).join("\n") + "\n`;\n");
-  if (tipo === "mats") baixaTexto("materiais.js", `// Tabela de materiais — gerada pelo app em ${hoje}\n// Colunas: nome; Pv100 (kW/m³ a 100 kHz, 200 mT, ~100 °C); α; β; Bsat (T); µr; fonte\nvar TABELA_MATERIAIS = \`\n# nome; Pv100; α; β; Bsat; µr; fonte\n` +
-    MATS.map((m) => [m.n, g6(m.P100), g6(m.a), g6(m.bt), g6(m.Bsat), g6(m.mu), m.src || ""].join("; ")).join("\n") + "\n`;\n");
+  if (tipo === "mats") baixaTexto("materiais.js", `// Banco de materiais de ferrite — gerado pelo app em ${hoje}\n` +
+    "// Campos: nome; fonte; Bsat (T, 100 °C); mur (µr); obs; curvas { tref (°C); pv [f kHz, B mT pico, Pv kW/m³]; temp [T °C, Pv/Pv(tref)] }\n" +
+    "// ou, sem curvas, steinmetz { Pv100 (kW/m³ a 100 kHz, 200 mT); alfa; beta }. Formato completo no cabeçalho do materiais.js original.\n" +
+    "var MATERIAIS = [\n" + MATS.map(materialJS).join("\n") + "\n];\n");
   if (tipo === "fios") baixaTexto("fios.js", `// Tabela de fios — gerada pelo app em ${hoje}\n// Colunas: tipo (esmaltado/tiw/litz/foil); nome; AWG; cobre/espessura (mm); Ø externo (mm); fios (litz)\nvar TABELA_FIOS = \`\n# tipo; nome; AWG; cobre/espessura; Ø externo; fios\n` +
     [["round", "esmaltado"], ["tiw", "tiw"], ["litz", "litz"], ["foil", "foil"]].flatMap(([k, t]) => WIRES[k].map((r) => [t, r.nome, g6(r.awg), g6(r.d * 1e3), g6(r.dout * 1e3), k === "litz" ? r.n : ""].join("; "))).join("\n") + "\n`;\n");
 }
@@ -1387,20 +1405,41 @@ function renderDB() {
     [["n", "Núcleo"], ["fam", "Família"], ["Ae", "Ae mm²", "", n1], ["Amin", "Amin mm²", "", n1], ["le", "le mm", "", n1], ["Ve", "Ve mm³", "", n1], ["AN", "AN mm²", "área de enrolamento do carretel", n1], ["MLT", "lN mm", "comprimento médio de espira", n1], ["b", "b mm", "largura útil (axial)", n1], ["h", "h mm", "altura útil (radial)", n1], ["shape", "perna", "", (v) => (v === "rect" ? "retangular" : "redonda")], ["Lx", "placa X mm", "contorno na placa (núcleo + carretel)", n1], ["Ly", "placa Y mm", "contorno na placa (núcleo + carretel)", n1], ["Lz", "altura Z mm", "altura acima da placa, sem os pinos", n1], ["tA", "tubo A mm", "tubo do carretel: diâmetro (perna redonda) ou largura externa", n1], ["tB", "tubo B mm", "tubo do carretel: profundidade externa (perna retangular)", n1], ["src", "Fonte"]],
     CORES, (o) => { CORES.splice(CORES.indexOf(o), 1); S.coreSel.delete(o.n); }, formCore));
   // ---- materiais
-  const fm = { n: inp("ex.: N49", "wide", "text"), P100: inp("kW/m³"), a: inp("α"), bt: inp("β"), Bsat: inp("T"), mu: inp("µr"), src: inp("TDK", "wide", "text") };
+  const fm = {
+    n: inp("ex.: N49", "wide", "text"), src: inp("TDK", "wide", "text"), Bsat: inp("T"), mu: inp("µr"), tref: inp("°C"), P100: inp("kW/m³"), a: inp("α"), bt: inp("β"),
+    pv: h("textarea", { rows: 4, placeholder: "f kHz; B mT; Pv kW/m³" }), temp: h("textarea", { rows: 4, placeholder: "T °C; Pv/Pv(tref)" }),
+  };
+  fm.tref.value = 100;
   const mm2 = msg();
   const addMat = () => {
-    const v = (k) => Tabelas.num(fm[k].value), nome = fm.n.value.trim();
-    const m = { n: nome, P100: v("P100"), a: v("a"), bt: v("bt"), Bsat: v("Bsat"), mu: v("mu"), src: fm.src.value.trim(), user: true };
+    const v = (k) => Tabelas.num(fm[k].value), nome = fm.n.value.trim(), pv = lerPontos(fm.pv.value, 3);
     if (!nome || MATS.some((x) => x.n === nome)) { mm2.textContent = "Informe um nome que ainda não exista na tabela."; return; }
-    if (!(m.P100 > 0 && m.a > 0 && m.bt > 0 && m.Bsat > 0 && m.mu > 0)) { mm2.textContent = "Preencha todos os campos."; return; }
-    MATS.push(m); refresh(); status(`Material ${m.n} acrescentado.`);
+    if (!(v("Bsat") > 0 && v("mu") > 0)) { mm2.textContent = "Informe Bsat e µr."; return; }
+    if (pv.length && !Tabelas.curvasValidas(pv)) { mm2.textContent = "Curvas Pv×B: pelo menos 2 frequências, cada uma com pelo menos 2 valores de B."; return; }
+    const m = Tabelas.material({
+      nome, fonte: fm.src.value.trim(), Bsat: v("Bsat"), mur: v("mu"),
+      ...(pv.length ? { curvas: { tref: v("tref") || 100, pv, temp: lerPontos(fm.temp.value, 2) } } : { steinmetz: { Pv100: v("P100"), alfa: v("a"), beta: v("bt") } }),
+    });
+    if (!m) { mm2.textContent = "Sem curvas Pv×B, informe Pv100, α e β."; return; }
+    MATS.push({ ...m, user: true }); refresh(); status(`Material ${m.n} acrescentado.`);
   };
   const formMat = h("div", { class: "addf" }, h("div", { class: "sub" }, "Acrescentar material"),
-    h("div", { class: "addg" }, campo("Nome", fm.n), campo("Pv100 kW/m³", fm.P100), campo("α", fm.a), campo("β", fm.bt), campo("Bsat T", fm.Bsat), campo("µr", fm.mu), campo("Fonte", fm.src)),
-    h("div", { class: "row" }, h("button", { class: "sm", onclick: addMat }, "acrescentar"), mm2, h("span", { class: "muted" }, "Pv100 = fallback a 100 kHz, 200 mT (pico) e ~100 °C; indique o fabricante na fonte.")));
-  box.append(bloco("Materiais", "Materiais com curvas Pv×B de datasheet (perdasMateriais.js) usam o modelo mais preciso; os demais usam os parâmetros de Steinmetz desta tabela.", "mats",
-    [["n", "Material"], ["P100", "Pv100 kW/m³", "fallback a 100 kHz, 200 mT e ~100 °C", n1], ["a", "α", "", n1], ["bt", "β", "", n1], ["Bsat", "Bsat T", "a 100 °C", n1], ["mu", "µr", "", n1], ["src", "Fonte do material"]],
+    h("div", { class: "addg" }, campo("Nome", fm.n), campo("Fonte", fm.src), campo("Bsat T", fm.Bsat), campo("µr", fm.mu), campo("Tref °C", fm.tref), campo("Pv100 kW/m³", fm.P100), campo("α", fm.a), campo("β", fm.bt)),
+    h("div", { class: "addg addc" }, campo("Curvas Pv×B", fm.pv), campo("Curva Pv×T", fm.temp)),
+    h("div", { class: "row" }, h("button", { class: "sm", onclick: addMat }, "acrescentar"), mm2));
+  const RES = new WeakMap(), res = (m) => { let r = RES.get(m); if (!r) RES.set(m, (r = MODELOS.perdasNucleo.resumo(m))); return r; };
+  const faixa = (a, b) => (isFinite(a) ? `${fx(a, 0)}–${fx(b, 0)}` : "—");
+  box.append(bloco("Materiais", "", "mats",
+    [["n", "Material", "", (v, o) => h("span", { title: o.obs || "" }, v)], ["src", "Fonte"], ["Bsat", "Bsat T", "a 100 °C", n1], ["mu", "µr", "", n1],
+      ["_m", "Modelo", "curvas de datasheet ou Steinmetz de 1 ponto", (v, o) => (res(o).curvas ? "curvas" : "Steinmetz")],
+      ["_f", "f kHz", "faixa de frequência das curvas Pv×B", (v, o) => faixa(res(o).fmin, res(o).fmax)],
+      ["_B", "B mT", "faixa de indução (pico) das curvas Pv×B", (v, o) => faixa(res(o).Bmin, res(o).Bmax)],
+      ["_p", "pontos", "pontos das curvas Pv×B", (v, o) => (res(o).curvas ? String(res(o).np) : "—")],
+      ["_t", "Tref °C", "temperatura das curvas Pv×B", (v, o) => (res(o).curvas ? fx(res(o).tref, 0) : "—")],
+      ["_c", "Pv×T", "correção de temperatura pela curva Pv×T", (v, o) => (res(o).corrT ? "sim" : "—")],
+      ["_v", "Pv100 kW/m³", "perda senoidal a 100 kHz e 200 mT (das curvas, na Tref)", (v, o) => n1(res(o).Pv100)],
+      ["_a", "α", "expoente da frequência a 100 kHz e 200 mT", (v, o) => n1(res(o).alfa)],
+      ["_b", "β", "expoente da indução a 100 kHz e 200 mT", (v, o) => n1(res(o).beta)]],
     MATS, (o) => { MATS.splice(MATS.indexOf(o), 1); S.matSel.delete(o.n); }, formMat));
   // ---- fios
   const TIPO = { round: "esmaltado", tiw: "TIW", litz: "litz", foil: "folha de cobre" };

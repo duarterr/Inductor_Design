@@ -1,6 +1,6 @@
 // ===================================================================
 //  Perdas no núcleo
-//  1) Com mapa de perdas (curvas Pv×B do datasheet, em LOSS_MAP): interpola a perda
+//  1) Com curvas Pv×B do datasheet (mat.curvas, de materiais.js): interpola a perda
 //     senoidal no ponto de operação em log-log — o que dá α e β locais, variando com
 //     f e B — e a iGSE adapta para a onda triangular/trapezoidal; a curva Pv×T corrige
 //     a temperatura. É o modelo mais preciso e trata todos os materiais igual.
@@ -26,13 +26,16 @@ class PerdasNucleoIGSE {
   }
 
   // ---------- mapa de perdas (curvas de datasheet) ----------
-  // prepara o mapa de um material em unidades SI (Hz, T, W/m³), agrupado por frequência; memorizado
+  // prepara as curvas de um material (mat.curvas, de materiais.js) em unidades SI (Hz, T, W/m³),
+  //  agrupadas por frequência; memorizado fora do objeto, para não ir junto ao salvar
   _prep(map) {
-    if (map._si) return map._si;
+    if (!this._si) this._si = new WeakMap();
+    let si = this._si.get(map);
+    if (si) return si;
     const byF = new Map();
-    (map.pts || []).forEach((p) => {
-      if (!(p.f > 0 && p.B > 0 && p.Pv > 0)) return;
-      const f = p.f * 1e3, B = p.B / 1e3, Pv = p.Pv * 1e3;   // kHz→Hz, mT→T, kW/m³→W/m³
+    (map.pv || []).forEach(([pf, pB, pP]) => {
+      if (!(pf > 0 && pB > 0 && pP > 0)) return;
+      const f = pf * 1e3, B = pB / 1e3, Pv = pP * 1e3;   // kHz→Hz, mT→T, kW/m³→W/m³
       if (!byF.has(f)) byF.set(f, []);
       byF.get(f).push({ B, Pv });
     });
@@ -42,8 +45,10 @@ class PerdasNucleoIGSE {
       const pts = byF.get(f).sort((a, b) => a.B - b.B);
       if (pts.length >= 2) freqs.push({ f, B: pts.map((p) => p.B), Pv: pts.map((p) => p.Pv) });
     });
-    map._si = { freqs, tref: map.tref || 100, temp: (map.temp || []).filter((t) => Number.isFinite(t.T) && t.rel > 0).sort((a, b) => a.T - b.T) };
-    return map._si;
+    const temp = (map.temp || []).map(([T, rel]) => ({ T, rel })).filter((t) => Number.isFinite(t.T) && t.rel > 0).sort((a, b) => a.T - b.T);
+    si = { freqs, tref: map.tref || 100, temp };
+    this._si.set(map, si);
+    return si;
   }
   // interpolação linear em log-log; devolve o valor e a inclinação local (d log y / d log x)
   _loglog(xs, ys, x) {
@@ -76,8 +81,20 @@ class PerdasNucleoIGSE {
   }
   // mapa utilizável para este material e ponto de operação?
   _temMapa(mat, f, B) {
-    const map = typeof LOSS_MAP !== "undefined" ? LOSS_MAP[mat.n] : null;
+    const map = mat.curvas;
     return map && this._evalSin(map, f, Math.max(B, 1e-4)) ? map : null;
+  }
+  // resumo de um material para as tabelas: modelo, faixa das curvas e Pv/α/β a 100 kHz e 200 mT
+  //  (das curvas, quando há; senão, os do Steinmetz de 1 ponto)
+  resumo(mat) {
+    const map = this._temMapa(mat, 1e5, 0.2);
+    if (!map) return { curvas: false, Pv100: mat.P100, alfa: mat.a, beta: mat.bt };
+    const si = this._prep(map), Bs = si.freqs.flatMap((g) => g.B), s = this._evalSin(map, 1e5, 0.2);
+    return {
+      curvas: true, tref: si.tref, corrT: si.temp.length >= 2, nf: si.freqs.length, np: Bs.length,
+      fmin: si.freqs[0].f / 1e3, fmax: si.freqs[si.freqs.length - 1].f / 1e3, Bmin: Math.min(...Bs) * 1e3, Bmax: Math.max(...Bs) * 1e3,
+      Pv100: s.Pv / 1e3, alfa: s.alpha, beta: s.beta,
+    };
   }
 
   // ---------- rótulo do modelo usado (mostrado no relatório) ----------
@@ -85,7 +102,7 @@ class PerdasNucleoIGSE {
     const map = this._temMapa(mat, f, Math.max(Bpk, 1e-4));
     if (map) {
       const si = this._prep(map);
-      return `curvas de datasheet (${map.fonte || mat.src || "?"}) + iGSE` + (si.temp.length >= 2 ? "" : " · sem correção de temperatura");
+      return `curvas de datasheet (${mat.src || "?"}) + iGSE` + (si.temp.length >= 2 ? "" : " · sem correção de temperatura");
     }
     return "iGSE Steinmetz de tabela (1 ponto)";
   }
