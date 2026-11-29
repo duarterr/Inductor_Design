@@ -22,6 +22,11 @@ class AvaliadorProjeto {
       if (!pc) { R.ok = false; R.reasons.push(`${ctx.wind[w].name}: fio mais largo que o carretel`); return R; }
       pcs.push(pc); Fb = pc.FbEnd;
     }
+    // condução alternada (flyback, indutor acoplado): perdas com o campo de todos os enrolamentos
+    if (ctx.atrasos) {
+      const O = M.bobinagem.espirasFora(toks, W);
+      pcs.forEach((pc, i) => { pc.cLoss = M.bobinagem.perdaAlternada(pc.wire, pc.layers, pc.Acu, beff, O[i], toks[i].w, ws, ctx); });
+    }
     const st = M.bobinagem.empilhar(core, toks, pcs, C, W);
     const ce = M.nucleo.avaliar(core, mat, d.N[0], ctx);
     R.toks = toks; R.pcs = pcs; R.st = st; R.ce = ce;
@@ -29,7 +34,7 @@ class AvaliadorProjeto {
     R.Pcore = ce.Pcore; R.Ptot = R.Pcu + R.Pcore;
     R.Rth = M.termico.rth(core); R.dT = M.termico.elevacao(core, R.Ptot);
     R.Llk = ws.hasSec ? M.dispersao.indutancia(core, st.LI) : NaN;
-    R.LlkPct = (R.Llk / ctx.op.L) * 100;
+    R.LlkPct = ctx.op.L > 0 ? (R.Llk / ctx.op.L) * 100 : NaN;
     R.build = st.build; R.fill = st.build / (core.h * 1e-3);
     R.Ve = M.volume.volume(core, R);
     R.fp = M.footprint.dimensoes(core, ctx.cores); R.Afp = R.fp.area;

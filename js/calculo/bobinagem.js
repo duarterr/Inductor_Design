@@ -25,11 +25,13 @@ class Bobinagem {
   //  Fb  = MMF (por A do primário) na entrada da porção
   //  s   = MMF por espira deste enrolamento (por A do primário)
   //  detail = guarda os dados de cada camada (para desenho, comprimentos e relatório)
-  porcao(w, T, beff, Fb, s, sp, C, ctx, detail) {
+  //  memo = { G: Map, cam: Map } opcional, reaproveitado entre porções do mesmo fio (mesmo núcleo,
+  //  espectro e modo "porcao"): coeficientes de Dowell por espiras/camada e perda de cada camada
+  porcao(w, T, beff, Fb, s, sp, C, ctx, detail, memo) {
     const lay = this.camadas(w, T, beff, C);
     if (!lay) return null;
     const Pc = MODELOS.perdasCobre, Dp = MODELOS.dispersao;
-    const Acu = lay.Acu, cache = new Map();
+    const Acu = lay.Acu, cache = memo ? memo.G : new Map(), cam = memo && C.mode !== "bal" ? memo.cam : null;
     let cLoss = 0, cum = 0, I2 = 0, build = 0, F = Fb, pdc = 0;
     const L = lay.layers.length, info = detail ? [] : null;
     for (let li = 0; li < L; li++) {
@@ -38,7 +40,12 @@ class Bobinagem {
       if (!G) { G = Pc.coeficientes(w, tl, beff, sp, ctx.delta1); cache.set(tl, G); }
       const dF = tl * s;
       const a0 = Pc.posicaoMMF(C.mode, F, dF, cum, tl);
-      const pl = Pc.perdaCamada(w, tl, Acu, G, a0, sp, ctx.rho);
+      let pl;
+      if (cam) {
+        const k = tl * 1e6 + a0; // a0 = cum/tl: posição da camada no perfil de MMF
+        pl = cam.get(k);
+        if (!pl) { pl = Pc.perdaCamada(w, tl, Acu, G, a0, sp, ctx.rho); cam.set(k, pl); }
+      } else pl = Pc.perdaCamada(w, tl, Acu, G, a0, sp, ctx.rho);
       cLoss += pl.p; pdc += pl.pdc;
       const F1 = F, F2 = F + dF;
       const dl = Dp.integralCamada(w, tl, Acu, beff, F1, F2);
@@ -51,6 +58,49 @@ class Bobinagem {
     return { cLoss, build, I2, FbEnd: F, layers: lay.layers, tpl: lay.tpl, Acu, wire: w, info, pdc };
   }
 
+  // condução alternada: espiras de cada enrolamento nas porções mais externas que cada porção
+  //  (O[i][k]); valem para qualquer fio, só dependem do arranjo e das espiras
+  espirasFora(toks, W) {
+    const O = new Array(toks.length), acc = new Array(W).fill(0);
+    for (let i = toks.length - 1; i >= 0; i--) { O[i] = acc.slice(); acc[toks[i].w] += toks[i].T; }
+    return O;
+  }
+  // fasores das correntes na base de tempo comum (condução alternada), guardados em ws.
+  //  Os enrolamentos depois do 1º entram invertidos no tempo dentro da própria condução: no flyback o
+  //  secundário começa no pico e decai (|\), o contrário do primário (/|); assim, nas camadas que veem
+  //  os dois, o campo fica contínuo na comutação. Nas formas simétricas a inversão não muda nada.
+  //  Fasor de x(d − t): conj(X)·e^(−j2πnd); atraso τ: ·e^(−j2πnτ)
+  fasores(ws, ctx) {
+    if (ws._fas) return ws._fas;
+    const at = ctx.atrasos;
+    ws._fas = ws.sp.map((sp, k) => {
+      const NH = sp.re.length - 1, re = new Float64Array(NH + 1), im = new Float64Array(NH + 1);
+      const inv = k > 0, wv = ctx.spec[k].wv, d = inv && PULSOS.includes(wv.mode) ? wv.d : 0;
+      for (let n = 1; n <= NH; n++) {
+        const xr = sp.re[n], xi = inv ? -sp.im[n] : sp.im[n];
+        const th = -2 * Math.PI * n * (at[k] + d), c = Math.cos(th), s = Math.sin(th);
+        re[n] = xr * c - xi * s; im[n] = xr * s + xi * c;
+      }
+      return { re, im };
+    });
+    return ws._fas;
+  }
+  // perdas (W/m de MLT) de uma porção do enrolamento w com condução alternada; Oi = espiras de cada
+  //  enrolamento fora desta porção; cf = coeficientes de perdasCobre.coefCampo (calcula se faltar)
+  perdaAlternada(wire, layers, Acu, beff, Oi, w, ws, ctx, cf) {
+    const F = this.fasores(ws, ctx), NH = F[w].re.length - 1, W = F.length;
+    if (!cf) cf = MODELOS.perdasCobre.coefCampo(wire, layers, Acu, beff, NH, ctx.rho, ctx.delta1);
+    // forma quadrática de perdasCobre.perdaCampo, com o campo externo E' = Σ_k Oi[k]·F_k montado direto
+    const Y = F[w], Idc = ws.sp[w].Idc;
+    let p = cf.Rdc * Idc * Idc;
+    for (let n = 1; n <= NH; n++) {
+      let er = 0, ei = 0;
+      for (let k = 0; k < W; k++) { const o = Oi[k]; if (o) { er += o * F[k].re[n]; ei += o * F[k].im[n]; } }
+      const yr = Y.re[n], yi = Y.im[n];
+      p += cf.Sa[n] * (er * er + ei * ei) + cf.Sb[n] * (er * yr + ei * yi) + cf.Sc[n] * (yr * yr + yi * yi);
+    }
+    return p;
+  }
   // empilha as porções do carretel para fora: posições, MLT, perdas no cobre e Σ∫F²·MLT
   empilhar(core, toks, pcs, C, W) {
     const Cmp = MODELOS.comprimento, Dp = MODELOS.dispersao;

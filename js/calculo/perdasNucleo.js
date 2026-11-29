@@ -92,7 +92,13 @@ class PerdasNucleoIGSE {
 
   // ---------- perda volumétrica (W/m³) ----------
   //  dB = excursão real ΔB do projeto; D1/D2 = frações de subida/descida; Bpk = pico;
-  //  Tcore = temperatura do núcleo; waveform = modo da onda ("ccm", "pulse"…)
+  //  Tcore = temperatura do núcleo; waveform = forma do fluxo ("tri" ou "sen")
+  //  fator de forma da iGSE: (1/T)∫|dB/dt|^α dt / (ΔB·f)^α. Triangular: D1^(1−α) + D2^(1−α);
+  //  senoidal (B = ΔB/2·sen): π^α·∫|cos|^α/(2π), o que devolve a perda senoidal do datasheet em ΔB/2
+  fatorForma(a, D1, D2, waveform) {
+    if (waveform === "sen") return (Math.pow(Math.PI, a) * this.intCos(a)) / (2 * Math.PI);
+    return Math.pow(Math.max(D1, 1e-3), 1 - a) + Math.pow(Math.max(D2, 1e-3), 1 - a);
+  }
   volumetrica(mat, dB, f, D1, D2, Bpk, Tcore, waveform) {
     if (dB <= 0) return 0;
     const map = this._temMapa(mat, f, dB);
@@ -100,14 +106,14 @@ class PerdasNucleoIGSE {
       const sin = this._evalSin(map, f, dB);     // perda senoidal e α/β locais em (f, dB)
       const a = Math.min(3, Math.max(1, sin.alpha)), b = Math.min(3.2, Math.max(2, sin.beta));
       const norm = Math.pow(2 * Math.PI, a - 1) * this.intCos(a) * Math.pow(2, b - a);
-      const shape = Math.pow(Math.max(D1, 1e-3), 1 - a) + Math.pow(Math.max(D2, 1e-3), 1 - a);
+      const shape = this.fatorForma(a, D1, D2, waveform);
       return (sin.Pv / norm) * shape * this._tempRel(map, Tcore);
     }
     // fallback: Steinmetz de 1 ponto (ancorado em 100 kHz / 200 mT), sem correção de temperatura
     const a = mat.a, b = mat.bt;
     const k = (mat.P100 * 1e3) / (Math.pow(1e5, a) * Math.pow(0.2, b));
     const ki = k / (Math.pow(2 * Math.PI, a - 1) * this.intCos(a) * Math.pow(2, b - a));
-    return ki * Math.pow(dB, b) * Math.pow(f, a) * (Math.pow(Math.max(D1, 1e-3), 1 - a) + Math.pow(Math.max(D2, 1e-3), 1 - a));
+    return ki * Math.pow(dB, b) * Math.pow(f, a) * this.fatorForma(a, D1, D2, waveform);
   }
 
   // perda total (W) no volume efetivo do núcleo

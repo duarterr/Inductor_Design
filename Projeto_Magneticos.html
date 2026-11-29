@@ -25,7 +25,7 @@
       <button class="bs" id="bNew" title="Volta às entradas iniciais (o banco de núcleos é mantido)">Novo</button>
       <label class="bs" title="Abrir um projeto salvo (.json)">Abrir<input type="file" id="fOpen"
           accept=".json,application/json" hidden></label>
-      <button class="bs" id="bSave" title="Salvar entradas e banco de núcleos em .json">Salvar</button>
+      <button class="bs" id="bSave" title="Salva em .json as entradas e os núcleos, materiais e fios acrescentados na aba Tabelas">Salvar</button>
       <div class="sp"></div>
       <button class="bp" id="bOpt">Calcular</button>
       <button class="bs" id="bExp"
@@ -60,23 +60,38 @@
       (Bpk ≤ Bmax) até o limite do entreferro máximo (lg sem espraiamento) ou da janela cheia, mantendo as relações de
       espiras dentro da tolerância, os arranjos de intercalação e os fios candidatos de cada enrolamento. Descarta o que
       viola Bpk, J, entreferro máximo, altura da janela, ΔT e (se exigido) dispersão. Os viáveis são classificados por
-      uma nota ponderada: <code>wP·P/Pmín + wL·Llk/Llkmín + wF·(1+F)/(1+Fmín) + wV·Ve/Vemín + wA·A/Amín</code>, onde A é
+      uma nota = (soma dos pesos) / custo, com custo ponderado <code>wP·P/Pmín + wL·Llk/Llkmín + wF·(1+F)/(1+Fmín) + wV·Ve/Vemín + wA·A/Amín</code>, onde A é
       a área ocupada na placa (contorno do núcleo com o carretel visto de cima, das colunas placa X e Y da tabela de
       núcleos, lidas nos desenhos TDK; sem elas, estimada pelo Ve). Cada critério é dividido pelo melhor valor entre os
-      viáveis, então a nota é adimensional e <b>menor é melhor</b>; um projeto que fosse o melhor em tudo teria nota
-      igual à soma dos pesos. A lista sai ordenada pela nota e o 1º é o escolhido.</p>
+      viáveis, então a nota é adimensional e <b>maior é melhor</b>; um projeto que fosse o melhor em tudo teria nota
+      igual a 1 (a nota vai de 0 a 1). A lista sai ordenada pela nota e o 1º é o escolhido.</p>
     <p><b>Fabricação (F)</b>: índice empírico, 0 = trivial. Soma +0,4 por fio extra em paralelo, +0,8 litz, +1,2 folha,
       +0,3 TIW (por enrolamento); +0,15 por porção extra de intercalação; +0,2 por porção que termina em camada parcial
       (&lt; 60%); +0,05 por camada; +0,5 por mm de entreferro acima de 1,5 mm; +0,3 se a janela passa de 95%. Na tabela,
       o tooltip de cada célula mostra as parcelas.</p>
     <h2>Correntes</h2>
-    <p>Cada enrolamento recebe só Ipk e Irms. O cálculo assume uma forma triangular e deduz se é pulso ou contínua pela razão entre as duas; o botão “onda” ao lado das entradas abre a curva em um período completo de fsw. As duas grandezas não determinam sozinhas a forma real da corrente.</p>
+    <p>Cada enrolamento recebe Ipk, Irms e a forma da corrente; a condução sai de <code>r = Irms/Ipk</code>. O botão
+      “Visualizar” abre a curva em um período completo de fsw.</p>
     <ul>
-      <li><b>Irms/Ipk ≤ 1/√3</b>: pulso triangular partindo de zero (flyback em DCM/BCM), com condução
-        <code>d = 3·(Irms/Ipk)²</code>.</li>
-      <li><b>Irms/Ipk &gt; 1/√3</b>: ondulação triangular simétrica sobre um nível contínuo (CCM), com <code>Idc</code>
-        e <code>ΔI</code> resolvidos de <code>Irms² = Idc² + ΔI²/12</code> e <code>Ipk = Idc + ΔI/2</code>.</li>
+      <li><b>Triangular</b> (/\ simétrica), r ≤ 1/√3: pulso de 0 a Ipk e de volta a 0 com condução
+        <code>d = 3·r²</code>, zero no resto. r &gt; 1/√3: ondulação triangular sobre um nível contínuo (CCM), com
+        <code>Idc</code> e <code>ΔI</code> de <code>Irms² = Idc² + ΔI²/12</code> e <code>Ipk = Idc + ΔI/2</code>. Em CCM
+        o duty não sai de Ipk e Irms (o RMS da triangular não depende de onde fica o pico) e fica 0,5.</li>
+      <li><b>Dente de serra</b> (/|, rampa e queda instantânea), r ≤ 1/√3: rampa de 0 a Ipk com condução
+        <code>d = 3·r²</code>, zero no resto (flyback em DCM/BCM). r &gt; 1/√3: dente de serra sobre nível contínuo,
+        com as mesmas equações da triangular; o RMS é o mesmo, mas o espectro tem mais harmônicos altos.</li>
+      <li><b>Quadrada</b>: pulso retangular 0…Ipk (forward), <code>d = r²</code>.</li>
+      <li><b>Quadrada ±</b>: ±Ipk (ponte), cada polaridade durante d/2 de cada meio período, <code>d = r²</code>.</li>
+      <li><b>Senoide</b>: <code>Idc + A·sen</code> com <code>Ipk = Idc + A</code> e <code>Irms² = Idc² + A²/2</code>;
+        r = 1/√2 é CA pura (LLC, ressonante); r maior, senoide sobre nível CC.</li>
+      <li><b>Meia senoide</b>: pulsos de meia senoide (retificador ressonante), <code>d = 2·r²</code>.</li>
     </ul>
+    <p><b>Fluxo no núcleo.</b> Pela corrente (indutor, flyback, indutor ressonante): <code>Bpk = L·Ipk/(N·Ae)</code> e
+      <code>ΔB = L·ΔI/(N·Ae)</code> com a corrente do enrolamento 1; em pulsos, a subida dura a condução do enrolamento 1 e
+      a descida a dos secundários; com senoide no enrolamento 1, o fluxo é senoidal. Pela tensão (transformador: forward,
+      ponte, LLC, DAB, push-pull): quadrada ±V dá <code>ΔB = V/(2·f·N·Ae)</code> e <code>Bpk = ΔB/2</code>; pulso (forward,
+      reset 1:1) dá <code>ΔB = V·D/(f·N·Ae)</code> e <code>Bpk = ΔB</code>, com D = condução do enrolamento 1. Pela tensão
+      com L = 0, o núcleo fica sem entreferro.</p>
     <p>O espectro sai por série de Fourier até o harmônico escolhido; o resíduo acima dele entra no último harmônico
       (conservador). Na varredura de espiras, as correntes dos outros enrolamentos são reescaladas para conservar
       ampère-espiras.</p>
@@ -84,10 +99,18 @@
     <ul>
       <li>Dowell camada a camada: <code>Fr = Δ[G1·(m²+(m−1)²) − 4·G2·m(m−1)]</code>, com Δ = h/δ·√η (h = d·√(π/4), η =
         porosidade da camada), avaliado em cada harmônico [2, 6].</li>
-      <li><b>Dowell por porção</b> (padrão, o mesmo critério do otimizador do KP): o MMF parte de zero no início de cada
-        porção. <b>1D com equilíbrio de A·esp</b>: usa o perfil de MMF da comutação (primário contra a soma dos
-        secundários), que dá mais crédito à intercalação. No flyback os enrolamentos não conduzem juntos, então o
-        segundo modo é otimista; o primeiro é a referência usual.</li>
+      <li><b>Condução alternada</b> (fluxo pela corrente com 2+ enrolamentos: flyback, indutor acoplado): os enrolamentos
+        não conduzem juntos, então não há cancelamento de MMF entre eles. Campo 1D com entreferro na perna central:
+        zero na borda externa da janela e, numa posição x, <code>Σ (espiras de cada enrolamento fora de x)·i</code>. Em
+        cada harmônico as correntes são fasores numa base de tempo comum: o 1º enrolamento começa em t = 0 e os demais
+        logo que ele termina, invertidos no tempo dentro da própria condução (o secundário do flyback começa no pico e
+        decai), com a MMF no mesmo sentido, o que mantém o campo contínuo na comutação. Cada camada perde
+        <code>ρ·ks/(Acu·tl)·Δ[G1·(|F1|²+|F2|²) − 4·G2·Re(F1·F2*)]</code> com os campos complexos nas suas faces, inclusive
+        as camadas de quem não está conduzindo; sem campo externo, é o fator de camada acima.</li>
+      <li><b>Condução simultânea</b> (fluxo pela tensão: transformador, ou um enrolamento só). <b>Dowell por porção</b>
+        (padrão): o MMF parte de zero no início de cada porção, como se as ampère-espiras se cancelassem entre porções.
+        <b>1D com equilíbrio de A·esp</b>: usa o perfil de MMF da comutação (primário contra a soma dos secundários),
+        que dá mais crédito à intercalação.</li>
       <li>Litz: cada camada vira √n subcamadas de fio elementar. Folha: h = espessura, η = 1, sem efeito de borda.</li>
       <li>Resistividade do cobre [8] corrigida para a temperatura informada; MLT de cada porção no seu raio médio: a
         espira contorna o tubo do carretel (Ø na perna redonda, A × B na retangular, dos desenhos TDK) a uma distância

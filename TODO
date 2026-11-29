@@ -1,51 +1,10 @@
-- Por que todos os projetos resultam em pc95?
-- A parcela CA da corrente é considerada no dimensionamento? Exemplo: Corrente CCM com pouco ripple, se fizer pelo efeito skin do rms, vai exigir litz, mas como parte CA é pouca, fio sólido talvez compense. Isso é levado em conta? Nenhum resultado bom tem apenas um fio, mesmo quando parcela ca da corrente é minuscula
-  (OBS: o cobre já separa CC/harmônicos por Dowell; a parcela CA vem do espectro de Ipk/Irms.)
-
 - Colocar também no meu github.io
 - Commitar e push
 
 ====================================================================
-FORMA DE ONDA / ENVOLTÓRIA  (1ª ABA = MODO DE PROJETO)
-====================================================================
-VISÃO: a 1ª aba do programa escolhe o MODO DE PROJETO.
-
-[ BÁSICO ]  um único ponto de operação (o de hoje):
-  - fsw fixa, Bpk, Irms por enrolamento. Onda HF de amplitude constante (CC-CC).
-
-[ AVANÇADO ]  inclui uma ENVOLTÓRIA de baixa frequência sobre a onda HF. Tipos:
-  - CA  ............. corrente bipolar (passa por negativo). Fluxo bipolar: laço maior
-                     de baixa frequência (ΔB grande em f_LF) + laços menores HF. Ex.:
-                     indutor/filtro de saída de inversor. O laço maior já pesa no núcleo.
-  - CC + ripple LF .. nível CC com ondulação de baixa frequência (ex.: barramento,
-                     indutor com ripple de 100/120 Hz). Unipolar, bias CC alto ~constante.
-  - CA retificado ... envoltória |sen| de PFC/retificador; pode ser DCM, BCM ou misto.
-                     (hoje há o 1º caso: |sen| com fsw fixo e ripple ∝ envoltória.)
-
-ESTADO ATUAL: REMOVIDO. O modo "Envoltória de rede |sen|" (formaOnda.envoltoria, ctx.env,
-  specCrest) e a aba "Forma de onda" (formaOndaBuilder.js) saíram do código; ficam no histórico
-  do git (commits d846e58 e fbeadfe). Hoje só existe o modo básico (CC-CC, ponto único).
-
-IDEAL (unificar entrada): tudo passa por um GERADOR DE ONDA que produz i(t) e dele
-  extrai os parâmetros que a ferramenta precisa (por enrolamento: Ipk/Irms da crista,
-  forma HF D1/D2, bias/laço LF, espectro). Duas portas para o mesmo gerador:
-  - WAVEFORM BUILDER paramétrico: a partir de poucos parâmetros (tipo de envoltória,
-    f_LF, nível CC, amplitude CA, ripple HF, duty, modo DCM/BCM/misto, fsw) gera o i(t)
-    de qualquer caso acima.
-  - IMPORTADOR DE CSV: lê tempo × corrente (de sim/medida) e reduz aos mesmos parâmetros.
-  Ambos são implementações da mesma interface; a redução i(t) → parâmetros é única.
-
-FUTURO (refinamentos, valem para todos os modos avançados):
-  * fsw variável ao longo da envoltória (BCM/CrM): hoje supõe fsw fixo. Exigiria laço
-    em φ com Dowell/perdas por ponto (ctx.env já traz as amostras de e(φ)).
-  * laço MAIOR de baixa frequência no núcleo (casos CA e CC+ripple): somar a perda do
-    laço LF (f_LF, ΔB_LF) às dos laços menores HF (loop-splitting / iGSE por laço).
-  * correção de bias CC no núcleo: curvas de perda são AC simétrico; em onda unipolar
-    (PFC, CC+ripple) isso subestima a perda. Precisa de dado com Hdc ou fator por laço.
-
-====================================================================
 NÚCLEOS E GEOMETRIAS — PENDÊNCIAS
 ====================================================================
+É preciso um formato novo de perna central. ATQ é um retângulo com lados arredondados (ou um circulo com meio alongado).
 
 REGRA GERAL (footprint por orientação do carretel):
 - Carretéis com versão HORIZONTAL e VERTICAL devem ser LINHAS SEPARADAS

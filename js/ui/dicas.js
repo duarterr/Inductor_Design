@@ -6,7 +6,7 @@
 const DICAS = {
   // cabeçalho e abas
   "Novo": "Volta às entradas iniciais. Núcleos, materiais e fios acrescentados continuam salvos.",
-  "Calcular": "Varre núcleos, materiais, espiras, arranjos e fios e lista os projetos viáveis, do melhor (menor nota) para o pior.",
+  "Calcular": "Varre núcleos, materiais, espiras, arranjos e fios e lista os projetos viáveis, do melhor (maior nota) para o pior.",
   "Cancelar": "Interrompe a busca em andamento e mantém os resultados do cálculo anterior.",
   "Projeto": "Entradas, resultados e detalhe do projeto escolhido.",
   "Tabelas": "Núcleos, materiais e fios usados no cálculo. Aqui também se acrescentam itens novos.",
@@ -38,9 +38,10 @@ const DICAS = {
   "Harmônicos": "Nº de harmônicas da corrente usadas no cálculo de Dowell (mais = mais preciso e mais lento).",
 
   // enrolamentos
-  "N": "Número de espiras: vale só como relação entre os enrolamentos (o cálculo acha as espiras).",
+  "Nome": "Nome do enrolamento, usado nos arranjos de intercalação e no relatório.",
+  "Espiras": "Número de espiras: vale só como relação entre os enrolamentos (o cálculo acha as espiras).",
   "Ipk": "Corrente de pico do enrolamento (A).",
-  "Irms": "Corrente eficaz do enrolamento (A). O cálculo assume onda triangular; use o botão “onda” para ver um período completo de fsw com a forma deduzida.",
+  "Irms": "Corrente eficaz do enrolamento (A). Com a forma escolhida ao lado, define a condução; use “Visualizar” para ver um período completo de fsw.",
   "esmaltado": "Permite fio esmaltado redondo (tabela fios.js), sozinho ou em paralelo.",
   "TIW": "Permite fio de isolação tripla (TIW), para isolação reforçada sem fita de margem.",
   "litz": "Permite fio litz comercial (cordões marcados em Otimização).",
@@ -61,7 +62,7 @@ const DICAS = {
   "Fita externa": "Nº de camadas de fita por fora do último enrolamento.",
   "Isol. folha": "Espessura do isolante entre voltas de folha (mm).",
   "Camadas": "Como as espiras se distribuem: igualmente entre as camadas, ou camadas cheias e a última parcial.",
-  "Modelo de Fr": "Modelo do fator de resistência CA. \"Dowell por porção\" é a referência; o 1D com equilíbrio é otimista no flyback.",
+  "Modelo de Fr": "Modelo do fator de resistência CA com condução simultânea (transformador). \"Dowell por porção\" é a referência. No flyback (fluxo pela corrente, 2+ enrolamentos) as perdas usam a condução alternada e este seletor não se aplica.",
 
   // otimização
   "AWG mín.": "Fio mais grosso permitido (AWG menor = mais grosso).",

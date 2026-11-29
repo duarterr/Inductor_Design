@@ -41,11 +41,11 @@ const FOIL_PADRAO = WIRES.foil.map((r) => r.d * 1e3);
 // calcular — flyback 60 kHz, 400 µH, primário e secundário 1:1 e auxiliar de alimentação — com uma busca ampla
 const AWG_TAB = WIRES.round.map((r) => r.awg).filter((a) => isFinite(a));
 const DEF_STATE = {
-  op: { f: 60, L: 400, T: 100, Tcore: 90, NH: 15 },
+  op: { f: 60, L: 400, T: 100, Tcore: 90, NH: 15, fluxo: "corrente", V: 400, formaV: "quad2" },
   wind: [
-    { name: "P", N: 40, ipk: 3, irms: 0.75, allow: { E: 1 }, pIni: "1", pFim: "2" },
-    { name: "S", N: 40, ipk: 3, irms: 1.5, allow: { E: 1 }, pIni: "6", pFim: "5" },
-    { name: "Aux", N: 8, ipk: 0.15, irms: 0.05, allow: { E: 1 }, pIni: "4", pFim: "3" },
+    { name: "P", N: 40, ipk: 3, irms: 0.75, forma: "serra", allow: { E: 1 }, pIni: "1", pFim: "2" },
+    { name: "S", N: 40, ipk: 3, irms: 1.5, forma: "serra", allow: { E: 1 }, pIni: "6", pFim: "5" },
+    { name: "Aux", N: 8, ipk: 0.15, irms: 0.05, forma: "serra", allow: { E: 1 }, pIni: "4", pFim: "3" },
   ],
   tgt: { Bmax: 0.28, J: 6, dT: 50, Llk: 1, LlkReq: false, gapMax: 2.5 },
   cons: { margin: 0, ntape: 1, ttape: 0.05, nout: 1, til: 0, kpack: 0.95, bulge: 1.0, fill: "even", tfoil: 0.05, tiw: 0.2, mode: "porcao" },
@@ -73,12 +73,24 @@ function snapshot() {
   o.coreSel = [...S.coreSel]; o.matSel = [...S.matSel];
   return o;
 }
+// forma da corrente de um enrolamento salvo; arquivos de antes do seletor não têm a forma e eram
+// calculados como dente de serra com Irms/Ipk ≤ 1/√3 e triangular contínua acima: mantém o mesmo cálculo
+function formaSalva(w) {
+  if (FORMAS_CORRENTE[w.forma]) return w.forma;
+  return (+w.irms || 0) <= (+w.ipk || 0) / Math.sqrt(3) ? "serra" : "tri";
+}
+// tira as chaves que começam com "_" (explicações do template_projeto.json) do arquivo e de cada seção
+function semDoc(o) {
+  const limpa = (x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).filter(([k]) => !k.startsWith("_")).map(([k, v]) => [k, limpa(v)])) : Array.isArray(x) ? x.map(limpa) : x);
+  return limpa(o);
+}
 // aplica um estado salvo (do navegador ou de um .json) sobre as entradas atuais,
 // completando com os valores padrão o que faltar e descartando núcleos/materiais/litz que não existem mais
 function applySnap(o) {
   if (!o || !Array.isArray(o.wind) || !o.wind.length) return false;
+  o = semDoc(o);
   SAVE_KEYS.forEach((k) => { if (o[k] !== undefined) S[k] = typeof S[k] === "object" && !Array.isArray(S[k]) && S[k] ? { ...S[k], ...o[k] } : o[k]; });
-  S.wind = o.wind.map((w) => ({ name: w.name, N: w.N, ipk: w.ipk ?? 0, irms: w.irms ?? 0, allow: w.allow || { E: 1 }, pIni: w.pIni || "", pFim: w.pFim || "" }));
+  S.wind = o.wind.map((w) => ({ name: w.name, N: w.N, ipk: w.ipk ?? 0, irms: w.irms ?? 0, forma: formaSalva(w), allow: w.allow || { E: 1 }, pIni: w.pIni || "", pFim: w.pFim || "" }));
   delete S.op.Ilim; delete S.tgt.Blim;
   if (o.coreSel) S.coreSel = new Set(o.coreSel.filter((n) => CORES.some((c) => c.n === n)));
   if (o.matSel) S.matSel = new Set(o.matSel.filter((n) => MATS.some((m) => m.n === n)));
@@ -105,7 +117,9 @@ function resetAll() {
 // botão Salvar: baixa as entradas como .json (nome = nome do projeto)
 function saveFile() {
   const name = (prompt_name() || "projeto_magnetico") + ".json";
-  const blob = new Blob([JSON.stringify(snapshot(), null, 1)], { type: "application/json" });
+  // leva junto os núcleos, materiais e fios acrescentados na aba Tabelas (o projeto pode usá-los)
+  const o = { ...snapshot(), extras: extrasAtuais() };
+  const blob = new Blob([JSON.stringify(o, null, 1)], { type: "application/json" });
   const a = h("a", { href: URL.createObjectURL(blob), download: name });
   document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
@@ -117,7 +131,8 @@ function openFile(file) {
   r.onload = () => {
     try {
       const o = JSON.parse(r.result);
-      S.info = { ...defInfo(), ...(o.info || {}) };
+      S.info = { ...defInfo(), ...semDoc(o.info || {}) };
+      if (o.extras) incorporaExtras(semDoc(o.extras));
       if (!applySnap(o)) throw 0;
       if (!S.info.nome) S.info.nome = file.name.replace(/\.json$/i, "");
       S.res = []; S.cur = null; S.compare = []; compareOpen = false; S.why = {};
@@ -137,7 +152,7 @@ function comPapeis(list) {
 }
 // ---------------- contexto para o motor
 function buildCtx() {
-  const op = { f: S.op.f * 1e3, L: S.op.L * 1e-6, T: +S.op.T, Tcore: +S.op.Tcore };
+  const op = { f: S.op.f * 1e3, L: (+S.op.L || 0) * 1e-6, T: +S.op.T, Tcore: +S.op.Tcore, fluxo: S.op.fluxo === "tensao" ? "tensao" : "corrente", V: +S.op.V || 0, formaV: S.op.formaV === "pulso" ? "pulso" : "quad2" };
   const NH = Math.max(1, Math.min(40, Math.round(S.op.NH || 15)));
   const wind = S.wind.map((w, i) => ({ ...w, N: Math.max(1, Math.round(+w.N)), ipk: +w.ipk || 0, irms: +w.irms || 0 }));
   // papel deduzido: enrolamento 1 = referência; os demais são "de potência" (S) ou "de sinal" (A),
@@ -155,7 +170,8 @@ function buildCtx() {
     opt: { tolS: +o.tolS, tolA: +o.tolA, awgMin: +o.awgMin, awgMax: +o.awgMax, npMax: Math.max(1, +o.npMax), K: Math.max(2, +o.K), litzSel: (o.litzSel || []).slice(), foils },
     weights: S.weights,
   };
-  ctx.mag = MODELOS.formaOnda.referenciaMagnetica(wind, spec);
+  ctx.mag = MODELOS.formaOnda.referenciaMagnetica(wind, spec, op);
+  ctx.atrasos = MODELOS.formaOnda.atrasosAlternados(wind, spec, op);
   const auto = MODELOS.arranjos.automaticos(wind).filter((a) => !S.arrOff[a.label]);
   const custom = S.customArr.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const a = MODELOS.arranjos.interpretar(l, wind); return a ? { arr: a, label: MODELOS.arranjos.rotulo(a, wind) } : null; }).filter(Boolean);
   ctx.arrs = [...auto, ...custom];
@@ -175,7 +191,9 @@ function num(obj, key, opts = {}) {
 }
 // campo com rótulo, caixa e unidade; tip vira o tooltip
 function field(label, input, unit, tip) {
-  return h("label", { class: "fld", title: tip || "" }, h("span", { class: "fl" }, label), input, unit ? h("span", { class: "un" }, unit) : null);
+  // caixa numérica sem unidade ganha a coluna de unidade vazia, para ficar alinhada com as demais
+  const comUn = unit || (input.tagName === "INPUT" && input.type === "number");
+  return h("label", { class: "fld", title: tip || "" }, h("span", { class: "fl" }, label), input, comUn ? h("span", { class: "un" }, unit || "") : null);
 }
 // caixa de marcar ligada a obj[key] (verdadeiro/falso)
 function chk(obj, key, label, on) {
@@ -217,28 +235,35 @@ function renderInputs() {
   box.append(section("Operação (pior caso)", true,
     h("div", { class: "g2" },
       field("fs", num(S.op, "f", { on: updWave }), "kHz"),
-      field("L (enr. 1)", num(S.op, "L"), "µH", "Indutância magnetizante vista do enrolamento 1"),
+      field("L (enr. 1)", num(S.op, "L"), "µH", S.op.fluxo === "tensao" ? "Indutância magnetizante vista do enrolamento 1. 0 = núcleo sem entreferro." : "Indutância magnetizante vista do enrolamento 1"),
       field("T cobre", num(S.op, "T", { on: updWave }), "°C"),
       field("T núcleo", num(S.op, "Tcore", { on: updWave }), "°C", "Temperatura do núcleo usada nas perdas (separada da do cobre); só corrige materiais com curva Pv×T de datasheet."),
       field("Harmônicos", num(S.op, "NH", { step: 1 }), "nº"),
+      field("Fluxo", sel(S.op, "fluxo", { corrente: "pela corrente", tensao: "pela tensão" }, renderInputs), "",
+        "Fluxo no núcleo. Pela corrente do enr. 1: indutor, flyback, indutor ressonante (B = L·i/(N·Ae)). Pela tensão do enr. 1: transformador — forward, ponte, LLC, DAB, push-pull (ΔB = volts·segundo/(N·Ae))."),
+      S.op.fluxo === "tensao" ? field("V (enr. 1)", num(S.op, "V"), "V", "Tensão de pico aplicada no enrolamento 1.") : null,
+      S.op.fluxo === "tensao" ? field("Tensão", sel(S.op, "formaV", { quad2: "quadrada ±", pulso: "pulso (forward)" }), "",
+        "Quadrada ±: ponte, LLC, DAB, push-pull (±V, meio período cada). Pulso: forward, +V durante a condução da corrente do enr. 1, reset 1:1.") : null,
     )));
   // enrolamentos
   const tb = h("div", { class: "wlist" });
   S.wind.forEach((w, i) => {
     tb.append(h("div", { class: "wbox", style: `border-left-color:${COLORS[i % COLORS.length]}` },
-      h("div", { class: "wr" },
-        h("input", { type: "text", value: w.name, class: "nm", title: "nome (usado nos arranjos)", oninput: (e) => { w.name = e.target.value.replace(/[\s/|,;·–-]/g, "") || "W" + i; }, onchange: renderInputs }),
-        h("label", { class: "inl" }, "N ", num(w, "N", { step: 1, cls: "n3" })),
-        h("label", { class: "inl", title: "Pino de início (ponto) — opcional" }, "pinos ", h("input", { type: "text", class: "pin", value: w.pIni || "", placeholder: "início", oninput: (e) => (w.pIni = e.target.value.trim()), onchange: () => S.cur && renderDetail() })),
-        h("label", { class: "inl", title: "Pino de fim — opcional" }, "→ ", h("input", { type: "text", class: "pin", value: w.pFim || "", placeholder: "fim", oninput: (e) => (w.pFim = e.target.value.trim()), onchange: () => S.cur && renderDetail() }))
-      ),
+      // nome/espiras e Ipk/Irms em grade: rótulos e caixas alinhados em colunas; à direita, pinos e forma
+      h("div", { class: "wgrid" },
+        h("label", { class: "inl" }, "Nome"), h("span", { class: "wc" }, h("input", { type: "text", value: w.name, class: "nm", title: "nome (usado nos arranjos)", oninput: (e) => { w.name = e.target.value.replace(/[\s/|,;·–-]/g, "") || "W" + i; }, onchange: renderInputs })),
+        offIf(h("label", { class: "inl" }, "Espiras"), soUm, ""), offIf(h("span", { class: "wc" }, num(w, "N", { step: 1 })), soUm, "Com um enrolamento só, o cálculo acha as espiras (este valor é ignorado)."),
+        h("span", { class: "wdir" },
+          h("label", { class: "inl", title: "Pino de início (ponto) — opcional" }, "pinos ", h("input", { type: "text", class: "pin", value: w.pIni || "", placeholder: "início", oninput: (e) => (w.pIni = e.target.value.trim()), onchange: () => S.cur && renderDetail() })),
+          h("label", { class: "inl", title: "Pino de fim — opcional" }, "→ ", h("input", { type: "text", class: "pin", value: w.pFim || "", placeholder: "fim", oninput: (e) => (w.pFim = e.target.value.trim()), onchange: () => S.cur && renderDetail() }))),
+        h("label", { class: "inl" }, "Ipk"), h("span", { class: "wc" }, num(w, "ipk", { on: updWave }), h("span", { class: "inl" }, "A")),
+        h("label", { class: "inl" }, "Irms"), h("span", { class: "wc" }, num(w, "irms", { on: updWave }), h("span", { class: "inl" }, "A")),
+        h("span", { class: "wdir" }, h("label", { class: "inl" }, "Forma"), Object.assign(sel(w, "forma", FORMAS_CORRENTE, updWave), { className: "wforma" }))),
       // remover: canto superior direito do card (o 1º enrolamento, referência, não sai)
       i > 0 ? h("button", { class: "x wdel", title: `Remover o enrolamento ${w.name}`, onclick: () => { S.wind.splice(i, 1); renderInputs(); } }, "×") : null,
       h("div", { class: "wr" },
-        h("label", { class: "inl" }, "Ipk ", num(w, "ipk", { cls: "n4", on: updWave }), " A"),
-        h("label", { class: "inl" }, "Irms ", num(w, "irms", { cls: "n4", on: updWave }), " A"),
         h("span", { class: "irms", id: "irms" + i }, ""),
-        h("button", { class: "sm wave-btn", type: "button", title: "Ver um período completo de fsw com a forma deduzida de Ipk e Irms", onclick: () => abrirOndaCorrente(i) }, "Visualizar")),
+        h("span", { class: "wdir" }, h("button", { class: "sm wave-btn", type: "button", title: "Ver dois períodos de fsw com a forma deduzida de Ipk e Irms", onclick: () => abrirOndaCorrente(i) }, "Visualizar"))),
       h("div", { class: "wr" },
         h("span", { class: "inl" }, "Fios:"),
         ...[["E", "esmaltado"], ["T", "TIW"], ["L", "litz"], ["F", "folha"]].map(([k, t]) =>
@@ -246,8 +271,8 @@ function renderInputs() {
   });
   box.append(section("Enrolamentos", true, tb,
     h("div", { class: "row" },
-      h("button", { class: "sm", onclick: () => { S.wind.push({ name: "S" + S.wind.length, N: 10, ipk: 1, irms: 0.5, allow: { E: 1 }, pIni: "", pFim: "" }); renderInputs(); } }, "+ enrolamento"),
-      h("span", { class: "muted" }, "O 1º enrolamento é a referência: L, fluxo e MMF de comutação. Ipk e Irms são do próprio enrolamento; o cálculo assume uma aproximação triangular. Clique em “Visualizar” para ver um período completo de fsw e o regime inferido. Ipk e Irms não determinam sozinhos a forma real nem o modo do conversor. Os N valem só como relação entre enrolamentos: o cálculo acha as espiras, de N mín. (Bmax) até o limite do entreferro ou da janela (com um enrolamento só, o N é ignorado)."))));
+      h("button", { class: "sm", onclick: () => { S.wind.push({ name: "S" + S.wind.length, N: 10, ipk: 1, irms: 0.5, forma: "serra", allow: { E: 1 }, pIni: "", pFim: "" }); renderInputs(); } }, "+ enrolamento"),
+      h("span", { class: "muted" }, "O 1º enrolamento é a referência: L é vista dele, e o fluxo vem da corrente ou da tensão dele, conforme “Fluxo”. Ipk, Irms e Forma definem a corrente de cada enrolamento; a condução e o nível CC saem de Irms/Ipk. As espiras valem só como relação entre enrolamentos: o cálculo varia as do 1º de N mín. (B pico máx.) até o limite do entreferro ou da janela, e as dos demais seguem a relação, dentro da tolerância (com um enrolamento só, são ignoradas)."))));
   // metas
   box.append(section("Metas e limites", true,
     h("div", { class: "g2" },
@@ -270,7 +295,8 @@ function renderInputs() {
       field("Isol. folha", num(S.cons, "tfoil"), "mm")),
     h("div", { class: "g1" },
       field("Camadas", sel(S.cons, "fill", { even: "espiras distribuídas", full: "cheias + parcial" }), ""),
-      field("Modelo de Fr", sel(S.cons, "mode", { porcao: "Dowell por porção", bal: "1D com equilíbrio de A·esp" }), ""))));
+      offIf(field("Modelo de Fr", sel(S.cons, "mode", { porcao: "Dowell por porção", bal: "1D com equilíbrio de A·esp" }), ""), S.op.fluxo !== "tensao" && S.wind.length > 1,
+        "Fluxo pela corrente com 2+ enrolamentos (flyback, indutor acoplado): os enrolamentos conduzem alternadamente e as perdas usam o campo de todos eles em cada camada."))));
   // núcleos, materiais e fios que o otimizador pode usar
   box.append(section("Núcleos, materiais e fios", true,
     h("div", { class: "sub" }, "Núcleos ",
@@ -305,7 +331,7 @@ function renderInputs() {
     h("div", { class: "chips" }, ...autoL.map((a) => h("label", { class: "chip" + (S.arrOff[a.label] ? "" : " on") },
       h("input", { type: "checkbox", checked: !S.arrOff[a.label], onchange: (e) => { S.arrOff[a.label] = !e.target.checked; e.target.parentNode.classList.toggle("on", e.target.checked); } }), a.label))),
     h("textarea", { rows: 2, title: "Arranjos extras a testar, um por linha, do carretel para fora. Use os nomes dos enrolamentos; P/2 = metade das espiras de P na porção.", placeholder: "Arranjos próprios, um por linha, do carretel para fora. Ex.: P/2 S Aux P/2", oninput: (e) => (S.customArr = e.target.value) }, S.customArr),
-    h("div", { class: "sub", title: TIP_NOTA }, "Pesos da classificação (nota: menor = melhor)"),
+    h("div", { class: "sub", title: TIP_NOTA }, "Pesos da classificação"),
     ...[["P", "Perdas"], ["L", "Dispersão"], ["M", "Fabricação"], ["V", "Tamanho (Ve)"], ["A", "Área na placa"]].map(([k, t]) =>
       offIf(h("label", { class: "rng", title: TIP_PESO[k] }, h("span", {}, t), h("input", { type: "range", min: 0, max: 2, step: 0.05, value: S.weights[k], oninput: (e) => { S.weights[k] = +e.target.value; e.target.nextSibling.textContent = fx(+e.target.value, 2); } }), h("b", {}, fx(S.weights[k], 2))), soUm && k === "L", SO_UM))
   ));
@@ -319,33 +345,44 @@ function updWave() {
       const c = $("#irms" + i), v = s.wv;
       if (!c) return;
       const bad = +S.wind[i].irms > +S.wind[i].ipk;
-      c.innerHTML = bad ? `<span class="warn">Irms > Ipk</span>` : v.mode === "pulse" ? `pulso triangular · condução ${fx(v.d * 100, 0)}% · cc ${fx(v.Idc, 3)} A` : v.mode === "ccm" ? `contínua · cc ${fx(v.Idc, 3)} A · ΔI ${fx(v.dI, 3)} A` : "sem corrente";
+      c.innerHTML = bad ? `<span class="warn">Irms > Ipk</span>` : !v.ok ? `<span class="warn">Irms incompatível com ${FORMAS_CORRENTE[v.forma]}</span>` : descreverOnda(v);
     });
     autosave();
   } catch (e) { }
 }
 
+// resumo da forma deduzida (linha embaixo de cada enrolamento)
+function descreverOnda(v) {
+  const c = `condução ${fx(v.d * 100, 0)}%`, cc = `cc ${fx(v.Idc, 3)} A`;
+  switch (v.mode) {
+    case "pulse": return `dente de serra · ${c} · ${cc}`;
+    case "tripulse": return `pulso triangular · ${c} · ${cc}`;
+    case "ccm": return `triangular contínua · ${cc} · ΔI ${fx(v.dI, 3)} A`;
+    case "serraccm": return `dente de serra contínuo · ${cc} · ΔI ${fx(v.dI, 3)} A`;
+    case "quad": return `quadrada · ${c} · ${cc}`;
+    case "quad2": return `quadrada ± · ${c}`;
+    case "sen": return v.Idc > 1e-3 * v.Ipk ? `senoide · ${cc} · pico a pico ${fx(v.dI, 3)} A` : "senoide CA";
+    case "msen": return `meia senoide · ${c} · ${cc}`;
+  }
+  return "sem corrente";
+}
 // Popup de forma de onda: um período de chaveamento com a aproximação que o
 // cálculo realmente deduz de Ipk/Irms para esse enrolamento.
 function abrirOndaCorrente(i) {
   const wd = S.wind[i];
   if (!wd) return;
   const Ipk = Math.max(0, +wd.ipk || 0), Irms = Math.max(0, +wd.irms || 0);
-  const wv = MODELOS.formaOnda.deduzir(Ipk, Irms);
-  const N = 240, corrente = [];
+  const wv = MODELOS.formaOnda.deduzir(Ipk, Irms, wd.forma);
+  // dois períodos de fsw (t de 0 a 2, em períodos)
+  const NP = 2, N = 1200, corrente = [];
   for (let j = 0; j <= N; j++) {
-    corrente.push(MODELOS.formaOnda.amostra(wv, j / N));
+    const t = (j / N) * NP;
+    corrente.push(MODELOS.formaOnda.amostra(wv, j === N ? 1 - 1e-9 : t - Math.floor(t)));
   }
   const pontos = [];
-  if (wv.mode === "pulse") {
-    const d = Math.max(0, Math.min(1, wv.d)), M = 120;
-    for (let j = 0; j <= M; j++) pontos.push({ t: d * j / M, I: Ipk * j / M });
-    pontos.push({ t: d, I: 0 }, { t: 1, I: 0 });
-  } else {
-    for (let j = 0; j <= N; j++) pontos.push({ t: j / N, I: corrente[j] });
-  }
+  for (let j = 0; j <= N; j++) pontos.push({ t: j / N, I: corrente[j] });
   const Imin = Math.min(...corrente);
-  let lo = wv.mode === "ccm" ? Math.max(0, Imin * 0.75) : 0, hi = Ipk > 0 ? Ipk : 1;
+  let lo = Imin < 0 ? Imin * 1.05 : wv.mode === "ccm" ? Math.max(0, Imin * 0.75) : 0, hi = Ipk > 0 ? Ipk : 1;
   if (hi <= lo) hi = lo + 1;
   const fswKHz = +S.op.f, TswUs = fswKHz > 0 ? 1000 / fswKHz : NaN;
   const Nint = 4096;
@@ -355,33 +392,45 @@ function abrirOndaCorrente(i) {
     sumSq += value * value;
   }
   const IrmsCurva = Math.sqrt(sumSq / Nint);
-  let regime = "sem corrente";
-  if (wv.mode === "pulse") regime = wv.d >= 0.999 ? "BCM (fronteira do modelo)" : "Pulso descontínuo (compatível com DCM)";
-  else if (wv.mode === "ccm") regime = Ipk - wv.dI <= 0.01 * Ipk ? "BCM (I mínimo ≈ 0)" : "CCM triangular (I mínimo > 0)";
-  const W = 560, H = 230, L = 58, R = 14, T = 18, B = 38, pw = W - L - R, ph = H - T - B;
+  let regime = "";
+  if (wv.mode === "pulse" || wv.mode === "tripulse") regime = wv.d >= 0.999 ? "BCM (fronteira do modelo)" : "Pulso descontínuo (compatível com DCM)";
+  else if (wv.mode === "ccm" || wv.mode === "serraccm") regime = Ipk - wv.dI <= 0.01 * Ipk ? "BCM (I mínimo ≈ 0)" : "CCM (I mínimo > 0)";
+  else if (wv.mode === "zero") regime = "sem corrente";
+  const W = 560, H = 250, L = 58, R = 18, T = 34, B = 46, pw = W - L - R, ph = H - T - B;
   const x = (j) => L + (j / N) * pw, y = (v) => T + ((hi - v) / (hi - lo)) * ph;
   const path = pontos.map((p, j) => `${j ? "L" : "M"}${(L + p.t * pw).toFixed(1)},${y(p.I).toFixed(1)}`).join(" ");
   const grid = Array.from({ length: 5 }, (_, j) => {
     const v = hi - (j / 4) * (hi - lo), yy = y(v);
     return `<line x1="${L}" y1="${yy.toFixed(1)}" x2="${W - R}" y2="${yy.toFixed(1)}" class="wave-grid"/><text x="${L - 8}" y="${(yy + 4).toFixed(1)}" text-anchor="end" class="wave-axis">${fx(v, 2)}</text>`;
   }).join("");
-  const svg = `<svg class="wave-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="Corrente assumida em um período de chaveamento">
-    ${grid}<line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" class="wave-axis-line"/><line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" class="wave-axis-line"/>
+  // eixo x em µs a cada meio período; linhas verticais nos limites de período, marcados Tsw e 2·Tsw,
+  // e a cota do 1º período acima do gráfico
+  const us = (k) => (isFinite(TswUs) ? `${fx((TswUs * k) / 2, 2)} µs` : "—");
+  const xt = Array.from({ length: 2 * NP + 1 }, (_, k) => {
+    const xx = L + (k / (2 * NP)) * pw, lim = k % 2 === 0;
+    return (lim && k > 0 ? `<line x1="${xx.toFixed(1)}" y1="${T}" x2="${xx.toFixed(1)}" y2="${H - B}" class="wave-axis-line" stroke-dasharray="4 3"/>` : "") +
+      `<line x1="${xx.toFixed(1)}" y1="${H - B}" x2="${xx.toFixed(1)}" y2="${H - B + 4}" class="wave-axis-line"/>` +
+      `<text x="${xx.toFixed(1)}" y="${H - B + 16}" text-anchor="${k === 0 ? "start" : k === 2 * NP ? "end" : "middle"}" class="wave-axis">${k === 0 ? "0" : us(k)}</text>` +
+      (lim && k > 0 ? `<text x="${xx.toFixed(1)}" y="${H - B + 30}" text-anchor="${k === 2 * NP ? "end" : "middle"}" class="wave-label">${k === 2 ? "Tsw" : k / 2 + "·Tsw"}</text>` : "");
+  }).join("");
+  const x1p = L + pw / NP, ya = T - 14;
+  const cota = `<line x1="${L}" y1="${ya}" x2="${x1p.toFixed(1)}" y2="${ya}" class="wave-axis-line" marker-start="url(#wseta)" marker-end="url(#wseta)"/>` +
+    `<text x="${((L + x1p) / 2).toFixed(1)}" y="${ya - 4}" text-anchor="middle" class="wave-label">Tsw = ${isFinite(TswUs) ? fx(TswUs, 2) + " µs" : "—"}</text>`;
+  const svg = `<svg class="wave-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="Corrente assumida em dois períodos de chaveamento">
+    <defs><marker id="wseta" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#9ca3af"/></marker></defs>
+    ${grid}${xt}${cota}<line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" class="wave-axis-line"/><line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" class="wave-axis-line"/>
     <path d="${path}" class="wave-model"/>
-    <text x="${L}" y="${H - 10}" class="wave-axis">0</text><text x="${L + pw / 2}" y="${H - 10}" text-anchor="middle" class="wave-axis">${isFinite(TswUs) ? fx(TswUs / 2, 2) : "—"} µs</text><text x="${W - R}" y="${H - 10}" text-anchor="end" class="wave-axis">${isFinite(TswUs) ? fx(TswUs, 2) : "—"} µs</text>
     <text x="15" y="${T + ph / 2}" transform="rotate(-90 15 ${T + ph / 2})" text-anchor="middle" class="wave-label">I (A)</text></svg>`;
-  const shape = wv.mode === "pulse" ? `Pulso triangular · condução estimada ${fx(wv.d * 100, 1)}% · corrente zero no restante`
-    : wv.mode === "ccm" ? `Triangular contínua · I mínimo ${fx(Ipk - wv.dI, 3)} A · ondulação ${fx(wv.dI, 3)} A`
-      : "Sem corrente";
-  const invalid = Irms > Ipk;
+  const shape = wv.mode === "ccm" || wv.mode === "serraccm" ? `${wv.mode === "ccm" ? "Triangular" : "Dente de serra"} contínuo · I mínimo ${fx(Ipk - wv.dI, 3)} A · ondulação ${fx(wv.dI, 3)} A`
+    : descreverOnda(wv);
+  const invalid = Irms > Ipk || !wv.ok;
   const dialog = h("dialog", { class: "wave-dialog", "aria-labelledby": "waveTitle" },
-    h("div", { class: "wave-head" }, h("div", {}, h("b", { id: "waveTitle" }, `Corrente — ${wd.name} · 1 período de fsw`), h("div", { class: "muted" }, `${regime} · ${shape}`)),
+    h("div", { class: "wave-head" }, h("div", {}, h("b", { id: "waveTitle" }, `Corrente — ${wd.name} · 2 períodos de fsw`), h("div", { class: "muted" }, [regime, shape].filter(Boolean).join(" · "))),
       h("button", { class: "x wave-close", type: "button", title: "Fechar", onclick: () => dialog.close() }, "×")),
     h("div", { class: "wave-body" },
       h("div", { class: "wave-chart", html: svg }),
       h("p", { class: "wave-values" }, `fsw ${fx(fswKHz, 2)} kHz · Tsw ${isFinite(TswUs) ? fx(TswUs, 3) : "—"} µs · Ipk informado ${fx(Ipk, 3)} A · Irms informado ${fx(Irms, 3)} A · Irms da curva ${fx(IrmsCurva, 3)} A.`),
-      invalid ? h("p", { class: "wave-warning" }, "Irms é maior que Ipk; o cálculo limita a forma deduzida a Ipk até corrigir a entrada.") : null,
-      h("p", { class: "wave-note" }, "Ipk e Irms não determinam sozinhos a forma real nem distinguem DCM de BCM em todos os conversores. O gráfico mostra a hipótese triangular usada pelo cálculo; fsw define a escala temporal do período.")));
+      invalid ? h("p", { class: "wave-warning" }, Irms > Ipk ? "Irms é maior que Ipk; o cálculo limita a forma deduzida a Ipk até corrigir a entrada." : `Irms não é compatível com ${FORMAS_CORRENTE[wv.forma]} de pico Ipk; o cálculo usa a forma no limite.`) : null));
   dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
   document.body.append(dialog);
@@ -433,18 +482,20 @@ async function runOpt() {
     if (semFio) { S.res = []; S.why = {}; S.cur = null; S.compare = []; compareOpen = false; S.nearMode = false; status(semFio); renderResults(); renderDetail(); return; }
     const t0 = performance.now();
     status("Calculando…", 0);
-    const r = await MODELOS.otimizador.otimizar(ctx, (fr, name, n) => { status(`Calculando… ${name} (${n} candidatos)`, fr); return new Promise((res) => setTimeout(res, 0)); }, () => optCancelRequested);
+    const r = await MODELOS.otimizador.otimizar(ctx, (fr, name, n) => { status(`Calculando… ${name} (${n} candidatos)`, fr); return cederVez(true); }, () => optCancelRequested);
     if (r.cancelled || optCancelRequested) { status("Cálculo cancelado."); return; }
     let list = r.list;
-    if (list.length > 6000) list = list.sort((a, b) => a.Ptot - b.Ptot).slice(0, 6000);
     status("Classificando…", 1);
     await new Promise((res) => setTimeout(res, 0));
     if (optCancelRequested) { status("Cálculo cancelado."); return; }
-    S.res = MODELOS.classificador.classificar(list, ctx);
+    // classifica todos (barato perto da busca) e mantém os MAX_RES de maior nota, mais toda a
+    // fronteira de Pareto, para que nenhum ponto dela suma do gráfico por ter nota baixa
+    const todos = MODELOS.classificador.classificar(list, ctx);
+    S.res = limitarResultados(todos, ctx);
     S.compare = []; compareOpen = false;
     S.why = r.why; S.ctx = ctx; S.nearMode = false;
     const dt = (performance.now() - t0) / 1000;
-    status(`${S.res.length} projetos viáveis (${r.groups} combinações núcleo × espiras × arranjo) em ${fx(dt, 1)} s.`, null);
+    status(`${todos.length} projetos viáveis${todos.length > S.res.length ? ` (guardados ${S.res.length}: os de maior nota e a fronteira de Pareto)` : ""} (${r.groups} combinações núcleo × espiras × arranjo) em ${fx(dt, 1)} s.`, null);
     if (!S.res.length && r.near && r.near.length) {
       S.res = MODELOS.classificador.classificar(r.near, ctx, true).sort((a, b) => a.dT - b.dT).slice(0, 60);
       S.nearMode = true;
@@ -458,7 +509,7 @@ async function runOpt() {
     optCancelRequested = false;
     btn.disabled = false;
     btn.textContent = "Calcular";
-    btn.title = "Varre núcleos, materiais, espiras, arranjos e fios e lista os projetos viáveis, do melhor (menor nota) para o pior.";
+    btn.title = "Varre núcleos, materiais, espiras, arranjos e fios e lista os projetos viáveis, do melhor (maior nota) para o pior.";
     btn.classList.remove("cancel");
   }
 }
@@ -473,15 +524,15 @@ function status(t, fr) {
 const COLS = [
   ["#", null], ["Núcleo", (r) => r.core.n], ["Mat.", (r) => r.mat.n], ["Espiras", (r) => r.d.N[0]], ["Arranjo", null], ["Fios", null],
   ["Bpk T", (r) => r.ce.Bpk], ["lg mm", (r) => r.ce.gap.lg], ["Pcu W", (r) => r.Pcu], ["Pnúc W", (r) => r.Pcore], ["Ptot W", (r) => r.Ptot],
-  ["ΔT °C", (r) => r.dT], ["Llk µH", (r) => r.Llk], ["Ocup.", (r) => r.fill], ["Placa cm²", (r) => r.Afp], ["Fabr.", (r) => r.manuf], ["Nota", (r) => r.score],
+  ["ΔT °C", (r) => r.dT], ["Llk µH", (r) => r.Llk], ["Ocup.", (r) => r.fill], ["Placa cm²", (r) => r.Afp], ["Fabr.", (r) => r.manuf], ["Nota", (r) => -r.score],
 ];
 // textos dos tooltips da nota e dos pesos da classificação
-const TIP_NOTA = "Nota = soma ponderada de 5 critérios, cada um dividido pelo melhor valor entre os projetos viáveis:\n" +
+const TIP_NOTA = "Nota = soma dos pesos / custo, de 0 a 1. Custo = soma ponderada de 5 critérios, cada um dividido pelo melhor valor entre os projetos viáveis:\n" +
   "  wP·P/Pmín + wL·Llk/Llkmín + wF·(1+F)/(1+Fmín) + wV·Ve/Vemín + wA·A/Amín  (A = área na placa)\n" +
-  "MENOR é melhor. O projeto que fosse o melhor em tudo teria nota = soma dos pesos.\n" +
+  "MAIOR é melhor. O projeto que fosse o melhor em tudo teria nota 1.\n" +
   "A lista já vem ordenada pela nota; o 1º da lista é o escolhido. (Sem projeto viável, a lista de “mais próximos” é ordenada por ΔT.)";
 const TIP_PESO = {
-  P: "Peso das perdas totais (cobre + núcleo).\nParcela = peso × Ptot / Ptot mínimo. Um projeto com o dobro da perda do melhor soma 2× este peso.",
+  P: "Peso das perdas totais (cobre + núcleo).\nParcela do custo = peso × Ptot / Ptot mínimo. Um projeto com o dobro da perda do melhor soma 2× este peso ao custo.",
   L: "Peso da indutância de dispersão (só conta com 2+ enrolamentos).\nParcela = peso × Llk / Llk mínimo. Pesa no snubber/grampeador e no rendimento do flyback.",
   M: "Peso da dificuldade de fabricação F (0 = trivial). F soma penalidades empíricas:\n" +
     "  +0,4 por fio extra em paralelo · +0,8 litz · +1,2 folha · +0,3 TIW (por enrolamento)\n" +
@@ -501,15 +552,16 @@ const COL_TIP = {
 // tooltip da célula Nota: as parcelas de cada critério
 function notaTip(r) {
   const p = r.scoreParts; if (!p) return "";
-  return `Nota ${fx(r.score, 2)} (melhor possível ${fx(r.scoreMin, 2)})\n` +
+  return `Nota ${fx(r.score, 3)} = Σpesos ${fx(r.scoreW, 2)} / custo ${fx(r.scoreW / r.score, 2)} (1 = melhor em tudo)\nParcelas do custo:` +
     `  perdas ${fx(p.P, 2)} · dispersão ${fx(p.L, 2)} · fabricação ${fx(p.M, 2)} · tamanho ${fx(p.V, 2)} · placa ${fx(p.A || 0, 2)}`;
 }
 // resultados filtrados pelo texto de busca e ordenados pela coluna escolhida
 function sortedRes() {
   let L = S.res;
+  if (S.soFronteira && S.front) L = L.filter((r) => S.front.has(r));
   if (S.filter) { const f = S.filter.toLowerCase(); L = L.filter((r) => (r.core.n + " " + r.mat.n + " " + MODELOS.arranjos.rotulo(r.d.arr, S.ctx.wind) + " " + r.d.wires.map((w) => w.label).join(" ")).toLowerCase().includes(f)); }
   const col = COLS.find((c) => c[0] === S.sortKey);
-  const fn = col && col[1] ? col[1] : (r) => r.score;
+  const fn = col && col[1] ? col[1] : (r) => -r.score;
   return [...L].sort((a, b) => { const x = fn(a), y = fn(b); return (typeof x === "string" ? x.localeCompare(y) : (isFinite(x) ? x : 1e9) - (isFinite(y) ? y : 1e9)) * S.sortDir; });
 }
 // motivos de descarte do otimizador (chaves de reg.bump em otimizador.js) em texto legível
@@ -552,6 +604,8 @@ function renderResults() {
   const bClearCompare = h("button", { class: "lk compare-clear", style: S.compare.length ? "" : "display:none", title: "Limpa a seleção para comparação.", onclick: () => { S.compare = []; compareOpen = false; renderTable(); renderComparison(); } }, "limpar seleção");
   const ctrl = h("div", { class: "row" },
     h("input", { type: "search", placeholder: "filtrar (núcleo, material, arranjo, fio)…", value: S.filter, oninput: (e) => { S.filter = e.target.value; renderTable(); } }),
+    h("label", { class: "inl", title: "Mostra só os projetos da fronteira de Pareto da vista atual do gráfico (nenhum outro é melhor em todos os eixos)." },
+      h("input", { type: "checkbox", checked: !!S.soFronteira, onchange: (e) => { S.soFronteira = e.target.checked; renderTable(); } }), " só fronteira de Pareto"),
     bCompare, bClearCompare,
     h("span", { class: "muted", title: TIP_DESCARTES }, "Combinações descartadas por: " + textoDescartes(S.why)));
   box.append(h("div", { class: "card" }, ctrl, h("div", { id: "tbl", class: "tblw" }), h("div", { id: "comparebox" }), h("div", { id: "edbox" })));
@@ -587,7 +641,7 @@ function renderTable() {
       h("td", { class: "mono" }, fx(r.ce.Bpk, 3)), h("td", { class: "mono" }, fx(r.ce.gap.lg * 1e3, 2)),
       h("td", { class: "mono" }, fx(r.Pcu, 2)), h("td", { class: "mono" }, fx(r.Pcore, 2)), h("td", { class: "mono b" }, fx(r.Ptot, 2)),
       h("td", { class: "mono" }, fx(r.dT, 0)), h("td", { class: "mono" }, isFinite(r.Llk) ? fx(r.Llk * 1e6, 2) : "—"),
-      h("td", { class: "mono" }, fx(r.fill * 100, 0) + "%"), h("td", { class: "mono", title: `${fx(r.fp.x, 1)} × ${fx(r.fp.y, 1)} mm${r.fp.estimado ? " (estimado pelo Ve)" : ""}` }, fx(r.Afp / 100, 1) + (r.fp.estimado ? "*" : "")), h("td", { class: "mono", title: `F = ${fx(r.manuf, 2)}\n` + ((r.manufWhy || []).join("\n") || "sem penalidades") }, fx(r.manuf, 1)), h("td", { class: "mono", title: notaTip(r) }, fx(r.score, 2))));
+      h("td", { class: "mono" }, fx(r.fill * 100, 0) + "%"), h("td", { class: "mono", title: `${fx(r.fp.x, 1)} × ${fx(r.fp.y, 1)} mm${r.fp.estimado ? " (estimado pelo Ve)" : ""}` }, fx(r.Afp / 100, 1) + (r.fp.estimado ? "*" : "")), h("td", { class: "mono", title: `F = ${fx(r.manuf, 2)}\n` + ((r.manufWhy || []).join("\n") || "sem penalidades") }, fx(r.manuf, 1)), h("td", { class: "mono", title: notaTip(r) }, fx(r.score, 3))));
   });
   t.append(tb);
   const box = $("#tbl");
@@ -605,14 +659,10 @@ function renderTable() {
   if (clearButton) clearButton.style.display = S.compare.length ? "" : "none";
 }
 // comparação lado a lado dos projetos marcados na tabela
-function renderComparison() {
-  const box = $("#comparebox");
-  if (!box) return;
-  box.innerHTML = "";
-  if (!compareOpen || S.compare.length < 2) return;
-  const projects = S.compare;
+// critérios de um projeto (rótulo, valor formatado): comparação e detalhes do projeto selecionado
+function linhasProjeto() {
   const fmtLlk = (r) => S.ctx.wind.length < 2 ? "não se aplica" : isFinite(r.Llk) ? `${fx(r.Llk * 1e6, 2)} µH` : "—";
-  const rows = [
+  return [
     ["Núcleo", (r) => r.core.n], ["Material", (r) => r.mat.n], ["Espiras", (r) => r.d.N.join(" : ")],
     ["Arranjo", (r) => MODELOS.arranjos.rotulo(r.d.arr, S.ctx.wind)],
     ["Fios", (r) => r.d.wires.map((w) => w.label).join(" · ")],
@@ -621,8 +671,26 @@ function renderComparison() {
     ["Perda total", (r) => `${fx(r.Ptot, 2)} W`], ["Elevação de temperatura", (r) => `${fx(r.dT, 0)} °C`],
     ["Dispersão", fmtLlk], ["Ocupação da janela", (r) => `${fx(r.fill * 100, 0)}%`],
     ["Área na placa", (r) => `${fx(r.Afp / 100, 1)} cm²`], ["Dificuldade de fabricação", (r) => fx(r.manuf, 2)],
-    ["Nota", (r) => fx(r.score, 2)],
+    ["Nota", (r) => fx(r.score, 3)],
   ];
+}
+// detalhes do projeto selecionado (antes do editor): os critérios, a posição na nota e, por
+// enrolamento, perda, Fr e J — vale também para pontos do gráfico que não estão na tabela
+function detalhesProjeto(R) {
+  const W = S.ctx.wind, k = S.res.indexOf(R);
+  const L = linhasProjeto().map(([lab, f]) => [lab, f(R)]);
+  L.push(["Posição na nota", R._edited ? "editado" : k >= 0 ? `${k + 1}º de ${S.res.length}` : "—"]);
+  if (R.Pw) W.forEach((w, i) => L.push([`Enrolamento ${w.name}`, `${fx(R.Pw[i], 3)} W · Fr ${fx(R.Fr[i], 2)} · J ${fx(R.J[i], 1)} A/mm²`]));
+  return h("div", { class: "edin det" }, h("div", { class: "ch" }, h("b", {}, "Detalhes do projeto")),
+    h("div", { class: "kvg" }, ...L.flatMap(([a, b]) => [h("span", { class: "kl" }, a), h("span", { class: "kv" }, b)])));
+}
+function renderComparison() {
+  const box = $("#comparebox");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!compareOpen || S.compare.length < 2) return;
+  const projects = S.compare;
+  const rows = linhasProjeto();
   const table = h("table", { class: "compare" });
   table.append(h("thead", {}, h("tr", {}, h("th", {}, "Critério"), ...projects.map((r, i) => h("th", {}, h("b", {}, `Projeto ${i + 1}`), h("small", {}, `${r.core.n} · ${r.mat.n}`))))));
   const body = h("tbody");
@@ -631,6 +699,37 @@ function renderComparison() {
   box.append(h("div", { class: "comparebox" }, h("div", { class: "ch" }, h("b", {}, "Comparação de projetos"), h("span", { class: "muted" }, " — valores calculados com as entradas atuais")), h("div", { class: "compare-scroll" }, table)));
 }
 // gráfico perdas × volume (um enrolamento; acoplado vai para a nuvem 3D); cada ponto é um projeto clicável
+// volume ocupado (cm³): caixa do componente montado; sem medidas de placa, o Ve
+const volOcupado = (r) => (r.fp ? r.fp.volume : r.Ve) / 1000;
+// limite de projetos guardados após a classificação (gráfico e tabela leves)
+const MAX_RES = 6000;
+// R já vem ordenado pela nota: os MAX_RES primeiros + os da fronteira de Pareto (perdas × dispersão ×
+// volume com 2+ enrolamentos; perdas × Ve com um só, como no gráfico), na ordem da nota
+function limitarResultados(R, ctx) {
+  if (R.length <= MAX_RES) return R;
+  const acop = ctx.wind.length >= 2 && R.some((r) => isFinite(r.Llk));
+  const fr = fronteiraPareto(acop ? [R.map((r) => r.Ptot), R.map((r) => r.Llk), R.map(volOcupado)] : [R.map((r) => r.Ptot), R.map((r) => r.Ve)]);
+  return R.filter((r, i) => i < MAX_RES || fr[i]);
+}
+// fronteira de Pareto (todos os objetivos a minimizar). obj = [valores do objetivo 1, do 2, ...],
+// um valor por projeto; devolve 1 para os projetos que nenhum outro domina (melhor ou igual em
+// tudo e melhor em algum). Ordenado pelo 1º objetivo, só quem já está na fronteira pode dominar.
+function fronteiraPareto(obj) {
+  const n = obj[0].length, k = obj.length, v = (i, j) => (isFinite(obj[j][i]) ? obj[j][i] : Infinity);
+  const ord = [...Array(n).keys()].sort((a, b) => { for (let j = 0; j < k; j++) { const d = v(a, j) - v(b, j); if (d) return d; } return 0; });
+  const F = [], on = new Uint8Array(n);
+  for (const i of ord) {
+    const dom = F.some((f) => {
+      let lt = false;
+      for (let j = 0; j < k; j++) { const a = v(f, j), b = v(i, j); if (a > b) return false; if (a < b) lt = true; }
+      return lt;
+    });
+    if (!dom) { F.push(i); on[i] = 1; }
+  }
+  return on;
+}
+// escada da fronteira em 2D: pts = [x tela, y tela, valor do eixo horizontal]; liga em degraus
+const escadaFronteira = (pts) => pts.slice().sort((a, b) => a[2] - b[2]).map((p, k, A) => (k ? `L${p[0].toFixed(1)},${A[k - 1][1].toFixed(1)} L` : "M") + `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
 function paretoSVG() {
   if (S.ctx.wind.length >= 2 && S.res.some((r) => isFinite(r.Llk))) return pareto3D();
   const R = S.res, W = Math.max(420, Math.round(($("#results").clientWidth || 790) - 26)), H = 250, m = { l: 46, r: 12, t: 10, b: 34 };
@@ -646,7 +745,13 @@ function paretoSVG() {
   }
   s += `<text x="${(W + m.l) / 2}" y="${H - 4}" text-anchor="middle" class="axl">perdas totais (W)</text>`;
   s += `<text x="12" y="${(H - m.b) / 2}" transform="rotate(-90 12 ${(H - m.b) / 2})" text-anchor="middle" class="axl">${hasL ? "dispersão (µH)" : "Ve (cm³)"}</text>`;
-  R.forEach((r, i) => { s += `<circle data-i="${i}" cx="${X(xs[i]).toFixed(1)}" cy="${Y(ys[i]).toFixed(1)}" r="${i < 10 ? 4.2 : 3}" fill="${FAMC[r.core.fam] || "#555"}" fill-opacity="${i < 10 ? 0.95 : 0.45}" class="pt"><title>${esc(r.core.n + " " + r.mat.n + " " + r.d.N.join(":") + " · " + fx(r.Ptot, 2) + " W")}</title></circle>`; });
+  // fronteira de Pareto: pontos destacados e ligados em escada; o resto da nuvem fica apagado
+  const fr = fronteiraPareto([xs, ys]);
+  S.front = new Set(R.filter((r, i) => fr[i]));
+  const pt = (r, i, on) => `<circle data-i="${i}" cx="${X(xs[i]).toFixed(1)}" cy="${Y(ys[i]).toFixed(1)}" r="${on ? 4.2 : 2.8}" fill="${FAMC[r.core.fam] || "#555"}" fill-opacity="${on ? 0.95 : 0.25}"${on ? ' stroke="#fff" stroke-width="0.8"' : ""} class="pt"><title>${esc(r.core.n + " " + r.mat.n + " " + r.d.N.join(":") + " · " + fx(r.Ptot, 2) + " W" + (on ? " · fronteira de Pareto" : ""))}</title></circle>`;
+  R.forEach((r, i) => { if (!fr[i]) s += pt(r, i, false); });
+  s += `<path d="${escadaFronteira(R.map((r, i) => [X(xs[i]), Y(ys[i]), xs[i]]).filter((p, i) => fr[i]))}" fill="none" stroke="#111" stroke-opacity="0.55" stroke-width="1.2"/>`;
+  R.forEach((r, i) => { if (fr[i]) s += pt(r, i, true); });
   s += `<circle id="psel" r="7" fill="none" stroke="#111" stroke-width="1.6" cx="-20" cy="-20"/>`;
   const fams = [...new Set(R.map((r) => r.core.fam))];
   fams.forEach((f, k) => { s += `<circle cx="${W - m.r - 10 - k * 48}" cy="${m.t + 6}" r="4" fill="${FAMC[f] || "#555"}"/><text x="${W - m.r - 3 - k * 48}" y="${m.t + 10}" class="ax">${f}</text>`; });
@@ -671,10 +776,14 @@ function updPareto() {
 // nuvem 3D (acoplado): perdas × dispersão × volume ocupado. Canvas com projeção ortográfica;
 // arrastar gira, clique abre o projeto, botões dão as três vistas planas
 const VISTAS3D = { "3D": [0.6, 0.35], "Perdas × dispersão": [0, 0], "Perdas × volume": [0, Math.PI / 2], "Volume × dispersão": [Math.PI / 2, 0] };
+// objetivos da fronteira de Pareto em cada vista (0 perdas, 1 dispersão, 2 volume): a 3D usa os três,
+// as planas só os dois eixos visíveis (o 1º é o horizontal)
+const EIXOS_VISTA = { "3D": [0, 1, 2], "Perdas × dispersão": [0, 1], "Perdas × volume": [0, 2], "Volume × dispersão": [2, 1] };
 function pareto3D() {
   const R = S.res, W = Math.max(420, Math.round(($("#results").clientWidth || 790) - 26)), H = 380;
   if (!S.view3) S.view3 = VISTAS3D["3D"].slice();
-  const vol = (r) => (r.fp ? r.fp.volume : r.Ve) / 1000;
+  if (!EIXOS_VISTA[S.view3name]) S.view3name = "3D";
+  const vol = volOcupado;
   const xs = R.map((r) => r.Ptot), ys = R.map((r) => r.Llk * 1e6), zs = R.map(vol);
   const rng = (a, lo, hi, zero) => {
     const f = a.filter(isFinite), mn = zero ? 0 : Math.min(...f) * lo, mx = Math.max(...f) * hi;
@@ -687,6 +796,14 @@ function pareto3D() {
   ];
   const nrm = (k, v) => (v - ax[k].r[0]) / (ax[k].r[1] - ax[k].r[0]) - 0.5;
   const P = R.map((r, i) => [nrm(0, xs[i]), isFinite(ys[i]) ? nrm(1, ys[i]) : -0.5, nrm(2, zs[i])]);
+  // fronteira de Pareto da vista atual (calculada uma vez por vista)
+  const vals = [xs, ys, zs], frCache = {};
+  const frente = () => {
+    const n = S.view3name;
+    if (!frCache[n]) frCache[n] = fronteiraPareto(EIXOS_VISTA[n].map((k) => vals[k]));
+    S.front = new Set(R.filter((r, i) => frCache[n][i]));
+    return frCache[n];
+  };
   const cv = h("canvas", { class: "pareto3d", style: `width:${W}px;height:${H}px;max-width:100%` });
   const dpr = window.devicePixelRatio || 1;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -749,15 +866,32 @@ function pareto3D() {
       g.font = '11px "IBM Plex Sans",sans-serif'; g.fillStyle = "#4b5058";
       g.fillText(ax[k].nome, e.mx + dx * (20 + tw), e.my + dy * 30); // depois dos números do eixo
     }
-    // pontos do mais distante para o mais próximo (os de trás mais apagados)
+    // pontos do mais distante para o mais próximo (os de trás mais apagados): primeiro a nuvem,
+    // apagada; nas vistas planas a escada da fronteira; por cima, os pontos da fronteira de Pareto
+    const fr = frente();
     scr = P.map((p, i) => { const q = proj(p); return { i, x: q[0], y: q[1], d: q[2] }; });
-    scr.slice().sort((a, b) => b.d - a.d).forEach(({ i, x, y, d }) => {
-      const top = i < 10;
-      g.globalAlpha = Math.max(0.2, Math.min(1, (top ? 0.95 : 0.5) * (0.8 - 0.4 * d)));
+    const ord = scr.slice().sort((a, b) => b.d - a.d);
+    ord.forEach(({ i, x, y, d }) => {
+      if (fr[i]) return;
+      g.globalAlpha = Math.max(0.08, Math.min(1, 0.28 * (0.8 - 0.4 * d)));
       g.fillStyle = FAMC[R[i].core.fam] || "#555";
-      g.beginPath(); g.arc(x, y, top ? 4.2 : 3, 0, 2 * Math.PI); g.fill();
+      g.beginPath(); g.arc(x, y, 2.6, 0, 2 * Math.PI); g.fill();
     });
     g.globalAlpha = 1;
+    if (S.view3flat) {
+      const h0 = EIXOS_VISTA[S.view3name][0];
+      g.strokeStyle = "rgba(17,17,17,.55)"; g.lineWidth = 1.2;
+      g.stroke(new Path2D(escadaFronteira(scr.filter((q) => fr[q.i]).map((q) => [q.x, q.y, vals[h0][q.i]]))));
+      g.lineWidth = 1;
+    }
+    g.strokeStyle = "#fff"; g.lineWidth = 0.8;
+    ord.forEach(({ i, x, y, d }) => {
+      if (!fr[i]) return;
+      g.globalAlpha = Math.max(0.5, Math.min(1, 1.05 - 0.3 * d));
+      g.fillStyle = FAMC[R[i].core.fam] || "#555";
+      g.beginPath(); g.arc(x, y, 4.2, 0, 2 * Math.PI); g.fill(); g.stroke();
+    });
+    g.globalAlpha = 1; g.lineWidth = 1;
     const ci = S.cur ? R.indexOf(S.cur) : -1;
     if (ci >= 0) { const s = scr[ci]; g.strokeStyle = "#111"; g.lineWidth = 1.6; g.beginPath(); g.arc(s.x, s.y, 7, 0, 2 * Math.PI); g.stroke(); g.lineWidth = 1; }
     // legenda das famílias
@@ -801,7 +935,7 @@ function pareto3D() {
   cv.addEventListener("pointercancel", () => { drag = null; });
   cv.addEventListener("pointerleave", () => { tip.hidden = true; });
   const bts = h("div", { class: "p3views" },
-    ...Object.entries(VISTAS3D).map(([n, v]) => h("button", { class: "sm", type: "button", onclick: () => { S.view3 = v.slice(); S.view3flat = n !== "3D"; draw(); } }, n)));
+    ...Object.entries(VISTAS3D).map(([n, v]) => h("button", { class: "sm", type: "button", onclick: () => { S.view3 = v.slice(); S.view3flat = n !== "3D"; S.view3name = n; draw(); if (S.soFronteira) renderTable(); } }, n)));
   const d = h("div", { class: "p3wrap" }, bts, h("div", { class: "p3box" }, cv, tip));
   d._redraw = draw;
   S._par = d;
@@ -816,7 +950,7 @@ function fillEditor() {
   const eb = $("#edbox");
   if (!eb) return false;
   eb.innerHTML = "";
-  if (S.cur && S.ctx) eb.append(editor(S.cur, true));
+  if (S.cur && S.ctx) eb.append(detalhesProjeto(S.cur), editor(S.cur, true));
   return true;
 }
 // redesenha sem saltos: segura a altura atual do detalhe e do editor enquanto o conteúdo
@@ -855,7 +989,7 @@ function desenhaDetalhe() {
   if (mb) mb.innerHTML = mmfSVG(R, mb.clientWidth);
   const fb = grid.querySelector(".fpbox");
   if (fb) fb.innerHTML = footprintSVG(R, fb.clientWidth);
-  if (!inTable) grid.before(editor(R, false));
+  if (!inTable) grid.before(h("div", { class: "card" }, detalhesProjeto(R)), editor(R, false));
   if (R.pcs) box.append(sheet(R));
 }
 // ---------------- esquema elétrico: indutor / transformador com pontos, espiras, L e pinos
@@ -895,7 +1029,7 @@ function diagramSVG(R) {
   s += `<line x1="${xc1}" y1="${top - 8}" x2="${xc1}" y2="${top + hp + 8}" stroke="#1c2127" stroke-width="1.6"/><line x1="${xc2}" y1="${top - 8}" x2="${xc2}" y2="${top + hp + 8}" stroke="#1c2127" stroke-width="1.6"/>`;
   s += wind(0, xL, top, top + hp, 1, nW > 1 ? 90 : 130);
   right.forEach((i, k) => { const y0 = top + k * (hs + 22); s += wind(i, xR, y0, y0 + hs, -1, 470); });
-  s += `<text class="dt2" x="${(xc1 + xc2) / 2}" y="${top + hp + 26}" text-anchor="middle">${esc(R.core.n)} · ${esc(R.mat.n)} · L(${esc(W[0].name)}) = ${fx(ctx.op.L * 1e6, 1)} µH${R.ce.gap ? ` · AL ${fx(R.ce.gap.AL, 0)} nH/esp²` : ""}</text>`;
+  s += `<text class="dt2" x="${(xc1 + xc2) / 2}" y="${top + hp + 26}" text-anchor="middle">${esc(R.core.n)} · ${esc(R.mat.n)} · L(${esc(W[0].name)}) = ${fx((MODELOS.nucleo.semEntreferro(ctx) ? R.ce.gap.AL * R.d.N[0] * R.d.N[0] * 1e-9 : ctx.op.L) * 1e6, 1)} µH${R.ce.gap ? ` · AL ${fx(R.ce.gap.AL, 0)} nH/esp²` : ""}</text>`;
   if (nW > 1) s += `<text class="dpin" x="${(xc1 + xc2) / 2}" y="${top - 16}" text-anchor="middle">• = início do enrolamento (mesmo sentido)</text>`;
   s += "</svg>";
   return s;
@@ -1149,7 +1283,8 @@ function sheet(R) {
   const ctx = S.ctx, W = ctx.wind, C = ctx.cons;
   const L = [];
   L.push(`FOLHA DE BOBINAGEM — ${R.core.n} (${R.mat.n})`);
-  L.push(`L(enr. ${W[0].name}) = ${fx(ctx.op.L * 1e6, 1)} µH → AL ≈ ${fx(R.ce.gap.AL, 0)} nH/esp²; entreferro estimado ${fx(R.ce.gap.lg * 1e3, 2)} mm na perna central (sem espraiamento: ${fx(R.ce.gap.lg0 * 1e3, 2)} mm). Ajustar medindo L a 10 kHz.`);
+  if (MODELOS.nucleo.semEntreferro(ctx)) L.push(`Núcleo sem entreferro: AL ≈ ${fx(R.ce.gap.AL, 0)} nH/esp² (µr do material), L(enr. ${W[0].name}) ≈ ${fx(R.ce.gap.AL * R.d.N[0] * R.d.N[0] * 1e-3, 0)} µH.`);
+  else L.push(`L(enr. ${W[0].name}) = ${fx(ctx.op.L * 1e6, 1)} µH → AL ≈ ${fx(R.ce.gap.AL, 0)} nH/esp²; entreferro estimado ${fx(R.ce.gap.lg * 1e3, 2)} mm na perna central (sem espraiamento: ${fx(R.ce.gap.lg0 * 1e3, 2)} mm). Ajustar medindo L a 10 kHz.`);
   L.push(`Espiras ${W.map((w, i) => w.name + " " + R.d.N[i]).join(", ")}. Carretel: largura útil ${fx(R.core.b, 1)} mm, margem ${fx(C.margin * 1e3, 1)} mm/lado, altura útil ${fx(R.core.h, 2)} mm.`);
   L.push("");
   R.toks.forEach((t, i) => {
@@ -1170,12 +1305,26 @@ function sheet(R) {
 }
 
 // ---------------- tabelas: dados dos arquivos + itens acrescentados aqui (salvos neste navegador)
-const ADD_KEYS = { cores: "magd_add_cores", mats: "magd_add_mats", Fios: "magd_add_fios" };
+const ADD_KEYS = { cores: "magd_add_cores", mats: "magd_add_mats", fios: "magd_add_fios" };
+// núcleos, materiais e fios acrescentados na aba Tabelas (sem a marca user)
+function extrasAtuais() {
+  return {
+    cores: CORES.filter((c) => c.user).map(({ user, ...c }) => c),
+    mats: MATS.filter((m) => m.user).map(({ user, ...m }) => m),
+    fios: ["round", "tiw", "litz", "foil"].flatMap((t) => WIRES[t].filter((r) => r.user).map(({ user, ...r }) => ({ ...r, tipo: t }))),
+  };
+}
 // grava no navegador os núcleos, materiais e fios acrescentados na aba Tabelas
 function salvaExtras() {
-  store.set(ADD_KEYS.cores, CORES.filter((c) => c.user).map(({ user, ...c }) => c));
-  store.set(ADD_KEYS.mats, MATS.filter((m) => m.user).map(({ user, ...m }) => m));
-  store.set(ADD_KEYS.fios, ["round", "tiw", "litz", "foil"].flatMap((t) => WIRES[t].filter((r) => r.user).map(({ user, ...r }) => ({ ...r, tipo: t }))));
+  const e = extrasAtuais();
+  store.set(ADD_KEYS.cores, e.cores); store.set(ADD_KEYS.mats, e.mats); store.set(ADD_KEYS.fios, e.fios);
+}
+// acrescenta às tabelas os itens de um projeto aberto que ainda não existem aqui (pelo nome)
+function incorporaExtras(x) {
+  (x.cores || []).forEach((c) => { if (c && c.n && !CORES.some((k) => k.n === c.n)) CORES.push({ ...c, user: true }); });
+  (x.mats || []).forEach((m) => { if (m && m.n && !MATS.some((k) => k.n === m.n)) MATS.push({ ...m, user: true }); });
+  (x.fios || []).forEach((r) => { const L = r && WIRES[r.tipo]; if (L && !L.some((k) => k.nome === r.nome)) { const { tipo, ...w } = r; L.push({ ...w, user: true }); } });
+  salvaExtras();
 }
 // baixa um arquivo de texto com o nome e o conteúdo dados
 function baixaTexto(nome, txt) {

@@ -1,7 +1,17 @@
 // ===================================================================
 //  Otimizador: para cada núcleo × N1 × arranjo, escolhe material e fios,
-//  descarta o que viola os limites e guarda a fronteira de Pareto (Ptot × Llk)
+//  descarta o que viola os limites e guarda a fronteira de Pareto (Ptot × Llk × fios)
 // ===================================================================
+// devolve a vez ao navegador (tela, botão Cancelar) no máximo a cada ~50 ms. Usa MessageChannel em
+// vez de setTimeout: timers são limitados a ≥ 4 ms em foco e a ≥ 1 s com a aba em segundo plano
+// (o cálculo parecia parar), mensagens não
+let _ultimaVez = 0;
+function cederVez(forcar) {
+  const t = performance.now();
+  if (!forcar && t - _ultimaVez < 50) return null;
+  _ultimaVez = t;
+  return new Promise((res) => { const ch = new MessageChannel(); ch.port1.onmessage = () => res(); ch.port2.postMessage(0); });
+}
 class Otimizador {
   // varredura completa; onProgress(fração, núcleo, nº de candidatos) é chamado ao fim de cada núcleo
   //  (e pode devolver uma Promise para a tela atualizar). Devolve a lista de candidatos, a contagem dos
@@ -12,13 +22,17 @@ class Otimizador {
     const out = [];
     let groups = 0;
     for (let ci0 = 0; ci0 < ctx.selCores.length; ci0++) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await cederVez(true);
       if (shouldCancel()) return { list: [], why: reg.why, groups, near: [], cancelled: true };
       const ci = ctx.selCores[ci0], core = ctx.cores[ci];
       const beff = core.b * 1e-3 - 2 * C.margin, hav = core.h * 1e-3;
       if (beff <= 0) { reg.bump("margem"); continue; }
       const Nlist = this.faixaN1(ctx, core, beff, hav, reg);
       if (!Nlist) continue;
+      // fios candidatos de cada enrolamento, criados uma vez por núcleo (J é conferido para cada N em
+      // candidatosFio), e o cache de porções, que vale para todos os N e arranjos deste núcleo
+      const opts0 = ctx.wind.map((wd) => MODELOS.fio.candidatos(wd, 0, ctx));
+      this._pcCache = new Map();
       for (const N1 of Nlist) {
         if (shouldCancel()) return { list: [], why: reg.why, groups, near: [], cancelled: true };
         const N = this.espirasPara(ctx, N1);
@@ -26,16 +40,16 @@ class Otimizador {
         const ws = MODELOS.formaOnda.correntesPara(ctx, N);
         const okMats = this.materiaisViaveis(ctx, core, N1, reg);
         if (!okMats) continue;
-        const opts0 = ctx.wind.map((wd, i) => MODELOS.fio.candidatos(wd, ws.sp[i].Irms, ctx));
         for (const A of ctx.arrs) {
           if (shouldCancel()) return { list: [], why: reg.why, groups, near: [], cancelled: true };
           groups++;
           this.avaliarArranjo(ctx, ci, core, N, ws, A, opts0, okMats, beff, hav, reg).forEach((r) => out.push(r));
-          await new Promise((resolve) => setTimeout(resolve, 0));
+          const v = cederVez(); if (v) await v;
         }
       }
       if (onProgress) await onProgress((ci0 + 1) / ctx.selCores.length, core.n, out.length);
     }
+    this._pcCache = null;
     reg.near.sort((a, b) => a.vio - b.vio || a.Ptot - b.Ptot);
     return { list: out, why: reg.why, groups, near: reg.near.slice(0, 300) };
   }
@@ -48,7 +62,7 @@ class Otimizador {
     //  máximo: o menor entre o limite do entreferro (lg ≤ entreferro máx. no material que mais permite)
     //          e a janela cheia com o fio de menor seção que atende J em cada enrolamento
     const Nmin = MODELOS.nucleo.espirasMinimas(core, ctx, T.Bmax);
-    const NmaxG = Math.max(...ctx.selMats.map((mi) => MODELOS.entreferro.espirasMaximas(core, ctx.mats[mi], ctx.op.L, T.gapMax * 1e-3)));
+    const NmaxG = MODELOS.nucleo.semEntreferro(ctx) ? Infinity : Math.max(...ctx.selMats.map((mi) => MODELOS.entreferro.espirasMaximas(core, ctx.mats[mi], ctx.op.L, T.gapMax * 1e-3)));
     let foot = 0;
     for (let i = 0; i < W; i++) {
       const ops = MODELOS.fio.candidatos(ctx.wind[i], ctx.spec[i].Irms, ctx);
@@ -100,18 +114,24 @@ class Otimizador {
   candidatosFio(ctx, core, toks, Fst, ws, opts0, beff, hav, reg) {
     const W = ctx.wind.length, O = ctx.opt, C = ctx.cons, T = ctx.tgt;
     const cand = [];
+    const Ofora = ctx.atrasos ? MODELOS.bobinagem.espirasFora(toks, W) : null;
     for (let w = 0; w < W; w++) {
       const ti = [];
       toks.forEach((t, i) => { if (t.w === w) ti.push(i); });
       const L = [];
+      const Jmax = T.J * 1.0005, hmax = hav / C.bulge, Areq = ws.sp[w].Irms / (T.J * 1e6);
       for (const wire of opts0[w]) {
+        // J não depende da porção (exceto na folha): mesmo critério de fio.candidatos, antes de calcular
+        if (wire.kind !== "foil" && wire.Acu < Areq * 0.9995) continue;
         let loss = 0, bld = 0, ok = true;
         const pcs = {};
         for (const i of ti) {
-          const pc = MODELOS.bobinagem.porcao(wire, toks[i].T, beff, Fst[i], ws.s[w], ws.sp[w], C, ctx, false);
+          const pc = this.porcaoRapida(wire, toks[i].T, beff, Fst[i], ws.s[w], ws.sp[w], C, ctx, w);
           if (!pc) { ok = false; break; }
-          if (ws.sp[w].Irms / pc.Acu / 1e6 > T.J * 1.0005) { ok = false; break; }
+          if (Ofora) pc.cLoss = this.perdaAlternadaRapida(wire, toks[i].T, pc, beff, Ofora[i], w, ws, ctx);
+          if (ws.sp[w].Irms / pc.Acu / 1e6 > Jmax) { ok = false; break; }
           pcs[i] = pc; loss += pc.cLoss * core.MLT * 1e-3; bld += pc.build;
+          if (bld >= hmax) { ok = false; break; } // já não cabe na altura
         }
         if (ok && bld * C.bulge < hav) L.push({ wire, pcs, loss, bld });
       }
@@ -123,20 +143,93 @@ class Otimizador {
         cand.push(LL.slice(0, 1));
         continue;
       }
-      L.sort((a, b) => a.loss - b.loss);
-      const P = [];
-      let best = Infinity;
-      for (const o of L) if (o.bld < best - 1e-9) { P.push(o); best = o.bld; }
-      const K = O.K;
-      let sel = P;
-      if (P.length > K) { sel = []; for (let j = 0; j < K; j++) sel.push(P[Math.round((j * (P.length - 1)) / (K - 1))]); }
-      cand.push(sel);
+      // fronteira perda × altura × penalidade do fio: sem a penalidade, 10×AWG14 eliminava 1×AWG14
+      // por uma perda CA desprezível, antes que a nota de fabricação pudesse pesar
+      L.forEach((o) => (o.pen = MODELOS.fabricacao.penalidadeFio(o.wire)));
+      const P = this.naoDominados(L, [(o) => o.loss, (o) => o.bld, (o) => o.pen]);
+      cand.push(this.amostrarFronteira(P, O.K, (o) => o.loss, (o) => o.pen));
     }
     return cand;
   }
 
+  // porção com cache por (fio, espiras) em todo o núcleo. No modo "porcao", calcula uma vez com o
+  // espectro base do enrolamento (ctx.spec[w]) e s = 1, e reescala:
+  //  - para outro N o espectro é o base × k (mesma forma), então as perdas escalam com k²;
+  //  - perdas, altura e camadas não dependem de Fb (MMF na entrada da porção); só ∫F² depende.
+  //    Em cada camada F1 = Fb + s·a e F2 = Fb + s·b (a, b = espiras acumuladas), então
+  //    ∫F² = s²·∫F²(Fb=0, s=1) + qa·Fb² + s·qb·Fb, com qa = Σ rad (+ til entre camadas) e
+  //    qb = Σ rad·(a+b) (+ 2·til·b).
+  // No modo "bal" a perda depende de Fb: calcula direto.
+  porcaoRapida(wire, T, beff, Fb, s, sp, C, ctx, w) {
+    const Bb = MODELOS.bobinagem;
+    if ((C.mode === "bal" && !ctx.atrasos) || !this._pcCache) return Bb.porcao(wire, T, beff, Fb, s, sp, C, ctx, false);
+    const base = ctx.spec[w], k = base.Irms > 0 ? sp.Irms / base.Irms : 1, spB = base.Irms > 0 ? base : sp;
+    let c = this._pcCache.get(wire);
+    if (!c) { c = { porT: new Map(), memo: { G: new Map(), cam: new Map() } }; this._pcCache.set(wire, c); }
+    let e = c.porT.get(T);
+    if (e === undefined) {
+      const p0 = Bb.porcao(wire, T, beff, 0, 1, spB, C, ctx, false, c.memo);
+      e = null;
+      if (p0) {
+        let qa = 0, qb = 0, cum = 0;
+        const L = p0.layers.length;
+        for (let li = 0; li < L; li++) {
+          const a = cum, b = cum + p0.layers[li];
+          qa += wire.rad; qb += wire.rad * (a + b);
+          if (li < L - 1 && C.til > 0) { qa += C.til; qb += 2 * C.til * b; }
+          cum += p0.layers[li];
+        }
+        e = { p0, qa, qb };
+      }
+      c.porT.set(T, e);
+    }
+    if (!e) return null;
+    const p0 = e.p0, k2 = k * k;
+    // só o que a busca usa (candidatosFio e bobinagem.empilhar); o projeto final é recalculado completo
+    return { cLoss: p0.cLoss * k2, build: p0.build, Acu: p0.Acu, layers: p0.layers, I2: p0.I2 * s * s + e.qa * Fb * Fb + e.qb * s * Fb, FbEnd: Fb + T * s };
+  }
+
+  // perda alternada de uma porção: os coeficientes da forma quadrática (perdasCobre.coefCampo)
+  //  dependem só de (fio, espiras) e ficam no cache do núcleo; o resto é uma conta curta por caso
+  perdaAlternadaRapida(wire, T, pc, beff, Oi, w, ws, ctx) {
+    let c = this._pcCache && this._pcCache.get(wire), cf = null;
+    if (c) {
+      if (!c.coef) c.coef = new Map();
+      cf = c.coef.get(T);
+      if (!c.gAll) c.gAll = new Map();
+      if (!cf) { cf = MODELOS.perdasCobre.coefCampo(wire, pc.layers, pc.Acu, beff, ws.sp[w].re.length - 1, ctx.rho, ctx.delta1, c.gAll); c.coef.set(T, cf); }
+    }
+    return MODELOS.bobinagem.perdaAlternada(wire, pc.layers, pc.Acu, beff, Oi, w, ws, ctx, cf);
+  }
+
+  // itens que nenhum outro domina (menor ou igual em todos os critérios e menor em algum)
+  naoDominados(L, fns) {
+    const v = L.map((o) => fns.map((f) => f(o)));
+    const ord = L.map((_, i) => i).sort((a, b) => { for (let j = 0; j < fns.length; j++) { const d = v[a][j] - v[b][j]; if (d) return d; } return 0; });
+    const F = [];
+    for (const i of ord) {
+      const dom = F.some((f) => { let lt = false; for (let j = 0; j < fns.length; j++) { if (v[f][j] > v[i][j]) return false; if (v[f][j] < v[i][j]) lt = true; } return lt; });
+      if (!dom) F.push(i);
+    }
+    return F.map((i) => L[i]);
+  }
+  // até K itens da fronteira: primeiro o melhor (key) de cada nível de penalidade (assim o fio
+  // simples nunca sai), depois o restante espaçado igualmente na ordem de key
+  amostrarFronteira(P, K, key, nivel) {
+    P = P.slice().sort((a, b) => key(a) - key(b));
+    if (P.length <= K) return P;
+    const sel = [], vistos = new Set();
+    for (const o of P.slice().sort((a, b) => nivel(a) - nivel(b) || key(a) - key(b))) {
+      if (sel.length >= K) break;
+      if (!vistos.has(nivel(o))) { vistos.add(nivel(o)); sel.push(o); }
+    }
+    const resto = P.filter((o) => !sel.includes(o)), n = K - sel.length;
+    for (let j = 0; j < n && resto.length; j++) sel.push(resto[n === 1 ? 0 : Math.round((j * (resto.length - 1)) / (n - 1))]);
+    return [...new Set(sel)].sort((a, b) => key(a) - key(b));
+  }
+
   // um grupo núcleo × N × arranjo: combina os fios candidatos e os materiais viáveis
-  //  devolve até 4 projetos da fronteira Ptot × Llk
+  //  devolve até 6 projetos da fronteira Ptot × Llk × penalidade dos fios
   avaliarArranjo(ctx, ci, core, N, ws, A, opts0, okMats, beff, hav, reg) {
     const W = ctx.wind.length, C = ctx.cons, T = ctx.tgt;
     const toks = MODELOS.arranjos.dividirEspiras(A.arr, N);
@@ -160,7 +253,7 @@ class Otimizador {
         const Llk = ws.hasSec ? MODELOS.dispersao.indutancia(core, st.LI) : 0;
         for (const cm of okMats) {
           const Ptot = Pcu + cm.ce.Pcore, dT = MODELOS.termico.elevacao(core, Ptot);
-          const LlkPct = (Llk / ctx.op.L) * 100;
+          const LlkPct = ctx.op.L > 0 ? (Llk / ctx.op.L) * 100 : NaN; // sem L (transformador sem entreferro): sem alvo em %
           const vio = (dT > T.dT ? dT / T.dT : 1) * (T.LlkReq && ws.hasSec && LlkPct > T.Llk ? LlkPct / T.Llk : 1);
           if (vio > 1) {
             reg.bump(dT > T.dT ? "ΔT" : "dispersão");
@@ -174,17 +267,12 @@ class Otimizador {
       for (let j = 0; j < cand[w].length; j++) { idx[w] = j; rec(w + 1); }
     };
     rec(0);
-    // Pareto (Ptot × Llk) dentro do grupo
-    local.sort((a, b) => a.Ptot - b.Ptot);
-    const out = [];
-    let bl = Infinity;
-    for (const r of local) {
-      if (r.Llk < bl - 1e-12 || out.length === 0) {
-        out.push({ ci, mi: r.mi, N: N.slice(), arr: A.arr, wires: r.wsel.map((j, k) => cand[k][j].wire), Ptot: r.Ptot, Llk: r.Llk });
-        bl = r.Llk;
-        if (out.length >= 4) break;
-      }
-    }
-    return out;
+    // Pareto (Ptot × Llk × penalidade dos fios) dentro do grupo; com um enrolamento só, Llk = 0
+    // e sobra Ptot × fios (antes ficava só o de menor perda, sempre o maço com mais paralelos)
+    const F = MODELOS.fabricacao;
+    local.forEach((r) => (r.pen = r.wsel.reduce((s, j, k) => s + F.penalidadeFio(cand[k][j].wire), 0)));
+    const P = this.naoDominados(local, [(r) => r.Ptot, (r) => r.Llk, (r) => r.pen]);
+    return this.amostrarFronteira(P, 6, (r) => r.Ptot, (r) => r.pen).map((r) =>
+      ({ ci, mi: r.mi, N: N.slice(), arr: A.arr, wires: r.wsel.map((j, k) => cand[k][j].wire), Ptot: r.Ptot, Llk: r.Llk, pen: r.pen }));
   }
 }

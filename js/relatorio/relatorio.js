@@ -121,7 +121,7 @@ function montaRelatorio(R) {
   const g = R.ce.gap;
   kv([
     ["Núcleo / material", `${core.n} / ${R.mat.n}`],
-    [`Indutância (enr. ${W[0].name})`, `${fx(ctx.op.L * 1e6, 1)} µH a 10 kHz`],
+    [`Indutância (enr. ${W[0].name})`, MODELOS.nucleo.semEntreferro(ctx) ? `≈ ${fx(g.AL * R.d.N[0] * R.d.N[0] * 1e-3, 0)} µH (núcleo sem entreferro)` : `${fx(ctx.op.L * 1e6, 1)} µH a 10 kHz`],
     ["AL resultante", `${fx(g.AL, 0)} nH/esp²`],
     ["Entreferro (perna central)", `${fx(g.lg * 1e3, 2)} mm (sem espraiamento ${fx(g.lg0 * 1e3, 2)})`],
     ["Ae · le · Ve", `${fx(core.Ae, 0)} mm² · ${fx(core.le, 1)} mm · ${fx(core.Ve, 0)} mm³`],

@@ -43,7 +43,9 @@ button{font:inherit;cursor:pointer}
 .fld{display:flex;align-items:center;gap:6px;min-width:0}
 .fld .fl{flex:1 1 0;color:#2e3a4f;line-height:1.2;min-width:0;overflow-wrap:break-word}
 .fld:has(input.wide)>.fl,.fld:has(textarea)>.fl,.fld:has(select)>.fl{flex:0 0 auto}
-.g2 .fld .un{flex:0 0 auto;min-width:16px} .g2 input[type=number]{width:62px}
+.g2 .fld .un{flex:0 0 32px;min-width:0} .g2 input[type=number]{width:62px}
+/* grade de 2 colunas: rótulo à esquerda; caixas numéricas alinhadas (unidade de largura fixa) e seletores encostados à direita */
+.g2 .fld:has(select)>.fl{flex:1 1 0} .g2 .fld select{flex:0 0 60%;width:60%;min-width:0;margin-left:auto}
 .fld .un{color:var(--mut);font-size:11px;min-width:30px;white-space:nowrap}
 input[type=number],input[type=text],input[type=search],select,textarea{font:inherit;border:1px solid #ccd3de;border-radius:5px;padding:3px 6px;background:#ffffff;color:var(--ink)}
 input[type=number]{width:74px;text-align:right}
@@ -66,6 +68,8 @@ textarea{width:100%;margin-top:6px;font-family:"IBM Plex Mono",monospace;font-si
 .wbox{border:1px solid #e3e8f0;border-left:4px solid;border-radius:6px;padding:5px 8px;display:grid;gap:4px}
 .wr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .wr select{font-size:12px}
+/* card do enrolamento: grupo da direita (pinos, forma, Visualizar) encostado na borda; forma com largura fixa */
+.wr .wdir{margin-left:auto;display:flex;gap:8px;align-items:center} .wgrid{display:grid;grid-template-columns:max-content max-content max-content max-content 1fr;gap:4px 6px;align-items:center} .wgrid .wc{display:flex;align-items:center;gap:4px} .wgrid .wc input{width:60px} .wgrid .wc:nth-child(2) input{text-align:left} .wgrid .wdir{justify-self:end;display:flex;gap:8px;align-items:center} .wgrid>label:nth-child(5n+3){margin-left:8px} .wr .irms{flex:1 1 auto;min-width:0} select.wforma{width:124px}
 .rl{min-width:86px} .sp1{flex:1} .warn{color:#b91c1c;font-weight:600} label.bs{display:inline-block;cursor:pointer}
 .wt{width:100%;border-collapse:collapse;font-size:12px}
 .wt th{text-align:left;color:var(--mut);font-weight:500;font-size:11px;padding:2px}
@@ -204,10 +208,13 @@ header .sp{min-width:8px}
 @media (max-width:900px){header .vsep,header .org{display:none} header{gap:8px;padding:8px 10px}}
 
 /* ajustes gerais: grade de uma coluna, busca, editor dentro do card da tabela, cards do detalhe com a imagem centrada */
-.g1{display:grid;grid-template-columns:1fr;gap:6px;margin-top:6px} .g1 .fld .fl{flex:0 0 110px}
+.g1{display:grid;grid-template-columns:1fr;gap:6px;margin-top:6px} .g1 .fld .fl{flex:0 0 110px} .g1 .fld select{flex:1 1 auto;min-width:0}
 input[type=search]{width:300px;max-width:100%}
 .ed .mt td{white-space:nowrap}
 .edin{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+/* detalhes do projeto selecionado: pares rótulo/valor em colunas */
+.kvg{display:grid;grid-template-columns:repeat(auto-fill,150px minmax(190px,1fr));gap:3px 12px;font-size:12px}
+.kvg .kl{color:var(--mut)} .kvg .kv{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--ink)}
 .dg>.card{display:flex;flex-direction:column} .imgc{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;min-width:0}
 /* telas grandes: conteúdo com largura máxima, centrado (menos movimento de olhos e mouse) */
 :root{--maxw:1720px}
