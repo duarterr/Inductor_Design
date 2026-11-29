@@ -1,4 +1,5 @@
-- A parcela CA da corrente é considerada no dimensionamento? Exemplo: Corrente CCM com pouco ripple, se fizer pelo efeito skin do rms, vai exigir litz, mas como parte CA é pouca, fio sólido talvez compense. Isso é levado em conta?
+- Por que todos os projetos resultam em pc95?
+- A parcela CA da corrente é considerada no dimensionamento? Exemplo: Corrente CCM com pouco ripple, se fizer pelo efeito skin do rms, vai exigir litz, mas como parte CA é pouca, fio sólido talvez compense. Isso é levado em conta? Nenhum resultado bom tem apenas um fio, mesmo quando parcela ca da corrente é minuscula
   (OBS: o cobre já separa CC/harmônicos por Dowell; a parcela CA vem do espectro de Ipk/Irms.)
 
 - Colocar também no meu github.io
@@ -21,12 +22,9 @@ VISÃO: a 1ª aba do programa escolhe o MODO DE PROJETO.
   - CA retificado ... envoltória |sen| de PFC/retificador; pode ser DCM, BCM ou misto.
                      (hoje há o 1º caso: |sen| com fsw fixo e ripple ∝ envoltória.)
 
-ESTADO ATUAL (já implementado, caso "CA retificado |sen|", fsw fixo):
-  - Operação → "Forma de onda": CC-CC (básico) ou "Envoltória de rede |sen|".
-  - No modo |sen|, Ipk/Irms são do ciclo de comutação na crista (pico da rede):
-    Bpk usa a crista; perda do núcleo integrada ao longo de |sen| (perdasNucleo via
-    ctx.env); espectro do cobre reescalado por rms(env)=1/√2 (formaOnda.envoltoria +
-    buildCtx). Agnóstico ao conversor (sem Vout). Interface comum de forma de onda.
+ESTADO ATUAL: REMOVIDO. O modo "Envoltória de rede |sen|" (formaOnda.envoltoria, ctx.env,
+  specCrest) e a aba "Forma de onda" (formaOndaBuilder.js) saíram do código; ficam no histórico
+  do git (commits d846e58 e fbeadfe). Hoje só existe o modo básico (CC-CC, ponto único).
 
 IDEAL (unificar entrada): tudo passa por um GERADOR DE ONDA que produz i(t) e dele
   extrai os parâmetros que a ferramenta precisa (por enrolamento: Ipk/Irms da crista,

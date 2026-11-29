@@ -48,18 +48,6 @@ class EstimadorFormaOnda {
     for (let n = 0; n < Ih.length; n++) Ih[n] = sp.Ih[n] * k;
     return { Idc: sp.Idc * k, Ih, Irms: sp.Irms * k, Ipk: sp.Ipk * k };
   }
-  // envoltória de baixa frequência sobre a amplitude da corrente HF:
-  //   "const" → corrente de amplitude fixa (CC-CC); "sin" → amplitude modulada por |sen| (rede/PFC).
-  //   rho  = valor eficaz da envoltória: escala o espectro do ciclo de pico para o RMS no período da rede
-  //          (copper); para |sen|, rms(|sen|) = 1/√2.
-  //   samp = amostras de e(φ) no semiciclo, para integrar a perda do núcleo ao longo da envoltória
-  //          (ΔB e Bpk de cada ciclo HF escalam com e(φ)). Em "const", [1] → cai no ponto único de sempre.
-  envoltoria(kind, K = 16) {
-    if (kind !== "sin") return { kind: "const", rho: 1, samp: [1] };
-    const samp = [];
-    for (let k = 0; k < K; k++) samp.push(Math.sin((Math.PI * (k + 0.5)) / K));
-    return { kind: "sin", rho: Math.SQRT1_2, samp };
-  }
   // fluxo a partir do enrolamento 1; tempos de subida/descida para a iGSE
   referenciaMagnetica(wind, spec) {
     const w0 = spec[0].wv;

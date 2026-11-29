@@ -95,6 +95,10 @@ textarea{width:100%;margin-top:6px;font-family:"IBM Plex Mono",monospace;font-si
 .pareto,.mmf,.fp{display:block;max-width:100%;height:auto;margin:0 auto}
 .fpd{font:500 10.5px "IBM Plex Mono",monospace;fill:#1c2127}.sect{width:100%;max-width:860px;height:auto;display:block;margin:0 auto}
 .pareto .pt{cursor:pointer} .pareto .pt:hover{stroke:#111;stroke-width:1.2}
+/* nuvem 3D (acoplado): vistas, canvas girável e dica do ponto */
+.p3views{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px}.p3box{position:relative}
+.pareto3d{display:block;margin:0 auto;cursor:grab;touch-action:none}
+.p3tip{position:absolute;pointer-events:none;background:#111827e6;color:#fff;font:11px "IBM Plex Mono",monospace;padding:4px 7px;border-radius:5px;white-space:nowrap}
 .grid{stroke:#e6eaf0;stroke-width:1} .ax{font:10px "IBM Plex Mono",monospace;fill:#6b7079} .axl{font:11px "IBM Plex Sans",sans-serif;fill:#4b5058}
 /* tabela de resultados (rolagem própria, cabeçalho fixo, linha selecionada) */
 .tblw{overflow:auto;max-height:440px}
@@ -218,18 +222,3 @@ header,.tabs{padding-left:max(18px,calc((100vw - var(--maxw))/2 + 18px));padding
 .wbox>.wdel:hover{background:#fdeeee;color:#dc2626}
 /* aba Modelos e premissas: lista de referências */
 #p-model .refs li{font-size:12.5px;margin-bottom:4px;color:#2f343b}
-
-/* Área independente para montar e visualizar formas de corrente */
-.wave-work{max-width:var(--maxw,1720px);margin:0 auto;padding:22px 18px 36px;color:var(--ink)}
-.wave-intro h2{margin:0 0 4px;color:var(--brand);font-size:20px}.wave-intro p{margin:0 0 16px;color:var(--mut)}
-.wave-layout{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:14px;align-items:start}
-.wave-controls,.wave-card{padding:14px}.wave-controls .ch,.wave-card .ch{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-.wave-switch{display:flex;gap:6px;margin:4px 0 12px}.wave-switch button{flex:1}.wave-switch button.on{background:var(--brand);color:white;border-color:var(--brand)}
-.wave-field{display:flex;flex-direction:column;gap:4px;margin:9px 0;font-size:12px;color:var(--mut)}
-.wave-field input,.wave-field select{width:100%;min-height:32px}.wave-file{display:block;padding:10px;border:1px dashed var(--line);border-radius:7px;cursor:pointer}.wave-file input{display:block;margin-top:8px;max-width:100%}
-.wave-results{display:grid;gap:12px;min-width:0}.wave-metrics{display:flex;flex-wrap:wrap;gap:8px}.wave-metrics span{background:var(--pan);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:12px;color:var(--mut)}.wave-metrics b{color:var(--ink)}
-.wave-canvas{display:block;width:100%;height:240px;background:#fff;border:1px solid var(--line);border-radius:6px}
-.wave-phase{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--mut)}.wave-phase input{width:130px}
-.wave-note{padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:var(--pan);font-size:12px;color:var(--mut)}
-.wave-inference{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:7px;background:#f7f9fc;font-size:12px;line-height:1.7;color:var(--mut)}.wave-inference b,.wave-inference strong{color:var(--ink)}.wave-inference small{display:block;margin-top:5px;line-height:1.4}
-@media(max-width:850px){.wave-layout{grid-template-columns:1fr}.wave-controls{max-width:none}.wave-phase input{width:90px}}

@@ -13,12 +13,7 @@ class AvaliadorNucleo {
     const Bpk = (L * m.Ipk) / (N1 * Ae), dB = (L * m.dI) / (N1 * Ae);
     const perdaNucleo = MODELOS.perdasNucleo;
     const lossModel = perdaNucleo.modelo(mat, Bpk, ctx.op.f, ctx.op.Tcore);
-    // Perda volumétrica integrada ao longo da envoltória de baixa frequência: cada ciclo HF da fase φ
-    // tem ΔB(φ) = dB·e(φ) e Bpk(φ) = Bpk·e(φ). Sem envoltória (CC-CC), samp = [1] → ponto único de sempre.
-    const env = ctx.env && ctx.env.samp && ctx.env.samp.length ? ctx.env.samp : [1];
-    let Pv = 0;
-    for (let k = 0; k < env.length; k++) { const e = env[k]; Pv += perdaNucleo.volumetrica(mat, dB * e, ctx.op.f, m.D1, m.D2, Bpk * e, ctx.op.Tcore, m.mode); }
-    Pv /= env.length;
+    const Pv = perdaNucleo.volumetrica(mat, dB, ctx.op.f, m.D1, m.D2, Bpk, ctx.op.Tcore, m.mode);
     const Pcore = MODELOS.perdasNucleo.total(core, Pv);
     const gap = MODELOS.entreferro.calcular(core, mat, N1, L);
     return { Bpk, dB, Pv, Pcore, gap, lossModel };
