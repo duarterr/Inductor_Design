@@ -224,9 +224,10 @@ header,.tabs{padding-left:max(18px,calc((100vw - var(--maxw))/2 + 18px));padding
 #p-model{margin-left:auto;margin-right:auto}
 /* campos que não se aplicam (ex.: um enrolamento só) */
 .off{opacity:.45;cursor:not-allowed}.off input,.off select{cursor:not-allowed}
-/* botão de remover enrolamento: no canto direito do card, maior */
-.wbox{position:relative;padding-right:40px}
-.wbox>.wdel{position:absolute;top:4px;right:4px;width:30px;height:30px;font-size:24px;line-height:28px;padding:0;border-radius:6px;text-align:center}
-.wbox>.wdel:hover{background:#fdeeee;color:#dc2626}
+/* botão de remover enrolamento: selo redondo no canto superior direito, só aparece com o mouse sobre o card */
+.wbox{position:relative}
+.wbox>.wdel{position:absolute;top:-8px;right:-8px;width:22px;height:22px;font-size:16px;line-height:20px;padding:0;border-radius:50%;text-align:center;background:#fff;border:1px solid #e3e8f0;box-shadow:0 1px 3px #0f172a26;opacity:0;pointer-events:none;transition:opacity .12s;z-index:2}
+.wbox:hover>.wdel,.wbox>.wdel:focus-visible{opacity:1;pointer-events:auto}
+.wbox>.wdel:hover{background:#fdeeee;border-color:#f5c2c2;color:#dc2626}
 /* aba Modelos e premissas: lista de referências */
 #p-model .refs li{font-size:12.5px;margin-bottom:4px;color:#2f343b}
