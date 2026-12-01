@@ -3,7 +3,7 @@
 //  Fourier, reescala para outro conjunto de espiras e referência de fluxo para o núcleo
 // ===================================================================
 // formas de corrente por enrolamento (a 1ª é o padrão)
-const FORMAS_CORRENTE = { tri: "triangular", serra: "dente de serra", quad: "quadrada", quad2: "quadrada ±", sen: "senoide", msen: "meia senoide" };
+const FORMAS_CORRENTE = { tri: _t("triangular"), serra: _t("dente de serra"), quad: _t("quadrada"), quad2: _t("quadrada ±"), sen: _t("senoide"), msen: _t("meia senoide") };
 // modos com corrente zero numa parte do período (a condução d vale como duty)
 const PULSOS = ["pulse", "tripulse", "quad", "msen"];
 class EstimadorFormaOnda {

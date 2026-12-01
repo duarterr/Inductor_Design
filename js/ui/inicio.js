@@ -3,6 +3,13 @@
 //  neste navegador, liga os botões da aba Projeto e as abas e desenha a tela inicial.
 // ===================================================================
 window.addEventListener("DOMContentLoaded", () => {
+  // língua: textos fixos da página e seletor; trocar salva as entradas e recarrega a página
+  //  (todos os textos, inclusive os montados no carregamento, saem na língua nova)
+  I18N.estatico();
+  document.title = _t("Projeto de transformadores e indutores") + " — GEDRE";
+  const sl = $("#lang");
+  Object.entries(I18N.linguas).forEach(([k, v]) => sl.append(h("option", { value: k, selected: k === I18N.lang }, v.nome)));
+  sl.addEventListener("change", () => { store.set("magd_state", snapshot()); I18N.usa(sl.value); location.reload(); });
   applyTheme();
   applySnap(store.get("magd_state"));
   $("#bSave").addEventListener("click", saveFile);

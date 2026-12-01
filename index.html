@@ -18,30 +18,32 @@
       <div class="brand"><span id="logoBox" class="logo" hidden><img id="logoImg" alt="logo"></span><span
           class="vsep"></span>
         <div>
-          <h1>Projeto de transformadores e indutores</h1>
+          <h1 data-i18n>Projeto de transformadores e indutores</h1>
           <div class="org" id="orgName"></div>
         </div>
       </div>
+      <div class="sp"></div>
+      <select id="lang" class="lang" data-i18n-title title="Idioma da interface e do relatório"></select>
     </header>
-    <nav class="tabs"><button data-t="proj" class="on">Projeto</button><button data-t="db">Tabelas</button><button
-        data-t="ident">Relatório</button><button data-t="model">Modelos e premissas</button></nav>
+    <nav class="tabs"><button data-t="proj" class="on" data-i18n>Projeto</button><button data-t="db" data-i18n>Tabelas</button><button
+        data-t="ident" data-i18n>Relatório</button><button data-t="model" data-i18n>Modelos e premissas</button></nav>
   </div>
 
   <section class="pane" id="p-proj">
     <div class="wrap">
       <div class="lcol">
         <div class="pjbar">
-          <button class="bs" id="bNew" title="Volta às entradas iniciais (o banco de núcleos é mantido)">Novo</button>
-          <label class="bs" title="Abrir um projeto salvo (.json)">Abrir<input type="file" id="fOpen"
+          <button class="bs" id="bNew" data-i18n data-i18n-title title="Volta às entradas iniciais (o banco de núcleos é mantido)">Novo</button>
+          <label class="bs" data-i18n-title title="Abrir um projeto salvo (.json)"><span data-i18n>Abrir</span><input type="file" id="fOpen"
               accept=".json,application/json" hidden></label>
-          <button class="bs" id="bSave" title="Salva em .json as entradas e os núcleos, materiais e fios acrescentados na aba Tabelas">Salvar</button>
+          <button class="bs" id="bSave" data-i18n data-i18n-title title="Salva em .json as entradas e os núcleos, materiais e fios acrescentados na aba Tabelas">Salvar</button>
           <div class="sp"></div>
-          <button class="bp" id="bOpt">Calcular</button>
+          <button class="bp" id="bOpt" data-i18n>Calcular</button>
         </div>
         <aside id="inputs"></aside>
       </div>
       <main>
-        <div class="statusbar"><span id="status">Pronto.</span>
+        <div class="statusbar"><span id="status" data-i18n>Pronto.</span>
           <div id="prog"></div>
         </div>
         <div id="results"></div>
@@ -56,6 +58,7 @@
     <div id="ident"></div>
   </section>
   <section class="pane" id="p-model" hidden>
+    <div data-lang="pt">
     <h2>O que a ferramenta faz</h2>
     <p>Para cada núcleo e material selecionados, varre, uma a uma, as espiras do enrolamento de referência, de N mínimo
       (Bpk ≤ Bmax) até o limite do entreferro máximo (lg sem espraiamento) ou da janela cheia, mantendo as relações de
@@ -114,8 +117,8 @@
         que dá mais crédito à intercalação.</li>
       <li>Litz: cada camada vira √n subcamadas de fio elementar. Folha: h = espessura, η = 1, sem efeito de borda.</li>
       <li>Resistividade do cobre [8] corrigida para a temperatura informada; MLT de cada porção no seu raio médio: a
-        espira contorna o tubo do carretel (Ø na perna redonda, A × B na retangular, dos desenhos TDK) a uma distância
-        r, com comprimento <code>π·Ø + 2π·r</code> ou <code>2(A+B) + 2π·r</code>; sem as medidas do tubo, usa
+        espira contorna o tubo do carretel (Ø na perna redonda, A × B na retangular ou oblonga, dos desenhos de datasheet) a uma
+        distância r, com comprimento <code>π·Ø + 2π·r</code>, <code>2(A+B) + 2π·r</code> ou <code>2(L−w) + π·w + 2π·r</code> (oblonga, L × w); sem as medidas do tubo, usa
         <code>lN − π·h</code> como espira junto ao carretel. O mesmo vale para o comprimento de fio do relatório, camada
         a camada.</li>
     </ul>
@@ -144,8 +147,8 @@
     <p>Espiras por camada = ⌊k·b_útil / largura axial do fio⌋, com fios em paralelo lado a lado. Os diâmetros de cobre e
       externos dos fios vêm da tabela fios.js (fora dela, AWG pela fórmula da ASTM B258 [7]) (esmaltado grau 2, TIW e
       litz comerciais). A altura de cada porção é multiplicada pelo fator de abaulamento. Nos núcleos (nucleos.js), Ae,
-      le, Ve, AN e lN são de datasheet [9]; a largura b e a altura h do carretel foram estimadas (b·h = AN): meça o seu
-      carretel e corrija a tabela.</p>
+      le, Ve e lN são de datasheet [9]; a largura b, a altura h (h = AN/b), o tubo e o contorno na placa vêm dos desenhos
+      dos carretéis nos datasheets: confira com o seu carretel.</p>
     <h2>Limites conhecidos</h2>
     <ul>
       <li>Não modela perdas por espraiamento do entreferro nas camadas próximas (só alerta acima de 1,5 mm).</li>
@@ -158,7 +161,112 @@
     </ul>
     <h2>Autoria</h2>
     <p>Ferramenta desenvolvida por <b>Prof. Renan Duarte</b> para o GEDRE – Inteligência em Iluminação (UFSM).</p>
-    <h2>Referências</h2>
+    </div>
+    <div data-lang="en" hidden>
+    <h2>What the tool does</h2>
+    <p>For each selected core and material, it sweeps the turns of the reference winding one by one, from the minimum N
+      (Bpk ≤ Bmax) up to the maximum air gap limit (lg without fringing) or a full window, keeping the turns ratios
+      within tolerance, the interleaving arrangements and the candidate wires of each winding. It discards whatever
+      violates Bpk, J, maximum air gap, window height, ΔT and (if required) leakage. The feasible designs are ranked by
+      a score = (sum of weights) / cost, with weighted cost <code>wP·P/Pmin + wL·Llk/Llkmin + wF·(1+F)/(1+Fmin) + wV·Ve/Vemin + wA·A/Amin</code>, where A is
+      the area used on the board (outline of the core with the bobbin seen from above, from the board X and Y columns of the
+      core table, read from the datasheet drawings; without them, estimated from Ve). Each criterion is divided by the best
+      value among the feasible designs, so the score is dimensionless and <b>higher is better</b>; a design that was the
+      best in everything would score 1 (the score goes from 0 to 1). The list is sorted by score and the 1st is the chosen one.</p>
+    <p><b>Manufacturing (F)</b>: empirical index, 0 = trivial. Adds +0.4 per extra wire in parallel, +0.8 litz, +1.2 foil,
+      +0.3 TIW (per winding); +0.15 per extra interleaving portion; +0.2 per portion ending in a partial layer
+      (&lt; 60%); +0.05 per layer; +0.5 per mm of air gap above 1.5 mm; +0.3 if the window is over 95%. In the table,
+      the tooltip of each cell shows the shares.</p>
+    <h2>Currents</h2>
+    <p>Each winding gets Ipk, Irms and the current waveform; the conduction comes from <code>r = Irms/Ipk</code>. The
+      “Preview” button opens the curve over a full fsw period.</p>
+    <ul>
+      <li><b>Triangular</b> (symmetric /\), r ≤ 1/√3: pulse from 0 to Ipk and back to 0 with conduction
+        <code>d = 3·r²</code>, zero for the rest. r &gt; 1/√3: triangular ripple on a DC level (CCM), with
+        <code>Idc</code> and <code>ΔI</code> from <code>Irms² = Idc² + ΔI²/12</code> and <code>Ipk = Idc + ΔI/2</code>. In CCM
+        the duty cycle does not follow from Ipk and Irms (the RMS of a triangle does not depend on where the peak is) and is 0.5.</li>
+      <li><b>Sawtooth</b> (/|, ramp and instant fall), r ≤ 1/√3: ramp from 0 to Ipk with conduction
+        <code>d = 3·r²</code>, zero for the rest (flyback in DCM/BCM). r &gt; 1/√3: sawtooth on a DC level,
+        with the same equations as the triangle; the RMS is the same, but the spectrum has more high harmonics.</li>
+      <li><b>Square</b>: rectangular pulse 0…Ipk (forward), <code>d = r²</code>.</li>
+      <li><b>Square ±</b>: ±Ipk (bridge), each polarity during d/2 of each half period, <code>d = r²</code>.</li>
+      <li><b>Sine</b>: <code>Idc + A·sin</code> with <code>Ipk = Idc + A</code> and <code>Irms² = Idc² + A²/2</code>;
+        r = 1/√2 is pure AC (LLC, resonant); larger r, sine on a DC level.</li>
+      <li><b>Half sine</b>: half-sine pulses (resonant rectifier), <code>d = 2·r²</code>.</li>
+    </ul>
+    <p><b>Core flux.</b> From current (inductor, flyback, resonant inductor): <code>Bpk = L·Ipk/(N·Ae)</code> and
+      <code>ΔB = L·ΔI/(N·Ae)</code> with the current of winding 1; in pulses, the rise lasts the conduction of winding 1 and
+      the fall that of the secondaries; with a sine in winding 1, the flux is sinusoidal. From voltage (transformer: forward,
+      bridge, LLC, DAB, push-pull): square ±V gives <code>ΔB = V/(2·f·N·Ae)</code> and <code>Bpk = ΔB/2</code>; pulse (forward,
+      1:1 reset) gives <code>ΔB = V·D/(f·N·Ae)</code> and <code>Bpk = ΔB</code>, with D = conduction of winding 1. From voltage
+      with L = 0, the core is ungapped.</p>
+    <p>The spectrum comes from a Fourier series up to the chosen harmonic; the residue above it goes into the last harmonic
+      (conservative). In the turns sweep, the currents of the other windings are rescaled to conserve ampere-turns.</p>
+    <h2>Copper losses</h2>
+    <ul>
+      <li>Dowell layer by layer: <code>Fr = Δ[G1·(m²+(m−1)²) − 4·G2·m(m−1)]</code>, with Δ = h/δ·√η (h = d·√(π/4), η =
+        layer porosity), evaluated at each harmonic [2, 6].</li>
+      <li><b>Alternating conduction</b> (flux from current with 2+ windings: flyback, coupled inductor): the windings
+        do not conduct together, so there is no MMF cancellation between them. 1D field with the air gap in the center leg:
+        zero at the outer edge of the window and, at a position x, <code>Σ (turns of each winding outside x)·i</code>. At
+        each harmonic the currents are phasors on a common time base: the 1st winding starts at t = 0 and the others
+        right after it ends, time-reversed within their own conduction (the flyback secondary starts at the peak and
+        decays), with the MMF in the same direction, which keeps the field continuous at switching. Each layer loses
+        <code>ρ·ks/(Acu·tl)·Δ[G1·(|F1|²+|F2|²) − 4·G2·Re(F1·F2*)]</code> with the complex fields on its faces, including
+        the layers of windings that are not conducting; without an external field, it is the layer factor above.</li>
+      <li><b>Simultaneous conduction</b> (flux from voltage: transformer, or a single winding). <b>Dowell per portion</b>
+        (default): the MMF starts from zero at the beginning of each portion, as if the ampere-turns cancelled between portions.
+        <b>1D with A·turn balance</b>: uses the MMF profile at switching (primary against the sum of the secondaries),
+        which gives more credit to interleaving.</li>
+      <li>Litz: each layer becomes √n sublayers of strand. Foil: h = thickness, η = 1, no edge effect.</li>
+      <li>Copper resistivity [8] corrected to the given temperature; MLT of each portion at its mean radius: the
+        turn goes around the bobbin tube (Ø for a round leg, A × B for a rectangular or oblong one, from the datasheet
+        drawings) at a distance r, with length <code>π·Ø + 2π·r</code>, <code>2(A+B) + 2π·r</code> or
+        <code>2(L−w) + π·w + 2π·r</code> (oblong, L × w); without the tube dimensions, uses <code>lN − π·h</code> as the
+        turn next to the bobbin. The same holds for the wire length in the report, layer by layer.</li>
+    </ul>
+    <h2>Leakage</h2>
+    <p>1D model [1, 6, 10, 11]: <code>Llk = µ0/b · ∫ (F(x)/I1)²·MLT(x) dx</code>, with F ramping within the equivalent
+      copper height of each layer (copper area of the layer ÷ width) and constant across the enamel and tape gaps.
+      The secondaries and auxiliaries return the primary ampere-turns in proportion to N·Ipk. For auxiliaries with
+      near-zero current the contribution is negligible, but their tape and height still move P away from S.</p>
+    <h2>Core</h2>
+    <ul>
+      <li>Bpk = L·Ipk/(N·Ae) with Ipk of the 1st winding. In a pulse, ΔB = Bpk; in CCM, ΔB = L·ΔI/(N·Ae).</li>
+      <li>Core losses: when the material has datasheet Pv×B curves (in the <code>materiais.js</code> database),
+        the app interpolates the sinusoidal loss at the operating point in log-log — giving local α and β, which vary
+        with f and B — and the iGSE [3] adapts it to the triangular/trapezoidal waveform; the Pv×T curve corrects the core
+        temperature (enter T copper and T core separately). Materials without curves use the single-point Steinmetz iGSE [4]
+        (Pv100/α/β from the materials database), without temperature correction. It is always an estimate: the curves are
+        sinusoidal and typical (±20% spread between parts) and do not include DC bias or the extra air-gap loss that a
+        flyback has.</li>
+      <li>In a pulse, rise time = conduction of the 1st winding; fall time = longest conduction among the
+        secondaries (no secondary: the rest of the period). In CCM, equal rise and fall (half a period each).</li>
+      <li>Air gap: <code>lg = F·µ0N²Ae/L − le/µr</code>, with fringing [5] <code>F = 1 + lg/√Ae·ln(2G/lg)</code>
+        (G ≈ bobbin width + 1 mm), iterated.</li>
+      <li>ΔT ≈ Rth·Ptot with <code>Rth ≈ 53·Ve^−0.54</code> (Ve in cm³), natural convection (empirical approximation from
+        ferrite catalogs); for comparison only.</li>
+    </ul>
+    <h2>Geometry</h2>
+    <p>Turns per layer = ⌊k·b_usable / axial wire width⌋, with parallel wires side by side. The copper and outer
+      diameters of the wires come from the wire table fios.js (outside it, AWG by the ASTM B258 formula [7]) (grade 2 enameled,
+      commercial TIW and litz). The height of each portion is multiplied by the bulging factor. In the cores (nucleos.js), Ae,
+      le, Ve and lN come from the datasheet [9]; the bobbin width b, height h (h = AN/b), tube and footprint come from the
+      bobbin drawings of the datasheets: check them against your bobbin.</p>
+    <h2>Known limits</h2>
+    <ul>
+      <li>Does not model fringing losses from the air gap in the nearby layers (only warns above 1.5 mm).</li>
+      <li>Insulation and creepage distances are left to the margin, tape and TIW inputs: the tool does not check
+        standards.</li>
+      <li>A single operating point at a time: use the worst case for losses and enter as Ipk of the 1st winding the peak
+        that must respect Bmax.</li>
+      <li>The inputs stay saved in this browser; use Save/Open to keep each design in a .json (includes the core and
+        material database).</li>
+    </ul>
+    <h2>Authorship</h2>
+    <p>Tool developed by <b>Prof. Renan Duarte</b> for GEDRE – Inteligência em Iluminação (UFSM).</p>
+    </div>
+    <h2 data-i18n>Referências</h2>
     <ol class="refs">
       <li>AMADO, João Renato Camara. <b>Metodologia para o projeto de conversores flyback quase ressonantes em drivers
           de LEDs com foco na redução da indutância de dispersão</b>. 2025. 145 p. Dissertação (Mestrado em Engenharia
@@ -186,6 +294,8 @@
     </ol>
   </section>
   <!-- dados: tabelas editáveis e leitura delas -->
+  <script src="js/i18n/i18n.js"></script>
+  <script src="js/i18n/en.js"></script>
   <script src="js/dados/nucleos.js"></script>
   <script src="js/dados/materiais.js"></script>
   <script src="js/dados/fios.js"></script>

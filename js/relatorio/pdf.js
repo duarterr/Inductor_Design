@@ -233,15 +233,15 @@ function svgToPdf(pdf, svgStr, x0, y0, wmm) {
 const EXP_CFG = { lead: 0.05, folga: 0.10 };   // terminal por ponta (m) e folga sobre o comprimento
 // descrição de um fio para a lista de materiais do relatório (chave para agrupar, nome, quantos fios por passo)
 function wireSpec(w, beff) {
-  if (w.kind === "round") return { key: `r${w.awg}`, name: `Fio esmaltado AWG ${w.awg} (Ø cobre ${fx(w.dcu * 1e3, 3)} mm)`, per: w.npar, unit: "fio" };
-  if (w.kind === "tiw") return { key: `t${w.nome}`, name: `Fio triplo isolado (TIW) Ø cobre ${fx(w.dcu * 1e3, 2)} mm, Ø externo ${fx(w.dout * 1e3, 3)} mm`, per: w.npar, unit: "fio" };
-  if (w.kind === "litz") return { key: `l${w.nome}`, name: `Fio litz ${w.nome} (${w.strands} × AWG ${w.awg}, Ø ${fx(w.dout * 1e3, 2)} mm)`, per: w.npar, unit: "cordão" };
-  return { key: `f${w.t}`, name: `Folha de cobre ${fx(w.t * 1e3, 2)} mm × ${fx(beff * 1e3, 1)} mm`, per: 1, unit: "tira" };
+  if (w.kind === "round") return { key: `r${w.awg}`, name: _t("Fio esmaltado AWG {0} (Ø cobre {1} mm)", [w.awg, fx(w.dcu * 1e3, 3)]), per: w.npar, unit: _t("fio") };
+  if (w.kind === "tiw") return { key: `t${w.nome}`, name: _t("Fio triplo isolado (TIW) Ø cobre {0} mm, Ø externo {1} mm", [fx(w.dcu * 1e3, 2), fx(w.dout * 1e3, 3)]), per: w.npar, unit: _t("fio") };
+  if (w.kind === "litz") return { key: `l${w.nome}`, name: _t("Fio litz {0} ({1} × AWG {2}, Ø {3} mm)", [w.nome, w.strands, w.awg, fx(w.dout * 1e3, 2)]), per: w.npar, unit: _t("cordão") };
+  return { key: `f${w.t}`, name: _t("Folha de cobre {0} mm × {1} mm", [fx(w.t * 1e3, 2), fx(beff * 1e3, 1)]), per: 1, unit: _t("tira") };
 }
 // nome de um passo de bobinagem: "P" ou, quando o enrolamento é dividido, "P (parte 1/2)"
 function partName(R, i) {
   const t = R.toks[i], W = S.ctx.wind;
   const n = R.toks.filter((x) => x.w === t.w).length;
   if (n < 2) return W[t.w].name;
-  return `${W[t.w].name} (parte ${R.toks.slice(0, i + 1).filter((x) => x.w === t.w).length}/${n})`;
+  return _t("{0} (parte {1}/{2})", [W[t.w].name, R.toks.slice(0, i + 1).filter((x) => x.w === t.w).length, n]);
 }

@@ -5,8 +5,8 @@ const $ = (s, r = document) => r.querySelector(s);
 // cor de cada enrolamento (na ordem da lista) e de cada família de núcleo nos gráficos
 const COLORS = ["#c2410c", "#1d4ed8", "#15803d", "#7c3aed", "#be185d", "#0e7490"];
 const FAMC = { PQ: "#c2410c", RM: "#7c3aed", EFD: "#0e7490", ETD: "#1d4ed8", E: "#15803d", ATQ: "#b45309" };
-// número formatado com d casas e vírgula decimal ("—" quando não é um número)
-const fx = (v, d = 2) => (v === undefined || v === null || !isFinite(v) ? "—" : (+v).toFixed(d).replace(".", ","));
+// número formatado com d casas e o separador decimal da língua ("—" quando não é um número)
+const fx = (v, d = 2) => (v === undefined || v === null || !isFinite(v) ? "—" : (+v).toFixed(d).replace(".", I18N.dec()));
 // escapa texto para inserir em HTML/SVG
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 // cria um elemento: h("div", { class, onclick, html, ... }, filhos...)
@@ -54,7 +54,7 @@ const DEF_STATE = {
   weights: { P: 1, L: 0.3, M: 0.2, V: 0.4, A: 0.3 },
   arrOff: {}, customArr: "",
   coreSel: CORES.map((c) => c.n), matSel: ["N87", "PC95"],
-  info: { nome: "Exemplo – flyback 60 kHz, 400 µH", projetista: "Equipe GEDRE", email: "gedre@gedre.ufsm.br", cliente: "exemplo", codigo: "EX-0001", rev: "A", obs: "Projeto de exemplo com os valores padrão. Troque as entradas pelas do seu projeto." },
+  info: { nome: _t("Exemplo – flyback 60 kHz, 400 µH"), projetista: "Equipe GEDRE", email: "gedre@gedre.ufsm.br", cliente: "exemplo", codigo: "EX-0001", rev: "A", obs: _t("Projeto de exemplo com os valores padrão. Troque as entradas pelas do seu projeto.") },
 };
 // estado da tela: entradas atuais (salvas) + resultados do último cálculo (não salvos)
 const S = {
@@ -137,8 +137,8 @@ function openFile(file) {
       if (!S.info.nome) S.info.nome = file.name.replace(/\.json$/i, "");
       S.res = []; S.cur = null; S.compare = []; compareOpen = false; S.why = {};
       renderInputs(); renderResults(); renderDetail(); autosave();
-      status(`Projeto "${file.name}" aberto.`);
-    } catch (e) { status("Arquivo inválido."); }
+      status(_t("Projeto \"{0}\" aberto.", [file.name]));
+    } catch (e) { status(_t("Arquivo inválido.")); }
   };
   r.readAsText(file);
 }
@@ -218,11 +218,11 @@ function offIf(el, cond, motivo) {
   el.querySelectorAll("input,select,textarea,button").forEach((i) => (i.disabled = true));
   return el;
 }
-const SO_UM = "Não se aplica com um enrolamento só (sem relação de espiras nem dispersão entre enrolamentos).";
+const SO_UM = _t("Não se aplica com um enrolamento só (sem relação de espiras nem dispersão entre enrolamentos).");
 // botões "todos" / "nenhum" de uma lista de seleção
 const todosNenhum = (todos, nenhum) => [
-  h("button", { class: "lk", title: "Marca todos os itens desta lista.", onclick: () => { todos(); renderInputs(); } }, "todos"),
-  h("button", { class: "lk", title: "Desmarca todos os itens desta lista.", onclick: () => { nenhum(); renderInputs(); } }, "nenhum"),
+  h("button", { class: "lk", title: _t("Marca todos os itens desta lista."), onclick: () => { todos(); renderInputs(); } }, _t("todos")),
+  h("button", { class: "lk", title: _t("Desmarca todos os itens desta lista."), onclick: () => { nenhum(); renderInputs(); } }, _t("nenhum")),
 ];
 // desenha a coluna de entradas inteira a partir do estado S (chamado quando algo estrutural muda,
 // como acrescentar ou remover um enrolamento)
@@ -232,18 +232,18 @@ function renderInputs() {
   const soUm = S.wind.length < 2;
   box.append(infoSection());
   // operação
-  box.append(section("Operação (pior caso)", true,
+  box.append(section(_t("Operação (pior caso)"), true,
     h("div", { class: "g2" },
       field("fs", num(S.op, "f", { on: updWave }), "kHz"),
-      field("L (enr. 1)", num(S.op, "L"), "µH", S.op.fluxo === "tensao" ? "Indutância magnetizante vista do enrolamento 1. 0 = núcleo sem entreferro." : "Indutância magnetizante vista do enrolamento 1"),
-      field("T cobre", num(S.op, "T", { on: updWave }), "°C"),
-      field("T núcleo", num(S.op, "Tcore", { on: updWave }), "°C", "Temperatura do núcleo usada nas perdas (separada da do cobre); só corrige materiais com curva Pv×T de datasheet."),
-      field("Harmônicos", num(S.op, "NH", { step: 1 }), "nº"),
-      field("Fluxo", sel(S.op, "fluxo", { corrente: "pela corrente", tensao: "pela tensão" }, renderInputs), "",
-        "Fluxo no núcleo. Pela corrente do enr. 1: indutor, flyback, indutor ressonante (B = L·i/(N·Ae)). Pela tensão do enr. 1: transformador — forward, ponte, LLC, DAB, push-pull (ΔB = volts·segundo/(N·Ae))."),
-      S.op.fluxo === "tensao" ? field("V (enr. 1)", num(S.op, "V"), "V", "Tensão de pico aplicada no enrolamento 1.") : null,
-      S.op.fluxo === "tensao" ? field("Tensão", sel(S.op, "formaV", { quad2: "quadrada ±", pulso: "pulso (forward)" }), "",
-        "Quadrada ±: ponte, LLC, DAB, push-pull (±V, meio período cada). Pulso: forward, +V durante a condução da corrente do enr. 1, reset 1:1.") : null,
+      field(_t("L (enr. 1)"), num(S.op, "L"), "µH", S.op.fluxo === "tensao" ? _t("Indutância magnetizante vista do enrolamento 1. 0 = núcleo sem entreferro.") : _t("Indutância magnetizante vista do enrolamento 1")),
+      field(_t("T cobre"), num(S.op, "T", { on: updWave }), "°C"),
+      field(_t("T núcleo"), num(S.op, "Tcore", { on: updWave }), "°C", _t("Temperatura do núcleo usada nas perdas (separada da do cobre); só corrige materiais com curva Pv×T de datasheet.")),
+      field(_t("Harmônicos"), num(S.op, "NH", { step: 1 }), "nº"),
+      field(_t("Fluxo"), sel(S.op, "fluxo", { corrente: _t("pela corrente"), tensao: _t("pela tensão") }, renderInputs), "",
+        _t("Fluxo no núcleo. Pela corrente do enr. 1: indutor, flyback, indutor ressonante (B = L·i/(N·Ae)). Pela tensão do enr. 1: transformador — forward, ponte, LLC, DAB, push-pull (ΔB = volts·segundo/(N·Ae)).")),
+      S.op.fluxo === "tensao" ? field(_t("V (enr. 1)"), num(S.op, "V"), "V", _t("Tensão de pico aplicada no enrolamento 1.")) : null,
+      S.op.fluxo === "tensao" ? field(_t("Tensão"), sel(S.op, "formaV", { quad2: _t("quadrada ±"), pulso: _t("pulso (forward)") }), "",
+        _t("Quadrada ±: ponte, LLC, DAB, push-pull (±V, meio período cada). Pulso: forward, +V durante a condução da corrente do enr. 1, reset 1:1.")) : null,
     )));
   // enrolamentos
   const tb = h("div", { class: "wlist" });
@@ -251,88 +251,88 @@ function renderInputs() {
     tb.append(h("div", { class: "wbox", style: `border-left-color:${COLORS[i % COLORS.length]}` },
       // nome/espiras e Ipk/Irms em grade: rótulos e caixas alinhados em colunas; à direita, pinos e forma
       h("div", { class: "wgrid" },
-        h("label", { class: "inl" }, "Nome"), h("span", { class: "wc" }, h("input", { type: "text", value: w.name, class: "nm", title: "nome (usado nos arranjos)", oninput: (e) => { w.name = e.target.value.replace(/[\s/|,;·–-]/g, "") || "W" + i; }, onchange: renderInputs })),
-        offIf(h("label", { class: "inl" }, "Espiras"), soUm, ""), offIf(h("span", { class: "wc" }, num(w, "N", { step: 1 })), soUm, "Com um enrolamento só, o cálculo acha as espiras (este valor é ignorado)."),
+        h("label", { class: "inl" }, _t("Nome")), h("span", { class: "wc" }, h("input", { type: "text", value: w.name, class: "nm", title: _t("nome (usado nos arranjos)"), oninput: (e) => { w.name = e.target.value.replace(/[\s/|,;·–-]/g, "") || "W" + i; }, onchange: renderInputs })),
+        offIf(h("label", { class: "inl" }, _t("Espiras")), soUm, ""), offIf(h("span", { class: "wc" }, num(w, "N", { step: 1 })), soUm, _t("Com um enrolamento só, o cálculo acha as espiras (este valor é ignorado).")),
         h("span", { class: "wdir" },
-          h("label", { class: "inl", title: "Pino de início (ponto) — opcional" }, "pinos ", h("input", { type: "text", class: "pin", value: w.pIni || "", placeholder: "início", oninput: (e) => (w.pIni = e.target.value.trim()), onchange: () => S.cur && renderDetail() })),
-          h("label", { class: "inl", title: "Pino de fim — opcional" }, "→ ", h("input", { type: "text", class: "pin", value: w.pFim || "", placeholder: "fim", oninput: (e) => (w.pFim = e.target.value.trim()), onchange: () => S.cur && renderDetail() }))),
+          h("label", { class: "inl", title: _t("Pino de início (ponto) — opcional") }, _t("pinos "), h("input", { type: "text", class: "pin", value: w.pIni || "", placeholder: _t("início"), oninput: (e) => (w.pIni = e.target.value.trim()), onchange: () => S.cur && renderDetail() })),
+          h("label", { class: "inl", title: _t("Pino de fim — opcional") }, "→ ", h("input", { type: "text", class: "pin", value: w.pFim || "", placeholder: "fim", oninput: (e) => (w.pFim = e.target.value.trim()), onchange: () => S.cur && renderDetail() }))),
         h("label", { class: "inl" }, "Ipk"), h("span", { class: "wc" }, num(w, "ipk", { on: updWave }), h("span", { class: "inl" }, "A")),
         h("label", { class: "inl" }, "Irms"), h("span", { class: "wc" }, num(w, "irms", { on: updWave }), h("span", { class: "inl" }, "A")),
-        h("span", { class: "wdir" }, h("label", { class: "inl" }, "Forma"), Object.assign(sel(w, "forma", FORMAS_CORRENTE, updWave), { className: "wforma" }))),
+        h("span", { class: "wdir" }, h("label", { class: "inl" }, _t("Forma")), Object.assign(sel(w, "forma", FORMAS_CORRENTE, updWave), { className: "wforma" }))),
       // remover: canto superior direito do card (o 1º enrolamento, referência, não sai)
-      i > 0 ? h("button", { class: "x wdel", title: `Remover o enrolamento ${w.name}`, onclick: () => { S.wind.splice(i, 1); renderInputs(); } }, "×") : null,
+      i > 0 ? h("button", { class: "x wdel", title: _t("Remover o enrolamento {0}", [w.name]), onclick: () => { S.wind.splice(i, 1); renderInputs(); } }, "×") : null,
       h("div", { class: "wr" },
         h("span", { class: "irms", id: "irms" + i }, ""),
-        h("span", { class: "wdir" }, h("button", { class: "sm wave-btn", type: "button", title: "Ver dois períodos de fsw com a forma deduzida de Ipk e Irms", onclick: () => abrirOndaCorrente(i) }, "Visualizar"))),
+        h("span", { class: "wdir" }, h("button", { class: "sm wave-btn", type: "button", title: _t("Ver dois períodos de fsw com a forma deduzida de Ipk e Irms"), onclick: () => abrirOndaCorrente(i) }, _t("Visualizar")))),
       h("div", { class: "wr" },
-        h("span", { class: "inl" }, "Fios:"),
-        ...[["E", "esmaltado"], ["T", "TIW"], ["L", "litz"], ["F", "folha"]].map(([k, t]) =>
+        h("span", { class: "inl" }, _t("Fios:")),
+        ...[["E", _t("esmaltado")], ["T", "TIW"], ["L", "litz"], ["F", _t("folha")]].map(([k, t]) =>
           h("label", { class: "tg" + (w.allow[k] ? " on" : "") }, h("input", { type: "checkbox", checked: !!w.allow[k], onchange: (e) => { w.allow[k] = e.target.checked ? 1 : 0; e.target.parentNode.classList.toggle("on", e.target.checked); } }), t)))));
   });
-  box.append(section("Enrolamentos", true, tb,
+  box.append(section(_t("Enrolamentos"), true, tb,
     h("div", { class: "row" },
-      h("button", { class: "sm", onclick: () => { S.wind.push({ name: "S" + S.wind.length, N: 10, ipk: 1, irms: 0.5, forma: "serra", allow: { E: 1 }, pIni: "", pFim: "" }); renderInputs(); } }, "+ enrolamento"),
-      h("span", { class: "muted" }, "O 1º enrolamento é a referência: L é vista dele, e o fluxo vem da corrente ou da tensão dele, conforme “Fluxo”. Ipk, Irms e Forma definem a corrente de cada enrolamento; a condução e o nível CC saem de Irms/Ipk. As espiras valem só como relação entre enrolamentos: o cálculo varia as do 1º de N mín. (B pico máx.) até o limite do entreferro ou da janela, e as dos demais seguem a relação, dentro da tolerância (com um enrolamento só, são ignoradas)."))));
+      h("button", { class: "sm", onclick: () => { S.wind.push({ name: "S" + S.wind.length, N: 10, ipk: 1, irms: 0.5, forma: "serra", allow: { E: 1 }, pIni: "", pFim: "" }); renderInputs(); } }, _t("+ enrolamento")),
+      h("span", { class: "muted" }, _t("O 1º enrolamento é a referência: L é vista dele, e o fluxo vem da corrente ou da tensão dele, conforme “Fluxo”. Ipk, Irms e Forma definem a corrente de cada enrolamento; a condução e o nível CC saem de Irms/Ipk. As espiras valem só como relação entre enrolamentos: o cálculo varia as do 1º de N mín. (B pico máx.) até o limite do entreferro ou da janela, e as dos demais seguem a relação, dentro da tolerância (com um enrolamento só, são ignoradas).")))));
   // metas
-  box.append(section("Metas e limites", true,
+  box.append(section(_t("Metas e limites"), true,
     h("div", { class: "g2" },
-      field("B pico máx.", num(S.tgt, "Bmax"), "T"),
-      field("J máx.", num(S.tgt, "J"), "A/mm²"),
-      field("ΔT máx.", num(S.tgt, "dT"), "°C"),
-      offIf(field("Dispersão alvo", num(S.tgt, "Llk"), "% L"), soUm, SO_UM),
-      field("Entreferro máx.", num(S.tgt, "gapMax"), "mm")),
-    offIf(chk(S.tgt, "LlkReq", "Exigir dispersão ≤ alvo (senão só penaliza)"), soUm, SO_UM)));
+      field(_t("B pico máx."), num(S.tgt, "Bmax"), "T"),
+      field(_t("J máx."), num(S.tgt, "J"), "A/mm²"),
+      field(_t("ΔT máx."), num(S.tgt, "dT"), "°C"),
+      offIf(field(_t("Dispersão alvo"), num(S.tgt, "Llk"), "% L"), soUm, SO_UM),
+      field(_t("Entreferro máx."), num(S.tgt, "gapMax"), "mm")),
+    offIf(chk(S.tgt, "LlkReq", _t("Exigir dispersão ≤ alvo (senão só penaliza)")), soUm, SO_UM)));
   // construção
-  box.append(section("Construção", false,
+  box.append(section(_t("Construção"), false,
     h("div", { class: "g2" },
-      field("Margem/lado", num(S.cons, "margin"), "mm", "Fita de margem para distância de escoamento; reduz a largura útil"),
-      field("Fita entre enr.", num(S.cons, "ntape", { step: 1 }), "×"),
-      field("Espessura fita", num(S.cons, "ttape"), "mm"),
-      field("Fita externa", num(S.cons, "nout", { step: 1 }), "×"),
-      field("Fita/camada", num(S.cons, "til"), "mm", "Dentro do mesmo enrolamento (0 = sem fita)"),
-      field("Empacot. axial", num(S.cons, "kpack"), "–", "Fração da largura útil efetivamente ocupada por espiras"),
-      field("Abaulamento", num(S.cons, "bulge"), "×", "Multiplica a altura radial dos enrolamentos"),
-      field("Isol. folha", num(S.cons, "tfoil"), "mm")),
+      field(_t("Margem/lado"), num(S.cons, "margin"), "mm", _t("Fita de margem para distância de escoamento; reduz a largura útil")),
+      field(_t("Fita entre enr."), num(S.cons, "ntape", { step: 1 }), "×"),
+      field(_t("Espessura fita"), num(S.cons, "ttape"), "mm"),
+      field(_t("Fita externa"), num(S.cons, "nout", { step: 1 }), "×"),
+      field(_t("Fita/camada"), num(S.cons, "til"), "mm", _t("Dentro do mesmo enrolamento (0 = sem fita)")),
+      field(_t("Empacot. axial"), num(S.cons, "kpack"), "–", _t("Fração da largura útil efetivamente ocupada por espiras")),
+      field(_t("Abaulamento"), num(S.cons, "bulge"), "×", _t("Multiplica a altura radial dos enrolamentos")),
+      field(_t("Isol. folha"), num(S.cons, "tfoil"), "mm")),
     h("div", { class: "g1" },
-      field("Camadas", sel(S.cons, "fill", { even: "espiras distribuídas", full: "cheias + parcial" }), ""),
-      offIf(field("Modelo de Fr", sel(S.cons, "mode", { porcao: "Dowell por porção", bal: "1D com equilíbrio de A·esp" }), ""), S.op.fluxo !== "tensao" && S.wind.length > 1,
-        "Fluxo pela corrente com 2+ enrolamentos (flyback, indutor acoplado): os enrolamentos conduzem alternadamente e as perdas usam o campo de todos eles em cada camada."))));
+      field(_t("Camadas"), sel(S.cons, "fill", { even: _t("espiras distribuídas"), full: _t("cheias + parcial") }), ""),
+      offIf(field(_t("Modelo de Fr"), sel(S.cons, "mode", { porcao: _t("Dowell por porção"), bal: _t("1D com equilíbrio de A·esp") }), ""), S.op.fluxo !== "tensao" && S.wind.length > 1,
+        _t("Fluxo pela corrente com 2+ enrolamentos (flyback, indutor acoplado): os enrolamentos conduzem alternadamente e as perdas usam o campo de todos eles em cada camada.")))));
   // núcleos, materiais e fios que o otimizador pode usar
-  box.append(section("Núcleos, materiais e fios", true,
-    h("div", { class: "sub" }, "Núcleos ",
+  box.append(section(_t("Núcleos, materiais e fios"), true,
+    h("div", { class: "sub" }, _t("Núcleos "),
       ...todosNenhum(() => CORES.forEach((c) => S.coreSel.add(c.n)), () => S.coreSel.clear()),
       ...[...new Set(CORES.map((c) => c.fam))].map((f) => h("button", { class: "lk", onclick: () => { const on = CORES.filter((c) => c.fam === f).every((c) => S.coreSel.has(c.n)); CORES.filter((c) => c.fam === f).forEach((c) => (on ? S.coreSel.delete(c.n) : S.coreSel.add(c.n))); renderInputs(); } }, f))),
     h("div", { class: "chips" }, ...CORES.map((c) => h("label", { class: "chip" + (S.coreSel.has(c.n) ? " on" : "") },
       h("input", { type: "checkbox", checked: S.coreSel.has(c.n), onchange: (e) => { e.target.checked ? S.coreSel.add(c.n) : S.coreSel.delete(c.n); e.target.parentNode.classList.toggle("on", e.target.checked); } }), c.n))),
-    h("div", { class: "sub" }, "Materiais ", ...todosNenhum(() => (S.matSel = new Set(MATS.map((m) => m.n))), () => S.matSel.clear())),
+    h("div", { class: "sub" }, _t("Materiais "), ...todosNenhum(() => (S.matSel = new Set(MATS.map((m) => m.n))), () => S.matSel.clear())),
     h("div", { class: "chips" }, ...MATS.map((m) => h("label", { class: "chip" + (S.matSel.has(m.n) ? " on" : "") },
       h("input", { type: "checkbox", checked: S.matSel.has(m.n), onchange: (e) => { e.target.checked ? S.matSel.add(m.n) : S.matSel.delete(m.n); e.target.parentNode.classList.toggle("on", e.target.checked); } }), m.n))),
-    h("div", { class: "sub" }, "Esmaltados e TIW"),
+    h("div", { class: "sub" }, _t("Esmaltados e TIW")),
     h("div", { class: "g2" },
-      field("AWG mín.", num(S.opt, "awgMin", { step: 1 }), ""),
-      field("AWG máx.", num(S.opt, "awgMax", { step: 1 }), ""),
-      field("Paralelo máx.", num(S.opt, "npMax", { step: 1 }), ""),
+      field(_t("AWG mín."), num(S.opt, "awgMin", { step: 1 }), ""),
+      field(_t("AWG máx."), num(S.opt, "awgMax", { step: 1 }), ""),
+      field(_t("Paralelo máx."), num(S.opt, "npMax", { step: 1 }), ""),
     ),
-    h("div", { class: "sub" }, "Litz comerciais ", ...todosNenhum(() => (S.opt.litzSel = WIRES.litz.map((r) => r.nome)), () => (S.opt.litzSel = []))),
-    h("div", { class: "chips" }, ...WIRES.litz.map((r) => h("label", { class: "chip" + (S.opt.litzSel.includes(r.nome) ? " on" : ""), title: `${r.n} fios AWG${r.awg}, Ø ${fx(r.dout * 1e3, 2)} mm — ${r.src}` },
+    h("div", { class: "sub" }, _t("Litz comerciais "), ...todosNenhum(() => (S.opt.litzSel = WIRES.litz.map((r) => r.nome)), () => (S.opt.litzSel = []))),
+    h("div", { class: "chips" }, ...WIRES.litz.map((r) => h("label", { class: "chip" + (S.opt.litzSel.includes(r.nome) ? " on" : ""), title: _t("{0} fios AWG{1}, Ø {2} mm — {3}", [r.n, r.awg, fx(r.dout * 1e3, 2), r.src]) },
       h("input", { type: "checkbox", checked: S.opt.litzSel.includes(r.nome), onchange: (e) => { const a = S.opt.litzSel.filter((x) => x !== r.nome); if (e.target.checked) a.push(r.nome); S.opt.litzSel = a; e.target.parentNode.classList.toggle("on", e.target.checked); autosave(); } }), r.nome))),
-    h("div", { class: "sub", title: "Folhas de cobre que o otimizador testa nos enrolamentos com \"folha\" marcado. A largura é a do carretel menos as margens; entre voltas vai a isolação de folha (Construção)." }, "Folhas de cobre"),
-    h("div", { class: "sub" }, "Espessuras de folhas de cobre ", ...todosNenhum(() => { S.opt.foils = WIRES.foil.map((r) => r.d * 1e3); renderInputs(); }, () => { S.opt.foils = []; renderInputs(); })),
-    h("div", { class: "chips" }, ...WIRES.foil.map((r) => { const t = r.d * 1e3, on = S.opt.foils.some((x) => Math.abs(x - t) < 1e-6); return h("label", { class: "chip" + (on ? " on" : ""), title: "Espessura de cobre; isolamento entre voltas definido na construção" }, h("input", { type: "checkbox", checked: on, onchange: (e) => { S.opt.foils = S.opt.foils.filter((x) => Math.abs(x - t) >= 1e-6); if (e.target.checked) S.opt.foils.push(t); e.target.parentNode.classList.toggle("on", e.target.checked); autosave(); } }), r.nome); })),
+    h("div", { class: "sub", title: _t("Folhas de cobre que o otimizador testa nos enrolamentos com \"folha\" marcado. A largura é a do carretel menos as margens; entre voltas vai a isolação de folha (Construção).") }, _t("Folhas de cobre")),
+    h("div", { class: "sub" }, _t("Espessuras de folhas de cobre "), ...todosNenhum(() => { S.opt.foils = WIRES.foil.map((r) => r.d * 1e3); renderInputs(); }, () => { S.opt.foils = []; renderInputs(); })),
+    h("div", { class: "chips" }, ...WIRES.foil.map((r) => { const t = r.d * 1e3, on = S.opt.foils.some((x) => Math.abs(x - t) < 1e-6); return h("label", { class: "chip" + (on ? " on" : ""), title: _t("Espessura de cobre; isolamento entre voltas definido na construção") }, h("input", { type: "checkbox", checked: on, onchange: (e) => { S.opt.foils = S.opt.foils.filter((x) => Math.abs(x - t) >= 1e-6); if (e.target.checked) S.opt.foils.push(t); e.target.parentNode.classList.toggle("on", e.target.checked); autosave(); } }), r.nome); })),
   ));
   // otimização
   const autoL = MODELOS.arranjos.automaticos(comPapeis(S.wind.map((w) => ({ ...w }))));
-  box.append(section("Otimização", true,
+  box.append(section(_t("Otimização"), true,
     h("div", { class: "g2" },
-      offIf(field("Tol. N principais", num(S.opt, "tolS"), "%", "Desvio máximo da relação de espiras N1/N dos enrolamentos principais (de potência: 10% ou mais dos ampère-espiras do 1º)"), soUm, SO_UM),
-      offIf(field("Tol. N auxiliares", num(S.opt, "tolA"), "%", "Desvio máximo da relação de espiras N1/N dos enrolamentos auxiliares (menos de 10% dos ampère-espiras do 1º, como alimentação e sensoriamento). Com poucas espiras, o arredondamento pede mais folga."), soUm, SO_UM),
-      field("Candidatos/enr.", num(S.opt, "K", { step: 1 }), "", "Fios mantidos por enrolamento após a poda de Pareto (perda × altura)")),
-    h("div", { class: "sub" }, "Arranjos"),
+      offIf(field(_t("Tol. N principais"), num(S.opt, "tolS"), "%", _t("Desvio máximo da relação de espiras N1/N dos enrolamentos principais (de potência: 10% ou mais dos ampère-espiras do 1º)")), soUm, SO_UM),
+      offIf(field(_t("Tol. N auxiliares"), num(S.opt, "tolA"), "%", _t("Desvio máximo da relação de espiras N1/N dos enrolamentos auxiliares (menos de 10% dos ampère-espiras do 1º, como alimentação e sensoriamento). Com poucas espiras, o arredondamento pede mais folga.")), soUm, SO_UM),
+      field(_t("Candidatos/enr."), num(S.opt, "K", { step: 1 }), "", _t("Fios mantidos por enrolamento após a poda de Pareto (perda × altura)"))),
+    h("div", { class: "sub" }, _t("Arranjos")),
     h("div", { class: "chips" }, ...autoL.map((a) => h("label", { class: "chip" + (S.arrOff[a.label] ? "" : " on") },
       h("input", { type: "checkbox", checked: !S.arrOff[a.label], onchange: (e) => { S.arrOff[a.label] = !e.target.checked; e.target.parentNode.classList.toggle("on", e.target.checked); } }), a.label))),
-    h("textarea", { rows: 2, title: "Arranjos extras a testar, um por linha, do carretel para fora. Use os nomes dos enrolamentos; P/2 = metade das espiras de P na porção.", placeholder: "Arranjos próprios, um por linha, do carretel para fora. Ex.: P/2 S Aux P/2", oninput: (e) => (S.customArr = e.target.value) }, S.customArr),
-    h("div", { class: "sub", title: TIP_NOTA }, "Pesos da classificação"),
-    ...[["P", "Perdas"], ["L", "Dispersão"], ["M", "Fabricação"], ["V", "Tamanho (Ve)"], ["A", "Área na placa"]].map(([k, t]) =>
+    h("textarea", { rows: 2, title: _t("Arranjos extras a testar, um por linha, do carretel para fora. Use os nomes dos enrolamentos; P/2 = metade das espiras de P na porção."), placeholder: _t("Arranjos próprios, um por linha, do carretel para fora. Ex.: P/2 S Aux P/2"), oninput: (e) => (S.customArr = e.target.value) }, S.customArr),
+    h("div", { class: "sub", title: TIP_NOTA }, _t("Pesos da classificação")),
+    ...[["P", _t("Perdas")], ["L", _t("Dispersão")], ["M", _t("Fabricação")], ["V", _t("Tamanho (Ve)")], ["A", _t("Área na placa")]].map(([k, t]) =>
       offIf(h("label", { class: "rng", title: TIP_PESO[k] }, h("span", {}, t), h("input", { type: "range", min: 0, max: 2, step: 0.05, value: S.weights[k], oninput: (e) => { S.weights[k] = +e.target.value; e.target.nextSibling.textContent = fx(+e.target.value, 2); } }), h("b", {}, fx(S.weights[k], 2))), soUm && k === "L", SO_UM))
   ));
   updWave();
@@ -345,7 +345,7 @@ function updWave() {
       const c = $("#irms" + i), v = s.wv;
       if (!c) return;
       const bad = +S.wind[i].irms > +S.wind[i].ipk;
-      c.innerHTML = bad ? `<span class="warn">Irms > Ipk</span>` : !v.ok ? `<span class="warn">Irms incompatível com ${FORMAS_CORRENTE[v.forma]}</span>` : descreverOnda(v);
+      c.innerHTML = bad ? `<span class="warn">Irms > Ipk</span>` : !v.ok ? `<span class="warn">${esc(_t("Irms incompatível com {0}", [FORMAS_CORRENTE[v.forma]]))}</span>` : descreverOnda(v);
     });
     autosave();
   } catch (e) { }
@@ -353,18 +353,18 @@ function updWave() {
 
 // resumo da forma deduzida (linha embaixo de cada enrolamento)
 function descreverOnda(v) {
-  const c = `condução ${fx(v.d * 100, 0)}%`, cc = `cc ${fx(v.Idc, 3)} A`;
+  const c = _t("condução {0}%", [fx(v.d * 100, 0)]), cc = _t("cc {0} A", [fx(v.Idc, 3)]);
   switch (v.mode) {
-    case "pulse": return `dente de serra · ${c} · ${cc}`;
-    case "tripulse": return `pulso triangular · ${c} · ${cc}`;
-    case "ccm": return `triangular contínua · ${cc} · ΔI ${fx(v.dI, 3)} A`;
-    case "serraccm": return `dente de serra contínuo · ${cc} · ΔI ${fx(v.dI, 3)} A`;
-    case "quad": return `quadrada · ${c} · ${cc}`;
-    case "quad2": return `quadrada ± · ${c}`;
-    case "sen": return v.Idc > 1e-3 * v.Ipk ? `senoide · ${cc} · pico a pico ${fx(v.dI, 3)} A` : "senoide CA";
-    case "msen": return `meia senoide · ${c} · ${cc}`;
+    case "pulse": return _t("dente de serra · {0} · {1}", [c, cc]);
+    case "tripulse": return _t("pulso triangular · {0} · {1}", [c, cc]);
+    case "ccm": return _t("triangular contínua · {0} · ΔI {1} A", [cc, fx(v.dI, 3)]);
+    case "serraccm": return _t("dente de serra contínuo · {0} · ΔI {1} A", [cc, fx(v.dI, 3)]);
+    case "quad": return _t("quadrada · {0} · {1}", [c, cc]);
+    case "quad2": return _t("quadrada ± · {0}", [c]);
+    case "sen": return v.Idc > 1e-3 * v.Ipk ? _t("senoide · {0} · pico a pico {1} A", [cc, fx(v.dI, 3)]) : _t("senoide CA");
+    case "msen": return _t("meia senoide · {0} · {1}", [c, cc]);
   }
-  return "sem corrente";
+  return _t("sem corrente");
 }
 // Popup de forma de onda: um período de chaveamento com a aproximação que o
 // cálculo realmente deduz de Ipk/Irms para esse enrolamento.
@@ -393,9 +393,9 @@ function abrirOndaCorrente(i) {
   }
   const IrmsCurva = Math.sqrt(sumSq / Nint);
   let regime = "";
-  if (wv.mode === "pulse" || wv.mode === "tripulse") regime = wv.d >= 0.999 ? "BCM (fronteira do modelo)" : "Pulso descontínuo (compatível com DCM)";
-  else if (wv.mode === "ccm" || wv.mode === "serraccm") regime = Ipk - wv.dI <= 0.01 * Ipk ? "BCM (I mínimo ≈ 0)" : "CCM (I mínimo > 0)";
-  else if (wv.mode === "zero") regime = "sem corrente";
+  if (wv.mode === "pulse" || wv.mode === "tripulse") regime = wv.d >= 0.999 ? _t("BCM (fronteira do modelo)") : _t("Pulso descontínuo (compatível com DCM)");
+  else if (wv.mode === "ccm" || wv.mode === "serraccm") regime = Ipk - wv.dI <= 0.01 * Ipk ? _t("BCM (I mínimo ≈ 0)") : _t("CCM (I mínimo > 0)");
+  else if (wv.mode === "zero") regime = _t("sem corrente");
   const W = 560, H = 250, L = 58, R = 18, T = 34, B = 46, pw = W - L - R, ph = H - T - B;
   const x = (j) => L + (j / N) * pw, y = (v) => T + ((hi - v) / (hi - lo)) * ph;
   const path = pontos.map((p, j) => `${j ? "L" : "M"}${(L + p.t * pw).toFixed(1)},${y(p.I).toFixed(1)}`).join(" ");
@@ -421,16 +421,16 @@ function abrirOndaCorrente(i) {
     ${grid}${xt}${cota}<line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" class="wave-axis-line"/><line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" class="wave-axis-line"/>
     <path d="${path}" class="wave-model"/>
     <text x="15" y="${T + ph / 2}" transform="rotate(-90 15 ${T + ph / 2})" text-anchor="middle" class="wave-label">I (A)</text></svg>`;
-  const shape = wv.mode === "ccm" || wv.mode === "serraccm" ? `${wv.mode === "ccm" ? "Triangular" : "Dente de serra"} contínuo · I mínimo ${fx(Ipk - wv.dI, 3)} A · ondulação ${fx(wv.dI, 3)} A`
+  const shape = wv.mode === "ccm" || wv.mode === "serraccm" ? _t("{0} contínuo · I mínimo {1} A · ondulação {2} A", [wv.mode === "ccm" ? "Triangular" : _t("Dente de serra"), fx(Ipk - wv.dI, 3), fx(wv.dI, 3)])
     : descreverOnda(wv);
   const invalid = Irms > Ipk || !wv.ok;
   const dialog = h("dialog", { class: "wave-dialog", "aria-labelledby": "waveTitle" },
-    h("div", { class: "wave-head" }, h("div", {}, h("b", { id: "waveTitle" }, `Corrente — ${wd.name} · 2 períodos de fsw`), h("div", { class: "muted" }, [regime, shape].filter(Boolean).join(" · "))),
-      h("button", { class: "x wave-close", type: "button", title: "Fechar", onclick: () => dialog.close() }, "×")),
+    h("div", { class: "wave-head" }, h("div", {}, h("b", { id: "waveTitle" }, _t("Corrente — {0} · 2 períodos de fsw", [wd.name])), h("div", { class: "muted" }, [regime, shape].filter(Boolean).join(" · "))),
+      h("button", { class: "x wave-close", type: "button", title: _t("Fechar"), onclick: () => dialog.close() }, "×")),
     h("div", { class: "wave-body" },
       h("div", { class: "wave-chart", html: svg }),
-      h("p", { class: "wave-values" }, `fsw ${fx(fswKHz, 2)} kHz · Tsw ${isFinite(TswUs) ? fx(TswUs, 3) : "—"} µs · Ipk informado ${fx(Ipk, 3)} A · Irms informado ${fx(Irms, 3)} A · Irms da curva ${fx(IrmsCurva, 3)} A.`),
-      invalid ? h("p", { class: "wave-warning" }, Irms > Ipk ? "Irms é maior que Ipk; o cálculo limita a forma deduzida a Ipk até corrigir a entrada." : `Irms não é compatível com ${FORMAS_CORRENTE[wv.forma]} de pico Ipk; o cálculo usa a forma no limite.`) : null));
+      h("p", { class: "wave-values" }, _t("fsw {0} kHz · Tsw {1} µs · Ipk informado {2} A · Irms informado {3} A · Irms da curva {4} A.", [fx(fswKHz, 2), isFinite(TswUs) ? fx(TswUs, 3) : "—", fx(Ipk, 3), fx(Irms, 3), fx(IrmsCurva, 3)])),
+      invalid ? h("p", { class: "wave-warning" }, Irms > Ipk ? _t("Irms é maior que Ipk; o cálculo limita a forma deduzida a Ipk até corrigir a entrada.") : _t("Irms não é compatível com {0} de pico Ipk; o cálculo usa a forma no limite.", [FORMAS_CORRENTE[wv.forma]])) : null));
   dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
   document.body.append(dialog);
@@ -450,11 +450,11 @@ function fioImpossivel(ctx) {
     if (wd.allow.L) WIRES.litz.forEach((r) => { if ((O.litzSel || []).includes(r.nome)) cand.push(MODELOS.fio.criar("litz", { nome: r.nome, npar: 2 }, C)); });
     if (wd.allow.T) WIRES.tiw.forEach((r) => cand.push(MODELOS.fio.criar("tiw", { nome: r.nome, npar: O.npMax }, C)));
     cand.forEach((w) => { if (!best || w.Acu > best.Acu) best = w; });
-    msgs.push(`${wd.name}: Irms ${fx(wd.irms, 2)} A com J ${fx(ctx.tgt.J, 1)} A/mm² exige ${fx(need, 2)} mm² de cobre, mas o maior fio permitido ` +
-      (best ? `(${best.label}) tem ${fx(best.Acu * 1e6, 2)} mm²` : "não existe (nenhum tipo de fio marcado)") + ".");
+    msgs.push(_t("{0}: Irms {1} A com J {2} A/mm² exige {3} mm² de cobre, mas o maior fio permitido ", [wd.name, fx(wd.irms, 2), fx(ctx.tgt.J, 1), fx(need, 2)]) +
+      (best ? _t("({0}) tem {1} mm²", [best.label, fx(best.Acu * 1e6, 2)]) : _t("não existe (nenhum tipo de fio marcado)")) + ".");
   });
-  return msgs.length ? "Nenhum fio permitido atende a densidade de corrente. " + msgs.join(" ") +
-    " Em Otimização, diminua “AWG mín.” ou aumente “Paralelo máx.”; ou habilite litz/folha no enrolamento; ou aumente J máx." : "";
+  return msgs.length ? _t("Nenhum fio permitido atende a densidade de corrente. ") + msgs.join(" ") +
+    _t(" Em Otimização, diminua “AWG mín.” ou aumente “Paralelo máx.”; ou habilite litz/folha no enrolamento; ou aumente J máx.") : "";
 }
 // botão Calcular: monta o contexto, roda o otimizador (com barra de progresso), classifica e mostra.
 // Sem projeto viável, mostra os mais próximos (os que só violam ΔT ou dispersão).
@@ -463,31 +463,31 @@ async function runOpt() {
   if (optRunning) {
     optCancelRequested = true;
     btn.disabled = true;
-    btn.textContent = "Cancelando…";
-    btn.title = "Solicitação de cancelamento enviada.";
-    status("Cancelando cálculo…");
+    btn.textContent = _t("Cancelando…");
+    btn.title = _t("Solicitação de cancelamento enviada.");
+    status(_t("Cancelando cálculo…"));
     return;
   }
   optRunning = true;
   optCancelRequested = false;
   btn.disabled = false;
-  btn.textContent = "Cancelar";
-  btn.title = "Interrompe a busca em andamento e mantém os resultados do cálculo anterior.";
+  btn.textContent = _t("Cancelar");
+  btn.title = _t("Interrompe a busca em andamento e mantém os resultados do cálculo anterior.");
   btn.classList.add("cancel");
   try {
     const ctx = buildCtx();
-    if (!ctx.selCores.length || !ctx.selMats.length || !ctx.arrs.length) { status("Selecione ao menos um núcleo, um material e um arranjo."); return; }
+    if (!ctx.selCores.length || !ctx.selMats.length || !ctx.arrs.length) { status(_t("Selecione ao menos um núcleo, um material e um arranjo.")); return; }
     const semFio = fioImpossivel(ctx);
     S.semFio = semFio;
     if (semFio) { S.res = []; S.why = {}; S.cur = null; S.compare = []; compareOpen = false; S.nearMode = false; status(semFio); renderResults(); renderDetail(); return; }
     const t0 = performance.now();
-    status("Calculando…", 0);
-    const r = await MODELOS.otimizador.otimizar(ctx, (fr, name, n) => { status(`Calculando… ${name} (${n} candidatos)`, fr); return cederVez(true); }, () => optCancelRequested);
-    if (r.cancelled || optCancelRequested) { status("Cálculo cancelado."); return; }
+    status(_t("Calculando…"), 0);
+    const r = await MODELOS.otimizador.otimizar(ctx, (fr, name, n) => { status(_t("Calculando… {0} ({1} candidatos)", [name, n]), fr); return cederVez(true); }, () => optCancelRequested);
+    if (r.cancelled || optCancelRequested) { status(_t("Cálculo cancelado.")); return; }
     let list = r.list;
-    status("Classificando…", 1);
+    status(_t("Classificando…"), 1);
     await new Promise((res) => setTimeout(res, 0));
-    if (optCancelRequested) { status("Cálculo cancelado."); return; }
+    if (optCancelRequested) { status(_t("Cálculo cancelado.")); return; }
     // classifica todos (barato perto da busca) e mantém os MAX_RES de maior nota, mais toda a
     // fronteira de Pareto, para que nenhum ponto dela suma do gráfico por ter nota baixa
     const todos = MODELOS.classificador.classificar(list, ctx);
@@ -495,12 +495,12 @@ async function runOpt() {
     S.compare = []; compareOpen = false;
     S.why = r.why; S.ctx = ctx; S.nearMode = false;
     const dt = (performance.now() - t0) / 1000;
-    status(`${todos.length} projetos viáveis${todos.length > S.res.length ? ` (guardados ${S.res.length}: os de maior nota e a fronteira de Pareto)` : ""} (${r.groups} combinações núcleo × espiras × arranjo) em ${fx(dt, 1)} s.`, null);
+    status(_t("{0} projetos viáveis{1} ({2} combinações núcleo × espiras × arranjo) em {3} s.", [todos.length, todos.length > S.res.length ? _t(" (guardados {0}: os de maior nota e a fronteira de Pareto)", [S.res.length]) : "", r.groups, fx(dt, 1)]), null);
     if (!S.res.length && r.near && r.near.length) {
       S.res = MODELOS.classificador.classificar(r.near, ctx, true).sort((a, b) => a.dT - b.dT).slice(0, 60);
       S.nearMode = true;
       const T = ctx.tgt, best = S.res.reduce((m, x) => Math.min(m, x.dT), Infinity);
-      status(`Nenhum projeto atende todas as metas. Mostrando os ${S.res.length} mais próximos, que só violam ${T.LlkReq ? "ΔT/dispersão" : "ΔT"} (menor ΔT encontrado: ${fx(best, 0)} °C; limite ${fx(T.dT, 0)} °C). Veja os descartes abaixo do gráfico.`, null);
+      status(_t("Nenhum projeto atende todas as metas. Mostrando os {0} mais próximos, que só violam {1} (menor ΔT encontrado: {2} °C; limite {3} °C). Veja os descartes abaixo do gráfico.", [S.res.length, T.LlkReq ? _t("ΔT/dispersão") : "ΔT", fx(best, 0), fx(T.dT, 0)]), null);
     }
     S.cur = S.res[0] || null;
     renderResults(); renderDetail();
@@ -508,8 +508,8 @@ async function runOpt() {
     optRunning = false;
     optCancelRequested = false;
     btn.disabled = false;
-    btn.textContent = "Calcular";
-    btn.title = "Varre núcleos, materiais, espiras, arranjos e fios e lista os projetos viáveis, do melhor (maior nota) para o pior.";
+    btn.textContent = _t("Calcular");
+    btn.title = _t("Varre núcleos, materiais, espiras, arranjos e fios e lista os projetos viáveis, do melhor (maior nota) para o pior.");
     btn.classList.remove("cancel");
   }
 }
@@ -522,38 +522,38 @@ function status(t, fr) {
 
 // ---------------- resultados
 const COLS = [
-  ["#", null], ["Núcleo", (r) => r.core.n], ["Mat.", (r) => r.mat.n], ["Espiras", (r) => r.d.N[0]], ["Arranjo", null], ["Fios", null],
-  ["Bpk T", (r) => r.ce.Bpk], ["lg mm", (r) => r.ce.gap.lg], ["Pcu W", (r) => r.Pcu], ["Pnúc W", (r) => r.Pcore], ["Ptot W", (r) => r.Ptot],
-  ["ΔT °C", (r) => r.dT], ["Llk µH", (r) => r.Llk], ["Ocup.", (r) => r.fill], ["Placa cm²", (r) => r.Afp], ["Fabr.", (r) => r.manuf], ["Nota", (r) => -r.score],
+  ["#", null], [_t("Núcleo"), (r) => r.core.n], [_t("Mat."), (r) => r.mat.n], [_t("Espiras"), (r) => r.d.N[0]], [_t("Arranjo"), null], [_t("Fios"), null],
+  ["Bpk T", (r) => r.ce.Bpk], [_t("lg mm"), (r) => r.ce.gap.lg], ["Pcu W", (r) => r.Pcu], [_t("Pnúc W"), (r) => r.Pcore], ["Ptot W", (r) => r.Ptot],
+  ["ΔT °C", (r) => r.dT], ["Llk µH", (r) => r.Llk], [_t("Ocup."), (r) => r.fill], [_t("Placa cm²"), (r) => r.Afp], [_t("Fabr."), (r) => r.manuf], [_t("Nota"), (r) => -r.score],
 ];
 // textos dos tooltips da nota e dos pesos da classificação
-const TIP_NOTA = "Nota = soma dos pesos / custo, de 0 a 1. Custo = soma ponderada de 5 critérios, cada um dividido pelo melhor valor entre os projetos viáveis:\n" +
-  "  wP·P/Pmín + wL·Llk/Llkmín + wF·(1+F)/(1+Fmín) + wV·Ve/Vemín + wA·A/Amín  (A = área na placa)\n" +
-  "MAIOR é melhor. O projeto que fosse o melhor em tudo teria nota 1.\n" +
-  "A lista já vem ordenada pela nota; o 1º da lista é o escolhido. (Sem projeto viável, a lista de “mais próximos” é ordenada por ΔT.)";
+const TIP_NOTA = _t("Nota = soma dos pesos / custo, de 0 a 1. Custo = soma ponderada de 5 critérios, cada um dividido pelo melhor valor entre os projetos viáveis:\n") +
+  _t("  wP·P/Pmín + wL·Llk/Llkmín + wF·(1+F)/(1+Fmín) + wV·Ve/Vemín + wA·A/Amín  (A = área na placa)\n") +
+  _t("MAIOR é melhor. O projeto que fosse o melhor em tudo teria nota 1.\n") +
+  _t("A lista já vem ordenada pela nota; o 1º da lista é o escolhido. (Sem projeto viável, a lista de “mais próximos” é ordenada por ΔT.)");
 const TIP_PESO = {
-  P: "Peso das perdas totais (cobre + núcleo).\nParcela do custo = peso × Ptot / Ptot mínimo. Um projeto com o dobro da perda do melhor soma 2× este peso ao custo.",
-  L: "Peso da indutância de dispersão (só conta com 2+ enrolamentos).\nParcela = peso × Llk / Llk mínimo. Pesa no snubber/grampeador e no rendimento do flyback.",
-  M: "Peso da dificuldade de fabricação F (0 = trivial). F soma penalidades empíricas:\n" +
-    "  +0,4 por fio extra em paralelo · +0,8 litz · +1,2 folha · +0,3 TIW (por enrolamento)\n" +
-    "  +0,15 por porção extra de intercalação · +0,2 por porção que termina em camada < 60% cheia\n" +
-    "  +0,05 por camada · +0,5 por mm de entreferro acima de 1,5 mm · +0,3 se a janela > 95% cheia\n" +
-    "Parcela = peso × (1+F)/(1+Fmín).",
-  V: "Peso do tamanho do núcleo (volume efetivo Ve).\nParcela = peso × Ve / Ve mínimo. Aumente para favorecer núcleos menores.",
-  A: "Peso da área ocupada na placa (contorno núcleo + carretel visto de cima, colunas placa X/Y da tabela de núcleos).\nParcela = peso × A / A mínima. Aumente para favorecer componentes que ocupam menos placa (RM, EFD).",
+  P: _t("Peso das perdas totais (cobre + núcleo).\nParcela do custo = peso × Ptot / Ptot mínimo. Um projeto com o dobro da perda do melhor soma 2× este peso ao custo."),
+  L: _t("Peso da indutância de dispersão (só conta com 2+ enrolamentos).\nParcela = peso × Llk / Llk mínimo. Pesa no snubber/grampeador e no rendimento do flyback."),
+  M: _t("Peso da dificuldade de fabricação F (0 = trivial). F soma penalidades empíricas:\n") +
+    _t("  +0,4 por fio extra em paralelo · +0,8 litz · +1,2 folha · +0,3 TIW (por enrolamento)\n") +
+    _t("  +0,15 por porção extra de intercalação · +0,2 por porção que termina em camada < 60% cheia\n") +
+    _t("  +0,05 por camada · +0,5 por mm de entreferro acima de 1,5 mm · +0,3 se a janela > 95% cheia\n") +
+    _t("Parcela = peso × (1+F)/(1+Fmín)."),
+  V: _t("Peso do tamanho do núcleo (volume efetivo Ve).\nParcela = peso × Ve / Ve mínimo. Aumente para favorecer núcleos menores."),
+  A: _t("Peso da área ocupada na placa (contorno núcleo + carretel visto de cima, colunas placa X/Y da tabela de núcleos).\nParcela = peso × A / A mínima. Aumente para favorecer componentes que ocupam menos placa (RM, EFD)."),
 };
 // tooltips extras de algumas colunas da tabela de resultados
 const COL_TIP = {
-  "Fabr.": "Índice de fabricação F (0 = trivial; maior = mais trabalhoso). Passe o mouse na célula para ver as parcelas.",
-  "Nota": TIP_NOTA + "\nPasse o mouse na célula para ver as parcelas.",
-  "Ocup.": "Altura ocupada / altura útil do carretel (h).",
-  "Placa cm²": "Área ocupada na placa (X × Y do componente montado). * = estimada pelo Ve (núcleo sem placa X/Y na tabela).",
+  "Fabr.": _t("Índice de fabricação F (0 = trivial; maior = mais trabalhoso). Passe o mouse na célula para ver as parcelas."),
+  "Nota": TIP_NOTA + _t("\nPasse o mouse na célula para ver as parcelas."),
+  "Ocup.": _t("Altura ocupada / altura útil do carretel (h)."),
+  "Placa cm²": _t("Área ocupada na placa (X × Y do componente montado). * = estimada pelo Ve (núcleo sem placa X/Y na tabela)."),
 };
 // tooltip da célula Nota: as parcelas de cada critério
 function notaTip(r) {
   const p = r.scoreParts; if (!p) return "";
-  return `Nota ${fx(r.score, 3)} = Σpesos ${fx(r.scoreW, 2)} / custo ${fx(r.scoreW / r.score, 2)} (1 = melhor em tudo)\nParcelas do custo:` +
-    `  perdas ${fx(p.P, 2)} · dispersão ${fx(p.L, 2)} · fabricação ${fx(p.M, 2)} · tamanho ${fx(p.V, 2)} · placa ${fx(p.A || 0, 2)}`;
+  return _t("Nota {0} = Σpesos {1} / custo {2} (1 = melhor em tudo)\nParcelas do custo:", [fx(r.score, 3), fx(r.scoreW, 2), fx(r.scoreW / r.score, 2)]) +
+    _t("  perdas {0} · dispersão {1} · fabricação {2} · tamanho {3} · placa {4}", [fx(p.P, 2), fx(p.L, 2), fx(p.M, 2), fx(p.V, 2), fx(p.A || 0, 2)]);
 }
 // resultados filtrados pelo texto de busca e ordenados pela coluna escolhida
 function sortedRes() {
@@ -566,24 +566,24 @@ function sortedRes() {
 }
 // motivos de descarte do otimizador (chaves de reg.bump em otimizador.js) em texto legível
 const MOTIVOS = {
-  "entreferro": "entreferro acima do máximo",
-  "ΔT": "ΔT acima do máximo",
-  "dispersão": "dispersão acima do alvo (exigida)",
-  "Bpk": "Bpk acima do B máx.",
-  "AL insuficiente": "L pede AL maior que o do núcleo sem entreferro",
-  "fio não cabe / J": "nenhum fio cabe na largura do carretel e atende J",
-  "altura da janela": "enrolamentos não cabem na altura da janela",
-  "janela pequena": "janela pequena até para o N mínimo",
-  "relação de espiras": "relação de espiras fora da tolerância",
-  "arranjo": "arranjo não comporta as espiras",
-  "margem": "margem maior que a largura do carretel",
+  "entreferro": _t("entreferro acima do máximo"),
+  "ΔT": _t("ΔT acima do máximo"),
+  "dispersão": _t("dispersão acima do alvo (exigida)"),
+  "Bpk": _t("Bpk acima do B máx."),
+  "AL insuficiente": _t("L pede AL maior que o do núcleo sem entreferro"),
+  "fio não cabe / J": _t("nenhum fio cabe na largura do carretel e atende J"),
+  "altura da janela": _t("enrolamentos não cabem na altura da janela"),
+  "janela pequena": _t("janela pequena até para o N mínimo"),
+  "relação de espiras": _t("relação de espiras fora da tolerância"),
+  "arranjo": _t("arranjo não comporta as espiras"),
+  "margem": _t("margem maior que a largura do carretel"),
 };
-const TIP_DESCARTES = "Quantas vezes cada limite eliminou uma combinação durante a busca, do motivo mais frequente para o menos frequente.\n" +
-  "A busca testa núcleo × N1 × material × arranjo × fios e corta na 1ª etapa que falha: o que falha cedo (entreferro, Bpk, fio que não atende J)\n" +
-  "elimina de uma vez todas as combinações seguintes daquele grupo e conta 1; o que falha no fim (altura da janela, ΔT, dispersão) conta cada combinação.\n" +
-  "Os números não somam projetos: mostram quais limites mais restringem a busca (para relaxar, se quiser mais opções).";
+const TIP_DESCARTES = _t("Quantas vezes cada limite eliminou uma combinação durante a busca, do motivo mais frequente para o menos frequente.\n") +
+  _t("A busca testa núcleo × N1 × material × arranjo × fios e corta na 1ª etapa que falha: o que falha cedo (entreferro, Bpk, fio que não atende J)\n") +
+  _t("elimina de uma vez todas as combinações seguintes daquele grupo e conta 1; o que falha no fim (altura da janela, ΔT, dispersão) conta cada combinação.\n") +
+  _t("Os números não somam projetos: mostram quais limites mais restringem a busca (para relaxar, se quiser mais opções).");
 function textoDescartes(why, n) {
-  const fmt = (v) => v.toLocaleString("pt-BR");
+  const fmt = (v) => v.toLocaleString(I18N.locale());
   return Object.entries(why || {}).sort((a, b) => b[1] - a[1]).slice(0, n || 99).map(([k, v]) => `${MOTIVOS[k] || k} (${fmt(v)})`).join(" · ");
 }
 // área de resultados: aviso (se não há viáveis), gráfico de Pareto e card com tabela + editor
@@ -593,21 +593,21 @@ function renderResults() {
   if (!S.res.length) {
     const w = Object.entries(S.why || {});
     if (S.semFio) { box.append(h("div", { class: "flags" }, S.semFio)); return; }
-    box.append(h("div", { class: "empty" }, S.ctx && w.length ? h("div", { title: TIP_DESCARTES }, h("b", {}, "Nenhum projeto viável. "), "Combinações descartadas por: ", textoDescartes(S.why), ".") :
-      "Ajuste as entradas e clique em Calcular. Depois, escolha um projeto da lista para ver o detalhe e editá-lo à mão."));
+    box.append(h("div", { class: "empty" }, S.ctx && w.length ? h("div", { title: TIP_DESCARTES }, h("b", {}, _t("Nenhum projeto viável. ")), _t("Combinações descartadas por: "), textoDescartes(S.why), ".") :
+      _t("Ajuste as entradas e clique em Calcular. Depois, escolha um projeto da lista para ver o detalhe e editá-lo à mão.")));
     return;
   }
-  if (S.nearMode) box.append(h("div", { class: "flags" }, h("b", {}, "Nenhum projeto atende todas as metas. "), "A lista mostra os mais próximos, que violam só o limite de ΔT (ou de dispersão). Use como ponto de partida: relaxe a meta, ou amplie núcleos, materiais e tipos de fio (litz/folha)."));
-  const tituloPareto = S.ctx.wind.length < 2 ? "Perdas × volume" : "Perdas × dispersão × volume";
-  box.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, tituloPareto), h("span", { class: "muted" }, " — cada ponto é um projeto viável; clique para abrir")), paretoSVG()));
-  const bCompare = h("button", { class: "sm compare-button", disabled: S.compare.length < 2, title: "Abre uma comparação lado a lado dos projetos selecionados.", onclick: () => { compareOpen = !compareOpen; renderTable(); renderComparison(); } }, `Comparar (${S.compare.length})`);
-  const bClearCompare = h("button", { class: "lk compare-clear", style: S.compare.length ? "" : "display:none", title: "Limpa a seleção para comparação.", onclick: () => { S.compare = []; compareOpen = false; renderTable(); renderComparison(); } }, "limpar seleção");
+  if (S.nearMode) box.append(h("div", { class: "flags" }, h("b", {}, _t("Nenhum projeto atende todas as metas. ")), _t("A lista mostra os mais próximos, que violam só o limite de ΔT (ou de dispersão). Use como ponto de partida: relaxe a meta, ou amplie núcleos, materiais e tipos de fio (litz/folha).")));
+  const tituloPareto = S.ctx.wind.length < 2 ? _t("Perdas × volume") : _t("Perdas × dispersão × volume");
+  box.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, tituloPareto), h("span", { class: "muted" }, _t(" — cada ponto é um projeto viável; clique para abrir"))), paretoSVG()));
+  const bCompare = h("button", { class: "sm compare-button", disabled: S.compare.length < 2, title: _t("Abre uma comparação lado a lado dos projetos selecionados."), onclick: () => { compareOpen = !compareOpen; renderTable(); renderComparison(); } }, _t("Comparar ({0})", [S.compare.length]));
+  const bClearCompare = h("button", { class: "lk compare-clear", style: S.compare.length ? "" : "display:none", title: _t("Limpa a seleção para comparação."), onclick: () => { S.compare = []; compareOpen = false; renderTable(); renderComparison(); } }, _t("limpar seleção"));
   const ctrl = h("div", { class: "row" },
-    h("input", { type: "search", placeholder: "filtrar (núcleo, material, arranjo, fio)…", value: S.filter, oninput: (e) => { S.filter = e.target.value; renderTable(); } }),
-    h("label", { class: "inl", title: "Mostra só os projetos da fronteira de Pareto da vista atual do gráfico (nenhum outro é melhor em todos os eixos)." },
-      h("input", { type: "checkbox", checked: !!S.soFronteira, onchange: (e) => { S.soFronteira = e.target.checked; renderTable(); } }), " só fronteira de Pareto"),
+    h("input", { type: "search", placeholder: _t("filtrar (núcleo, material, arranjo, fio)…"), value: S.filter, oninput: (e) => { S.filter = e.target.value; renderTable(); } }),
+    h("label", { class: "inl", title: _t("Mostra só os projetos da fronteira de Pareto da vista atual do gráfico (nenhum outro é melhor em todos os eixos).") },
+      h("input", { type: "checkbox", checked: !!S.soFronteira, onchange: (e) => { S.soFronteira = e.target.checked; renderTable(); } }), _t(" só fronteira de Pareto")),
     bCompare, bClearCompare,
-    h("span", { class: "muted", title: TIP_DESCARTES }, "Combinações descartadas por: " + textoDescartes(S.why)));
+    h("span", { class: "muted", title: TIP_DESCARTES }, _t("Combinações descartadas por: ") + textoDescartes(S.why)));
   box.append(h("div", { class: "card" }, ctrl, h("div", { id: "tbl", class: "tblw" }), h("div", { id: "comparebox" }), h("div", { id: "edbox" })));
   fillEditor();
   renderTable();
@@ -617,15 +617,15 @@ function renderResults() {
 function renderTable() {
   const L = sortedRes().slice(0, 120);
   const t = h("table", { class: "rt" });
-  t.append(h("thead", {}, h("tr", {}, h("th", { class: "cmp", title: "Marque até quatro projetos para comparar." }, "✓"), ...COLS.map((c) => h("th", { title: COL_TIP[c[0]] || "", class: c[1] ? "s" + (S.sortKey === c[0] ? " on" : "") : "", onclick: c[1] ? () => { S.sortDir = S.sortKey === c[0] ? -S.sortDir : 1; S.sortKey = c[0]; renderTable(); } : null }, c[0] + (S.sortKey === c[0] ? (S.sortDir > 0 ? " ▴" : " ▾") : ""))))));
+  t.append(h("thead", {}, h("tr", {}, h("th", { class: "cmp", title: _t("Marque até quatro projetos para comparar.") }, "✓"), ...COLS.map((c) => h("th", { title: COL_TIP[c[0]] || "", class: c[1] ? "s" + (S.sortKey === c[0] ? " on" : "") : "", onclick: c[1] ? () => { S.sortDir = S.sortKey === c[0] ? -S.sortDir : 1; S.sortKey = c[0]; renderTable(); } : null }, c[0] + (S.sortKey === c[0] ? (S.sortDir > 0 ? " ▴" : " ▾") : ""))))));
   const tb = h("tbody");
   const W = S.ctx.wind;
   L.forEach((r, i) => {
     const check = h("input", {
-      type: "checkbox", checked: S.compare.includes(r), title: "Selecionar para comparação", onchange: (e) => {
+      type: "checkbox", checked: S.compare.includes(r), title: _t("Selecionar para comparação"), onchange: (e) => {
         e.stopPropagation();
         if (e.target.checked && !S.compare.includes(r)) {
-          if (S.compare.length >= 4) { e.target.checked = false; status("Compare até quatro projetos por vez."); return; }
+          if (S.compare.length >= 4) { e.target.checked = false; status(_t("Compare até quatro projetos por vez.")); return; }
           S.compare.push(r);
         } else S.compare = S.compare.filter((x) => x !== r);
         if (S.compare.length < 2) compareOpen = false;
@@ -641,7 +641,7 @@ function renderTable() {
       h("td", { class: "mono" }, fx(r.ce.Bpk, 3)), h("td", { class: "mono" }, fx(r.ce.gap.lg * 1e3, 2)),
       h("td", { class: "mono" }, fx(r.Pcu, 2)), h("td", { class: "mono" }, fx(r.Pcore, 2)), h("td", { class: "mono b" }, fx(r.Ptot, 2)),
       h("td", { class: "mono" }, fx(r.dT, 0)), h("td", { class: "mono" }, isFinite(r.Llk) ? fx(r.Llk * 1e6, 2) : "—"),
-      h("td", { class: "mono" }, fx(r.fill * 100, 0) + "%"), h("td", { class: "mono", title: `${fx(r.fp.x, 1)} × ${fx(r.fp.y, 1)} mm${r.fp.estimado ? " (estimado pelo Ve)" : ""}` }, fx(r.Afp / 100, 1) + (r.fp.estimado ? "*" : "")), h("td", { class: "mono", title: `F = ${fx(r.manuf, 2)}\n` + ((r.manufWhy || []).join("\n") || "sem penalidades") }, fx(r.manuf, 1)), h("td", { class: "mono", title: notaTip(r) }, fx(r.score, 3))));
+      h("td", { class: "mono" }, fx(r.fill * 100, 0) + "%"), h("td", { class: "mono", title: `${fx(r.fp.x, 1)} × ${fx(r.fp.y, 1)} mm${r.fp.estimado ? _t(" (estimado pelo Ve)") : ""}` }, fx(r.Afp / 100, 1) + (r.fp.estimado ? "*" : "")), h("td", { class: "mono", title: `F = ${fx(r.manuf, 2)}\n` + ((r.manufWhy || []).join("\n") || _t("sem penalidades")) }, fx(r.manuf, 1)), h("td", { class: "mono", title: notaTip(r) }, fx(r.score, 3))));
   });
   t.append(tb);
   const box = $("#tbl");
@@ -649,7 +649,7 @@ function renderTable() {
   box.innerHTML = "";
   box.append(t);
   box.scrollTop = st; box.scrollLeft = sl;
-  if (S.res.length > 120) box.append(h("div", { class: "muted pad" }, `Mostrando 120 de ${sortedRes().length}. Use o filtro ou a ordenação.`));
+  if (S.res.length > 120) box.append(h("div", { class: "muted pad" }, _t("Mostrando 120 de {0}. Use o filtro ou a ordenação.", [sortedRes().length])));
   const compareButton = document.querySelector("#results .compare-button");
   if (compareButton) {
     compareButton.textContent = `${compareOpen ? "Fechar comparação" : "Comparar"} (${S.compare.length})`;
@@ -661,17 +661,17 @@ function renderTable() {
 // comparação lado a lado dos projetos marcados na tabela
 // critérios de um projeto (rótulo, valor formatado): comparação e detalhes do projeto selecionado
 function linhasProjeto() {
-  const fmtLlk = (r) => S.ctx.wind.length < 2 ? "não se aplica" : isFinite(r.Llk) ? `${fx(r.Llk * 1e6, 2)} µH` : "—";
+  const fmtLlk = (r) => S.ctx.wind.length < 2 ? _t("não se aplica") : isFinite(r.Llk) ? `${fx(r.Llk * 1e6, 2)} µH` : "—";
   return [
-    ["Núcleo", (r) => r.core.n], ["Material", (r) => r.mat.n], ["Espiras", (r) => r.d.N.join(" : ")],
-    ["Arranjo", (r) => MODELOS.arranjos.rotulo(r.d.arr, S.ctx.wind)],
-    ["Fios", (r) => r.d.wires.map((w) => w.label).join(" · ")],
-    ["Bpk", (r) => `${fx(r.ce.Bpk, 3)} T`], ["Entreferro", (r) => `${fx(r.ce.gap.lg * 1e3, 2)} mm`],
-    ["Perda no cobre", (r) => `${fx(r.Pcu, 2)} W`], ["Perda no núcleo", (r) => `${fx(r.Pcore, 2)} W`],
-    ["Perda total", (r) => `${fx(r.Ptot, 2)} W`], ["Elevação de temperatura", (r) => `${fx(r.dT, 0)} °C`],
-    ["Dispersão", fmtLlk], ["Ocupação da janela", (r) => `${fx(r.fill * 100, 0)}%`],
-    ["Área na placa", (r) => `${fx(r.Afp / 100, 1)} cm²`], ["Dificuldade de fabricação", (r) => fx(r.manuf, 2)],
-    ["Nota", (r) => fx(r.score, 3)],
+    [_t("Núcleo"), (r) => r.core.n], [_t("Material"), (r) => r.mat.n], [_t("Espiras"), (r) => r.d.N.join(" : ")],
+    [_t("Arranjo"), (r) => MODELOS.arranjos.rotulo(r.d.arr, S.ctx.wind)],
+    [_t("Fios"), (r) => r.d.wires.map((w) => w.label).join(" · ")],
+    ["Bpk", (r) => `${fx(r.ce.Bpk, 3)} T`], [_t("Entreferro"), (r) => `${fx(r.ce.gap.lg * 1e3, 2)} mm`],
+    [_t("Perda no cobre"), (r) => `${fx(r.Pcu, 2)} W`], [_t("Perda no núcleo"), (r) => `${fx(r.Pcore, 2)} W`],
+    [_t("Perda total"), (r) => `${fx(r.Ptot, 2)} W`], [_t("Elevação de temperatura"), (r) => `${fx(r.dT, 0)} °C`],
+    [_t("Dispersão"), fmtLlk], [_t("Ocupação da janela"), (r) => `${fx(r.fill * 100, 0)}%`],
+    [_t("Área na placa"), (r) => `${fx(r.Afp / 100, 1)} cm²`], [_t("Dificuldade de fabricação"), (r) => fx(r.manuf, 2)],
+    [_t("Nota"), (r) => fx(r.score, 3)],
   ];
 }
 // detalhes do projeto selecionado (antes do editor): os critérios, a posição na nota e, por
@@ -679,9 +679,9 @@ function linhasProjeto() {
 function detalhesProjeto(R) {
   const W = S.ctx.wind, k = S.res.indexOf(R);
   const L = linhasProjeto().map(([lab, f]) => [lab, f(R)]);
-  L.push(["Posição na nota", R._edited ? "editado" : k >= 0 ? `${k + 1}º de ${S.res.length}` : "—"]);
-  if (R.Pw) W.forEach((w, i) => L.push([`Enrolamento ${w.name}`, `${fx(R.Pw[i], 3)} W · Fr ${fx(R.Fr[i], 2)} · J ${fx(R.J[i], 1)} A/mm²`]));
-  return h("div", { class: "edin det" }, h("div", { class: "ch" }, h("b", {}, "Detalhes do projeto")),
+  L.push([_t("Posição na nota"), R._edited ? _t("editado") : k >= 0 ? _t("{0}º de {1}", [k + 1, S.res.length]) : "—"]);
+  if (R.Pw) W.forEach((w, i) => L.push([_t("Enrolamento {0}", [w.name]), _t("{0} W · Fr {1} · J {2} A/mm²", [fx(R.Pw[i], 3), fx(R.Fr[i], 2), fx(R.J[i], 1)])]));
+  return h("div", { class: "edin det" }, h("div", { class: "ch" }, h("b", {}, _t("Detalhes do projeto"))),
     h("div", { class: "kvg" }, ...L.flatMap(([a, b]) => [h("span", { class: "kl" }, a), h("span", { class: "kv" }, b)])));
 }
 function renderComparison() {
@@ -692,11 +692,11 @@ function renderComparison() {
   const projects = S.compare;
   const rows = linhasProjeto();
   const table = h("table", { class: "compare" });
-  table.append(h("thead", {}, h("tr", {}, h("th", {}, "Critério"), ...projects.map((r, i) => h("th", {}, h("b", {}, `Projeto ${i + 1}`), h("small", {}, `${r.core.n} · ${r.mat.n}`))))));
+  table.append(h("thead", {}, h("tr", {}, h("th", {}, _t("Critério")), ...projects.map((r, i) => h("th", {}, h("b", {}, _t("Projeto {0}", [i + 1])), h("small", {}, `${r.core.n} · ${r.mat.n}`))))));
   const body = h("tbody");
   rows.forEach(([label, value]) => body.append(h("tr", {}, h("th", {}, label), ...projects.map((r) => h("td", {}, value(r))))));
   table.append(body);
-  box.append(h("div", { class: "comparebox" }, h("div", { class: "ch" }, h("b", {}, "Comparação de projetos"), h("span", { class: "muted" }, " — valores calculados com as entradas atuais")), h("div", { class: "compare-scroll" }, table)));
+  box.append(h("div", { class: "comparebox" }, h("div", { class: "ch" }, h("b", {}, _t("Comparação de projetos")), h("span", { class: "muted" }, _t(" — valores calculados com as entradas atuais"))), h("div", { class: "compare-scroll" }, table)));
 }
 // gráfico perdas × volume (um enrolamento; acoplado vai para a nuvem 3D); cada ponto é um projeto clicável
 // volume ocupado (cm³): caixa do componente montado; sem medidas de placa, o Ve
@@ -743,8 +743,8 @@ function paretoSVG() {
     s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(yv)}" y2="${Y(yv)}" class="grid"/><text x="${m.l - 6}" y="${Y(yv) + 3}" text-anchor="end" class="ax">${fx(yv, hasL ? 2 : 0)}</text>`;
     s += `<text x="${X(xv)}" y="${H - m.b + 14}" text-anchor="middle" class="ax">${fx(xv, 2)}</text>`;
   }
-  s += `<text x="${(W + m.l) / 2}" y="${H - 4}" text-anchor="middle" class="axl">perdas totais (W)</text>`;
-  s += `<text x="12" y="${(H - m.b) / 2}" transform="rotate(-90 12 ${(H - m.b) / 2})" text-anchor="middle" class="axl">${hasL ? "dispersão (µH)" : "Ve (cm³)"}</text>`;
+  s += `<text x="${(W + m.l) / 2}" y="${H - 4}" text-anchor="middle" class="axl">${_t("perdas totais (W)")}</text>`;
+  s += `<text x="12" y="${(H - m.b) / 2}" transform="rotate(-90 12 ${(H - m.b) / 2})" text-anchor="middle" class="axl">${hasL ? _t("dispersão (µH)") : "Ve (cm³)"}</text>`;
   // fronteira de Pareto: pontos destacados e ligados em escada; o resto da nuvem fica apagado
   const fr = fronteiraPareto([xs, ys]);
   S.front = new Set(R.filter((r, i) => fr[i]));
@@ -775,6 +775,7 @@ function updPareto() {
 
 // nuvem 3D (acoplado): perdas × dispersão × volume ocupado. Canvas com projeção ortográfica;
 // arrastar gira, clique abre o projeto, botões dão as três vistas planas
+// nomes das vistas traduzidos ao mostrar o botão: _t("Perdas × dispersão") _t("Perdas × volume") _t("Volume × dispersão")
 const VISTAS3D = { "3D": [0.6, 0.35], "Perdas × dispersão": [0, 0], "Perdas × volume": [0, Math.PI / 2], "Volume × dispersão": [Math.PI / 2, 0] };
 // objetivos da fronteira de Pareto em cada vista (0 perdas, 1 dispersão, 2 volume): a 3D usa os três,
 // as planas só os dois eixos visíveis (o 1º é o horizontal)
@@ -790,9 +791,9 @@ function pareto3D() {
     return [mn, mx > mn ? mx : mn + 1];
   };
   const ax = [
-    { nome: "perdas (W)", r: rng(xs, 0.95, 1.02), d: 2 },
-    { nome: "dispersão (µH)", r: rng(ys, 1, 1.08, true), d: 2 },
-    { nome: "volume ocupado (cm³)", r: rng(zs, 0.9, 1.05), d: 1 },
+    { nome: _t("perdas (W)"), r: rng(xs, 0.95, 1.02), d: 2 },
+    { nome: _t("dispersão (µH)"), r: rng(ys, 1, 1.08, true), d: 2 },
+    { nome: _t("volume ocupado (cm³)"), r: rng(zs, 0.9, 1.05), d: 1 },
   ];
   const nrm = (k, v) => (v - ax[k].r[0]) / (ax[k].r[1] - ax[k].r[0]) - 0.5;
   const P = R.map((r, i) => [nrm(0, xs[i]), isFinite(ys[i]) ? nrm(1, ys[i]) : -0.5, nrm(2, zs[i])]);
@@ -925,7 +926,7 @@ function pareto3D() {
     cv.style.cursor = s ? "pointer" : S.view3flat ? "default" : "grab";
     if (!s) { tip.hidden = true; return; }
     const r = R[s.i], b = cv.getBoundingClientRect();
-    tip.textContent = `${r.core.n} ${r.mat.n} ${r.d.N.join(":")} · ${fx(r.Ptot, 2)} W · ${fx(r.Llk * 1e6, 2)} µH · ${fx(vol(r), 1)} cm³`;
+    tip.textContent = _t("{0} {1} {2} · {3} W · {4} µH · {5} cm³", [r.core.n, r.mat.n, r.d.N.join(":"), fx(r.Ptot, 2), fx(r.Llk * 1e6, 2), fx(vol(r), 1)]);
     tip.style.left = (s.x * b.width) / W + 12 + "px"; tip.style.top = (s.y * b.height) / H - 8 + "px"; tip.hidden = false;
   });
   cv.addEventListener("pointerup", (ev) => {
@@ -935,7 +936,7 @@ function pareto3D() {
   cv.addEventListener("pointercancel", () => { drag = null; });
   cv.addEventListener("pointerleave", () => { tip.hidden = true; });
   const bts = h("div", { class: "p3views" },
-    ...Object.entries(VISTAS3D).map(([n, v]) => h("button", { class: "sm", type: "button", onclick: () => { S.view3 = v.slice(); S.view3flat = n !== "3D"; S.view3name = n; draw(); if (S.soFronteira) renderTable(); } }, n)));
+    ...Object.entries(VISTAS3D).map(([n, v]) => h("button", { class: "sm", type: "button", onclick: () => { S.view3 = v.slice(); S.view3flat = n !== "3D"; S.view3name = n; draw(); if (S.soFronteira) renderTable(); } }, _t(n))));
   const d = h("div", { class: "p3wrap" }, bts, h("div", { class: "p3box" }, cv, tip));
   d._redraw = draw;
   S._par = d;
@@ -975,14 +976,14 @@ function desenhaDetalhe() {
   if (!R) return;
   const ctx = S.ctx, W = ctx.wind;
   // os números do projeto já estão na tabela; aqui só o que ela não mostra: inviabilidade e alertas
-  if (!R.ok) box.append(h("div", { class: "bad" }, "Inviável: " + R.reasons.join("; ")));
+  if (!R.ok) box.append(h("div", { class: "bad" }, _t("Inviável: ") + R.reasons.join("; ")));
   if (R.pcs && R.flags.length) box.append(h("ul", { class: "flags" }, R.flags.map((f) => h("li", {}, f))));
   const grid = h("div", { class: "dg" });
   if (R.pcs) {
-    grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, "Corte da janela"), h("span", { class: "muted" }, " — meia seção ampliada; à esquerda, o núcleo inteiro")), h("div", { class: "imgc", html: drawSection(R) }), legendBox(R)));
-    grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, "Esquema elétrico"), h("span", { class: "muted" }, " — pinos opcionais, preenchidos em cada enrolamento")), h("div", { class: "imgc", html: diagramSVG(R) })));
-    grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, "Perfil de MMF na comutação"), h("span", { class: "muted" }, " — F(x)/(N1·I1); a área sob F² é a dispersão")), h("div", { class: "mmfbox" }), windTable(R), coreTable(R)));
-    grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, "Ocupação na placa"), h("span", { class: "muted" }, " — contorno do componente montado (núcleo + carretel), sem os pinos")), h("div", { class: "fpbox imgc" })));
+    grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, _t("Corte da janela")), h("span", { class: "muted" }, _t(" — meia seção ampliada; à esquerda, o núcleo inteiro"))), h("div", { class: "imgc", html: drawSection(R) }), legendBox(R)));
+    grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, _t("Esquema elétrico")), h("span", { class: "muted" }, _t(" — pinos opcionais, preenchidos em cada enrolamento"))), h("div", { class: "imgc", html: diagramSVG(R) })));
+    grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, _t("Perfil de MMF na comutação")), h("span", { class: "muted" }, _t(" — F(x)/(N1·I1); a área sob F² é a dispersão"))), h("div", { class: "mmfbox" }), windTable(R), coreTable(R)));
+    grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, _t("Ocupação na placa")), h("span", { class: "muted" }, _t(" — contorno do componente montado (núcleo + carretel), sem os pinos"))), h("div", { class: "fpbox imgc" })));
   }
   box.append(grid);
   const mb = grid.querySelector(".mmfbox");
@@ -1010,7 +1011,7 @@ function diagramSVG(R) {
   };
   const term = (x, y, lab, anchor) => {
     let t = `<circle cx="${x}" cy="${y}" r="3.6" fill="#ffffff" stroke="#1c2127" stroke-width="1.4"/>`;
-    if (lab) t += `<text class="dpin" x="${anchor === "end" ? x - 8 : x + 8}" y="${y + 4}" text-anchor="${anchor}">pino ${esc(lab)}</text>`;
+    if (lab) t += `<text class="dpin" x="${anchor === "end" ? x - 8 : x + 8}" y="${y + 4}" text-anchor="${anchor}">${esc(_t("pino {0}", [lab]))}</text>`;
     return t;
   };
   const wind = (i, x, y0, y1, dir, xt) => {
@@ -1022,15 +1023,15 @@ function diagramSVG(R) {
     if (nW > 1) t += `<circle cx="${x - dir * 12}" cy="${y0 + 8}" r="3.4" fill="#1c2127"/>`;
     const lx = x + (dir > 0 ? -1 : 1) * 30, la = dir > 0 ? "end" : "start";
     const ym = (y0 + y1) / 2;
-    t += `<text class="dt1" x="${lx}" y="${ym - 4}" text-anchor="${la}" fill="${col}">${esc(W[i].name)}</text><text class="dt2" x="${lx}" y="${ym + 12}" text-anchor="${la}">${N[i]} esp.</text>`;
+    t += `<text class="dt1" x="${lx}" y="${ym - 4}" text-anchor="${la}" fill="${col}">${esc(W[i].name)}</text><text class="dt2" x="${lx}" y="${ym + 12}" text-anchor="${la}">${_t("{0} esp.", [N[i]])}</text>`;
     return t;
   };
   // núcleo
   s += `<line x1="${xc1}" y1="${top - 8}" x2="${xc1}" y2="${top + hp + 8}" stroke="#1c2127" stroke-width="1.6"/><line x1="${xc2}" y1="${top - 8}" x2="${xc2}" y2="${top + hp + 8}" stroke="#1c2127" stroke-width="1.6"/>`;
   s += wind(0, xL, top, top + hp, 1, nW > 1 ? 90 : 130);
   right.forEach((i, k) => { const y0 = top + k * (hs + 22); s += wind(i, xR, y0, y0 + hs, -1, 470); });
-  s += `<text class="dt2" x="${(xc1 + xc2) / 2}" y="${top + hp + 26}" text-anchor="middle">${esc(R.core.n)} · ${esc(R.mat.n)} · L(${esc(W[0].name)}) = ${fx((MODELOS.nucleo.semEntreferro(ctx) ? R.ce.gap.AL * R.d.N[0] * R.d.N[0] * 1e-9 : ctx.op.L) * 1e6, 1)} µH${R.ce.gap ? ` · AL ${fx(R.ce.gap.AL, 0)} nH/esp²` : ""}</text>`;
-  if (nW > 1) s += `<text class="dpin" x="${(xc1 + xc2) / 2}" y="${top - 16}" text-anchor="middle">• = início do enrolamento (mesmo sentido)</text>`;
+  s += `<text class="dt2" x="${(xc1 + xc2) / 2}" y="${top + hp + 26}" text-anchor="middle">${esc(R.core.n)} · ${esc(R.mat.n)} · L(${esc(W[0].name)}) = ${fx((MODELOS.nucleo.semEntreferro(ctx) ? R.ce.gap.AL * R.d.N[0] * R.d.N[0] * 1e-9 : ctx.op.L) * 1e6, 1)} µH${R.ce.gap ? ` · AL ${fx(R.ce.gap.AL, 0)} ${_t("nH/esp²")}` : ""}</text>`;
+  if (nW > 1) s += `<text class="dpin" x="${(xc1 + xc2) / 2}" y="${top - 16}" text-anchor="middle">${_t("• = início do enrolamento (mesmo sentido)")}</text>`;
   s += "</svg>";
   return s;
 }
@@ -1040,13 +1041,13 @@ function legendBox(R) {
   return h("div", { class: "leg" }, R.toks.map((t, i) => {
     const pc = R.pcs[i];
     return h("div", {}, h("span", { class: "dot", style: `background:${COLORS[t.w % COLORS.length]}` }),
-      h("b", {}, `${i + 1}. ${W[t.w].name}${t.k > 1 ? "/" + t.k : ""}`), ` ${t.T} esp. · ${pc.wire.label} · ${pc.layers.length} camada(s) [${pc.layers.join("+")}], máx. ${pc.tpl}/camada`);
+      h("b", {}, `${i + 1}. ${W[t.w].name}${t.k > 1 ? "/" + t.k : ""}`), _t(" {0} esp. · {1} · {2} camada(s) [{3}], máx. {4}/camada", [t.T, pc.wire.label, pc.layers.length, pc.layers.join("+"), pc.tpl]));
   }));
 }
 // tabela por enrolamento: espiras, fio, corrente, J, Rcc, Fr e perda no cobre
 function windTable(R) {
   const W = S.ctx.wind;
-  const t = h("table", { class: "mt" }, h("thead", {}, h("tr", {}, ["Enrolamento", "N", "Fio", "Irms A", "J A/mm²", "Rcc mΩ", "Fr", "Pcu mW"].map((x) => h("th", {}, x)))));
+  const t = h("table", { class: "mt" }, h("thead", {}, h("tr", {}, [_t("Enrolamento"), "N", _t("Fio"), "Irms A", "J A/mm²", _t("Rcc mΩ"), "Fr", "Pcu mW"].map((x) => h("th", {}, x)))));
   const tb = h("tbody");
   W.forEach((w, i) => {
     tb.append(h("tr", {}, h("td", {}, h("span", { class: "dot", style: `background:${COLORS[i % COLORS.length]}` }), w.name),
@@ -1060,14 +1061,14 @@ function windTable(R) {
 function coreTable(R) {
   const c = R.ce, ctx = S.ctx;
   const rows = [
-    ["ΔB (pico a pico)", fx(c.dB, 3) + " T"],
-    ["Bsat do material (quente)", fx(R.mat.Bsat, 2) + " T"], ["Modelo de perdas", c.lossModel],
-    ["Perda volumétrica", fx(c.Pv / 1e3, 0) + " kW/m³"],
-    ["Entreferro sem / com espraiamento", fx(c.gap.lg0 * 1e3, 2) + " / " + fx(c.gap.lg * 1e3, 2) + " mm"], ["Fator de espraiamento", fx(c.gap.F, 3)],
-    ["Profundidade pelicular δ", fx(ctx.delta1 * 1e3, 3) + " mm"],
-    ["Espira junto ao carretel", (() => {
+    [_t("ΔB (pico a pico)"), fx(c.dB, 3) + " T"],
+    [_t("Bsat do material (quente)"), fx(R.mat.Bsat, 2) + " T"], [_t("Modelo de perdas"), c.lossModel],
+    [_t("Perda volumétrica"), fx(c.Pv / 1e3, 0) + _t(" kW/m³")],
+    [_t("Entreferro sem / com espraiamento"), fx(c.gap.lg0 * 1e3, 2) + " / " + fx(c.gap.lg * 1e3, 2) + " mm"], [_t("Fator de espraiamento"), fx(c.gap.F, 3)],
+    [_t("Profundidade pelicular δ"), fx(ctx.delta1 * 1e3, 3) + " mm"],
+    [_t("Espira junto ao carretel"), (() => {
       const Cm = MODELOS.comprimento, g = Cm.tubo(R.core), M0 = Cm.espiraInterna(R.core) * 1e3;
-      return fx(M0, 1) + " mm (" + (g.forma === "redondo" ? `tubo Ø${fx(g.A, 2)}` : g.forma === "retangular" ? `tubo ${fx(g.A, 2)} × ${fx(g.B, 2)}` : g.forma === "oblongo" ? `tubo oblongo ${fx(g.A, 2)} × ${fx(g.B, 2)}` : "de lN − π·h") + "), +2π por mm de altura";
+      return fx(M0, 1) + " mm (" + (g.forma === "redondo" ? _t("tubo Ø{0}", [fx(g.A, 2)]) : g.forma === "retangular" ? _t("tubo {0} × {1}", [fx(g.A, 2), fx(g.B, 2)]) : g.forma === "oblongo" ? _t("tubo oblongo {0} × {1}", [fx(g.A, 2), fx(g.B, 2)]) : _t("de lN − π·h")) + _t("), +2π por mm de altura");
     })()],
   ];
   return h("table", { class: "mt kv2" }, h("tbody", {}, rows.map(([a, b]) => h("tr", {}, h("td", {}, a), h("td", { class: "mono" }, b)))));
@@ -1148,7 +1149,7 @@ function drawSection(R) {
   });
   const outT = C.nout * C.ttape * 1e3;
   if (outT > 0) s += zr(Y0, X0 + R.build * 1e3 - outT, b, outT, "tape");
-  { const [a, c] = Z(za / 2, 0); s += `<text x="${a}" y="${c + 16}" text-anchor="middle" class="ax">largura útil ${fx(b, 1)} mm · altura útil ${fx(hh, 2)} mm (tracejado) · ocupada ${fx(R.build * 1e3, 2)} mm · perna central embaixo</text>`; }
+  { const [a, c] = Z(za / 2, 0); s += `<text x="${a}" y="${c + 16}" text-anchor="middle" class="ax">${_t("largura útil {0} mm · altura útil {1} mm (tracejado) · ocupada {2} mm · perna central embaixo", [fx(b, 1), fx(hh, 2), fx(R.build * 1e3, 2)])}</text>`; }
   s += "</svg>";
   return s;
 }
@@ -1174,7 +1175,7 @@ function mmfSVG(R, Wc) {
   let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="mmf" xmlns="http://www.w3.org/2000/svg">`;
   [y0, 0, y1].forEach((v) => { s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="${m.l - 5}" y="${Y(v) + 3}" text-anchor="end" class="ax">${fx(v, 2)}</text>`; });
   for (let k = 0; k <= 4; k++) { const v = (x1 * k) / 4; s += `<text x="${X(v)}" y="${H - m.b + 13}" text-anchor="middle" class="ax">${fx(v * 1e3, 2)}</text>`; }
-  s += `<text x="${(W + m.l) / 2}" y="${H - 2}" text-anchor="middle" class="axl">posição radial a partir do carretel (mm)</text>`;
+  s += `<text x="${(W + m.l) / 2}" y="${H - 2}" text-anchor="middle" class="axl">${_t("posição radial a partir do carretel (mm)")}</text>`;
   // áreas por porção
   let seg = [];
   const flush = () => { if (seg.length > 1) { const w = seg[0][2]; const d = `M${X(seg[0][0])},${Y(0)} ` + seg.map((p) => `L${X(p[0]).toFixed(1)},${Y(p[1] / N1).toFixed(1)}`).join(" ") + ` L${X(seg[seg.length - 1][0])},${Y(0)} Z`; s += `<path d="${d}" fill="${w >= 0 ? COLORS[w % COLORS.length] : "#999"}" fill-opacity="0.25"/>`; } seg = []; };
@@ -1214,7 +1215,7 @@ function footprintSVG(R, Wc) {
   s0 += `<defs><pattern id="fpH" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#9fb7a0" stroke-width="1"/></pattern></defs>`;
   // ---- vista de cima (XY)
   const yTop = yBot - Y * s, cx = xa + (X * s) / 2, cy = yBot - (Y * s) / 2;
-  s0 += `<text x="${cx}" y="${m.t - 14}" text-anchor="middle" class="axl">vista de cima (XY)</text>`;
+  s0 += `<text x="${cx}" y="${m.t - 14}" text-anchor="middle" class="axl">${_t("vista de cima (XY)")}</text>`;
   s0 += `<rect x="${xa}" y="${yTop}" width="${X * s}" height="${Y * s}" fill="#dfe6f0" stroke="#5b6b84" stroke-width="1.2" rx="1.5"/>`;
   // perna central (proporcional a Ae): círculo na perna redonda, quadrado na retangular,
   //  estádio na oblonga (proporção do tubo A × B; área = π·w²/4 + w·(L − w))
@@ -1229,18 +1230,18 @@ function footprintSVG(R, Wc) {
   s0 += dimV(yTop, yBot, xa - 18, xa, `Y ${f1(Y)} mm`, -1);
   // ---- vista lateral (XZ)
   const zTop = yBot - Z * s, cx2 = xb + (X * s) / 2;
-  s0 += `<text x="${cx2}" y="${m.t - 14}" text-anchor="middle" class="axl">vista lateral (XZ)</text>`;
+  s0 += `<text x="${cx2}" y="${m.t - 14}" text-anchor="middle" class="axl">${_t("vista lateral (XZ)")}</text>`;
   s0 += `<rect x="${xb - 10}" y="${yBot}" width="${X * s + 20}" height="${pcb * s}" fill="url(#fpH)" stroke="#6f8f70" stroke-width="0.8"/>`;
   const np = Math.max(2, Math.min(8, Math.round(X / 5)));
   for (let k = 0; k < np; k++) { const px = xb + ((k + 0.5) * X * s) / np; s0 += `<line x1="${px}" y1="${yBot}" x2="${px}" y2="${yBot + (pcb + pin) * s}" stroke="#7c6a4a" stroke-width="1.2"/>`; }
   s0 += `<rect x="${xb}" y="${zTop}" width="${X * s}" height="${Z * s}" fill="#dfe6f0" stroke="#5b6b84" stroke-width="1.2" rx="1.5"/>`;
   s0 += `<line x1="${cx2}" y1="${zTop - 4}" x2="${cx2}" y2="${yBot + 4}" stroke="#1c2127" stroke-width="0.5" stroke-dasharray="6 2 1 2"/>`;
-  s0 += `<text x="${xb + X * s + 14}" y="${yBot + pcb * s + 4}" class="ax">placa</text>`;
+  s0 += `<text x="${xb + X * s + 14}" y="${yBot + pcb * s + 4}" class="ax">${_t("placa")}</text>`;
   s0 += dimH(xb, xb + X * s, yDim, yBot + (pcb + pin) * s, `X ${f1(X)} mm`);
   s0 += dimV(zTop, yBot, xb + X * s + 18, xb + X * s, `Z ${f1(Z)} mm`, 1);
   // resumo
-  const est = [fp.estimado ? "X e Y estimados pelo Ve" : "", fp.zEstimado ? "Z estimado pelo Ve" : ""].filter(Boolean).join(" · ");
-  s0 += `<text x="${W / 2}" y="${H - 6}" text-anchor="middle" class="ax">área ${fx(fp.area / 100, 2)} cm² · volume ocupado ${fx(fp.volume / 1000, 1)} cm³${est ? " · " + est : ""} · pinos e placa ilustrativos</text>`;
+  const est = [fp.estimado ? _t("X e Y estimados pelo Ve") : "", fp.zEstimado ? _t("Z estimado pelo Ve") : ""].filter(Boolean).join(" · ");
+  s0 += `<text x="${W / 2}" y="${H - 6}" text-anchor="middle" class="ax">${_t("área {0} cm² · volume ocupado {1} cm³", [fx(fp.area / 100, 2), fx(fp.volume / 1000, 1)])}${est ? " · " + est : ""}${_t(" · pinos e placa ilustrativos")}</text>`;
   s0 += "</svg>";
   return s0;
 }
@@ -1260,19 +1261,19 @@ function editor(R, embedded) {
       d.wires[i] = MODELOS.fio.criar(p.kind, { ...q, npar: +p.npar }, ctx.cons); upd();
     };
     const pick = (key, list, lab) => h("label", { class: "mini" }, lab, h("select", { onchange: (e) => { p[key] = e.target.value; rebuild(); } }, list.map((o) => h("option", { value: o[0], selected: String(o[0]) === String(p[key]) }, o[1]))));
-    const ctl = p.kind === "round" ? pick("awg", WIRES.round.map((r) => [r.awg, r.nome]), "fio")
-      : p.kind === "tiw" ? pick("tiw", WIRES.tiw.map((r) => [r.nome, r.nome]), "fio")
-        : p.kind === "litz" ? pick("litz", WIRES.litz.map((r) => [r.nome, r.nome + " (" + r.n + " fios)"]), "cordão")
-          : pick("foil", WIRES.foil.map((r) => [r.nome, r.nome]), "folha");
+    const ctl = p.kind === "round" ? pick("awg", WIRES.round.map((r) => [r.awg, r.nome]), _t("fio"))
+      : p.kind === "tiw" ? pick("tiw", WIRES.tiw.map((r) => [r.nome, r.nome]), _t("fio"))
+        : p.kind === "litz" ? pick("litz", WIRES.litz.map((r) => [r.nome, r.nome + " (" + _t("{0} fios", [r.n]) + ")"]), _t("cordão"))
+          : pick("foil", WIRES.foil.map((r) => [r.nome, r.nome]), _t("folha"));
     const n = h("input", { type: "number", class: "n3", value: d.N[i], step: 1, onchange: (e) => { d.N[i] = Math.max(1, Math.round(+e.target.value)); upd(); } });
     return h("tr", {}, h("td", {}, h("span", { class: "dot", style: `background:${COLORS[i % COLORS.length]}` }), w.name), h("td", {}, n),
-      h("td", {}, sel(p, "kind", { round: "esmaltado", tiw: "TIW", litz: "litz", foil: "folha" }, rebuild)),
+      h("td", {}, sel(p, "kind", { round: _t("esmaltado"), tiw: "TIW", litz: "litz", foil: _t("folha") }, rebuild)),
       h("td", {}, ctl),
-      h("td", {}, p.kind !== "foil" ? h("label", { class: "mini" }, "paralelo", num(p, "npar", { step: 1, cls: "n3", on: rebuild })) : ""));
+      h("td", {}, p.kind !== "foil" ? h("label", { class: "mini" }, _t("paralelo"), num(p, "npar", { step: 1, cls: "n3", on: rebuild })) : ""));
   });
-  return h("div", { class: embedded ? "ed edin" : "card ed" }, h("div", { class: "ch" }, h("b", {}, "Editar este projeto"), h("span", { class: "muted" }, " — qualquer mudança recalcula na hora (usa as entradas atuais de construção e metas)")),
-    h("div", { class: "row" }, field("Núcleo", coreS, ""), field("Material", matS, "")), h("div", { class: "row" }, h("label", { class: "fld arrf" }, h("span", { class: "fl" }, "Arranjo (do carretel para fora)"), arrI)),
-    h("table", { class: "mt" }, h("thead", {}, h("tr", {}, ["Enrolamento", "N", "Tipo", "", ""].map((x) => h("th", {}, x)))), h("tbody", {}, rows)));
+  return h("div", { class: embedded ? "ed edin" : "card ed" }, h("div", { class: "ch" }, h("b", {}, _t("Editar este projeto")), h("span", { class: "muted" }, _t(" — qualquer mudança recalcula na hora (usa as entradas atuais de construção e metas)"))),
+    h("div", { class: "row" }, field(_t("Núcleo"), coreS, ""), field(_t("Material"), matS, "")), h("div", { class: "row" }, h("label", { class: "fld arrf" }, h("span", { class: "fl" }, _t("Arranjo (do carretel para fora)")), arrI)),
+    h("table", { class: "mt" }, h("thead", {}, h("tr", {}, [_t("Enrolamento"), "N", _t("Tipo"), "", ""].map((x) => h("th", {}, x)))), h("tbody", {}, rows)));
 }
 
 // pinos de um passo: início no 1º passo do enrolamento, fim no último
@@ -1280,7 +1281,7 @@ function pinosPasso(R, i) {
   const t = R.toks[i], idx = R.toks.map((x, j) => (x.w === t.w ? j : -1)).filter((j) => j >= 0);
   const p = pinos(t.w), first = idx[0] === i, last = idx[idx.length - 1] === i;
   const a = first && p.ini ? p.ini : "", b = last && p.fim ? p.fim : "";
-  const txt = [a ? `início no pino ${a}` : "", b ? `fim no pino ${b}` : ""].filter(Boolean).join(", ");
+  const txt = [a ? _t("início no pino {0}", [a]) : "", b ? _t("fim no pino {0}", [b]) : ""].filter(Boolean).join(", ");
   return { a, b, txt, cell: a || b ? `${a || "…"} – ${b || "…"}` : "" };
 }
 // ---------------- figura das cotas da tabela de núcleos (formulário de acrescentar), conforme a perna
@@ -1298,7 +1299,7 @@ function figNucleo(shape, core) {
   // ---- corte do núcleo com o carretel: perna central no meio, janelas dos dois lados
   const X0 = 20, X1 = 250, Y0 = 36, Y1 = 176, t = 22;           // contorno e espessura de perna/culatra
   const cl = 135 - 24, cr = 135 + 24;                            // perna central
-  s += tx(135, 16, "corte do núcleo e carretel", "middle", "axl");
+  s += tx(135, 16, _t("corte do núcleo e carretel"), "middle", "axl");
   s += `<rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}" ${nucleo}/>`;
   s += `<rect x="${X0 + t}" y="${Y0 + t}" width="${cl - X0 - t}" height="${Y1 - Y0 - 2 * t}" fill="#fff" stroke="#5b6b84"/>`;
   s += `<rect x="${cr}" y="${Y0 + t}" width="${X1 - t - cr}" height="${Y1 - Y0 - 2 * t}" fill="#fff" stroke="#5b6b84"/>`;
@@ -1322,21 +1323,21 @@ function figNucleo(shape, core) {
   const cx = 490, cy = 104, hh = 24;
   const [w, hg, r] = shape === "rect" ? [92, 60, 0] : shape === "oval" ? [100, 60, 30] : [72, 72, 36];
   const rr = (o, ex) => `<rect x="${cx - w / 2 - o}" y="${cy - hg / 2 - o}" width="${w + 2 * o}" height="${hg + 2 * o}" rx="${Math.max(0, r + o)}" ${ex}/>`;
-  s += tx(cx, 16, "vista do eixo", "middle", "axl");
+  s += tx(cx, 16, _t("vista do eixo"), "middle", "axl");
   s += rr(hh, cobre) + rr(hh / 2, 'fill="none" stroke="#b07a2a" stroke-width="1" stroke-dasharray="1 3"');
   s += rr(0, corpo) + rr(-4, nucleo);
   s += core && core.Ae > 0 ? tx(cx, cy - 2, "Ae") + tx(cx, cy + 10, fx(core.Ae, 1) + " mm²") : tx(cx, cy + 4, "Ae");
   const yA = cy + hg / 2 + hh + 16, xB = cx - w / 2 - hh - 14;
-  s += ln(cx - w / 2, cy + 10, cx - w / 2, yA + 4, ext) + ln(cx + w / 2, cy + 10, cx + w / 2, yA + 4, ext) + dH(cx - w / 2, cx + w / 2, yA, v(shape === "round" ? "tubo A (Ø)" : "tubo A", core && core.tA, 2));
-  if (shape !== "round") s += ln(cx - 14, cy - hg / 2, xB - 4, cy - hg / 2, ext) + ln(cx - 14, cy + hg / 2, xB - 4, cy + hg / 2, ext) + dV(cy - hg / 2, cy + hg / 2, xB, v("tubo B", core && core.tB, 2), -1);
+  s += ln(cx - w / 2, cy + 10, cx - w / 2, yA + 4, ext) + ln(cx + w / 2, cy + 10, cx + w / 2, yA + 4, ext) + dH(cx - w / 2, cx + w / 2, yA, v(shape === "round" ? _t("tubo A (Ø)") : _t("tubo A"), core && core.tA, 2));
+  if (shape !== "round") s += ln(cx - 14, cy - hg / 2, xB - 4, cy - hg / 2, ext) + ln(cx - 14, cy + hg / 2, xB - 4, cy + hg / 2, ext) + dV(cy - hg / 2, cy + hg / 2, xB, v(_t("tubo B"), core && core.tB, 2), -1);
   s += dH(cx + w / 2, cx + w / 2 + hh, cy - hg / 2 - hh - 6, v("h", core && core.h, 2)) + ln(cx + w / 2, cy - hg / 2 - hh - 10, cx + w / 2, cy - hg / 2, ext);
   const k = r ? (r + hh / 2) * 0.29 : 0, xl = cx + w / 2 + hh / 2 - k, yl = cy + hg / 2 + hh / 2 - k;
   s += ln(xl, yl, xl + 26, yl + 22, 'stroke-width="0.7"') + tx(xl + 29, yl + 30, v("lN", core && core.MLT), "start");
   // ---- na placa: vista de cima (X × Y) e lateral (Z)
-  s += tx(760, 16, "na placa", "middle", "axl");
-  s += `<rect x="678" y="58" width="104" height="80" rx="2" ${corpo}/>` + dH(678, 782, 160, v("placa X", core && core.Lx)) + dV(58, 138, 670, v("placa Y", core && core.Ly), -1);
-  s += tx(930, 204, "dimensões em mm", "end", "axl");
-  s += `<rect x="810" y="78" width="30" height="60" rx="2" ${corpo}/>` + ln(800, 138, 870, 138, 'stroke="#6f8f70" stroke-width="2"') + dV(78, 138, 850, v("altura Z", core && core.Lz));
+  s += tx(760, 16, _t("na placa"), "middle", "axl");
+  s += `<rect x="678" y="58" width="104" height="80" rx="2" ${corpo}/>` + dH(678, 782, 160, v(_t("placa X"), core && core.Lx)) + dV(58, 138, 670, v(_t("placa Y"), core && core.Ly), -1);
+  s += tx(930, 204, _t("dimensões em mm"), "end", "axl");
+  s += `<rect x="810" y="78" width="30" height="60" rx="2" ${corpo}/>` + ln(800, 138, 870, 138, 'stroke="#6f8f70" stroke-width="2"') + dV(78, 138, 850, v(_t("altura Z"), core && core.Lz));
   return s + "</svg>";
 }
 
@@ -1347,8 +1348,8 @@ function desenhosDatasheet(core, semImagem) {
   const base = "img/nucleos/" + core.n.replace(/[^A-Za-z0-9.]+/g, "_").replace(/^_+|_+$/g, "");
   const fila = h("div", { class: "dsimg" });
   let faltam = 2;
-  ["nucleo", "carretel"].forEach((t) => {
-    const im = h("img", { src: `${base}_${t}.png`, alt: t === "nucleo" ? "núcleo" : "carretel", loading: "lazy" });
+  ["nucleo", _t("carretel")].forEach((t) => {
+    const im = h("img", { src: `${base}_${t}.png`, alt: t === "nucleo" ? _t("núcleo") : _t("carretel"), loading: "lazy" });
     im.onerror = () => { im.remove(); if (--faltam === 0 && semImagem) semImagem(); };
     fila.append(im);
   });
@@ -1356,7 +1357,7 @@ function desenhosDatasheet(core, semImagem) {
 }
 // cotas do núcleo (figura com os valores) e, quando houver, os desenhos do datasheet
 function cardDesenhos(core) {
-  return h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, "Núcleo e carretel")),
+  return h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, _t("Núcleo e carretel"))),
     h("div", { class: "figw", html: figNucleo(core.shape, core) }), desenhosDatasheet(core));
 }
 
@@ -1364,26 +1365,26 @@ function cardDesenhos(core) {
 function sheet(R) {
   const ctx = S.ctx, W = ctx.wind, C = ctx.cons;
   const L = [];
-  L.push(`FOLHA DE BOBINAGEM — ${R.core.n} (${R.mat.n})`);
-  if (MODELOS.nucleo.semEntreferro(ctx)) L.push(`Núcleo sem entreferro: AL ≈ ${fx(R.ce.gap.AL, 0)} nH/esp² (µr do material), L(enr. ${W[0].name}) ≈ ${fx(R.ce.gap.AL * R.d.N[0] * R.d.N[0] * 1e-3, 0)} µH.`);
-  else L.push(`L(enr. ${W[0].name}) = ${fx(ctx.op.L * 1e6, 1)} µH → AL ≈ ${fx(R.ce.gap.AL, 0)} nH/esp²; entreferro estimado ${fx(R.ce.gap.lg * 1e3, 2)} mm na perna central (sem espraiamento: ${fx(R.ce.gap.lg0 * 1e3, 2)} mm). Ajustar medindo L a 10 kHz.`);
-  L.push(`Espiras ${W.map((w, i) => w.name + " " + R.d.N[i]).join(", ")}. Carretel: largura útil ${fx(R.core.b, 1)} mm, margem ${fx(C.margin * 1e3, 1)} mm/lado, altura útil ${fx(R.core.h, 2)} mm.`);
+  L.push(_t("FOLHA DE BOBINAGEM — {0} ({1})", [R.core.n, R.mat.n]));
+  if (MODELOS.nucleo.semEntreferro(ctx)) L.push(_t("Núcleo sem entreferro: AL ≈ {0} nH/esp² (µr do material), L(enr. {1}) ≈ {2} µH.", [fx(R.ce.gap.AL, 0), W[0].name, fx(R.ce.gap.AL * R.d.N[0] * R.d.N[0] * 1e-3, 0)]));
+  else L.push(_t("L(enr. {0}) = {1} µH → AL ≈ {2} nH/esp²; entreferro estimado {3} mm na perna central (sem espraiamento: {4} mm). Ajustar medindo L a 10 kHz.", [W[0].name, fx(ctx.op.L * 1e6, 1), fx(R.ce.gap.AL, 0), fx(R.ce.gap.lg * 1e3, 2), fx(R.ce.gap.lg0 * 1e3, 2)]));
+  L.push(_t("Espiras {0}. Carretel: largura útil {1} mm, margem {2} mm/lado, altura útil {3} mm.", [W.map((w, i) => w.name + " " + R.d.N[i]).join(", "), fx(R.core.b, 1), fx(C.margin * 1e3, 1), fx(R.core.h, 2)]));
   L.push("");
   R.toks.forEach((t, i) => {
     const pc = R.pcs[i], w = W[t.w];
-    const how = pc.wire.npar > 1 ? ` (${pc.wire.npar} fios juntos${pc.wire.npar === 2 ? ", bifilar" : ""})` : "";
+    const how = pc.wire.npar > 1 ? _t(" ({0} fios juntos{1})", [pc.wire.npar, pc.wire.npar === 2 ? ", bifilar" : ""]) : "";
     const pp = pinosPasso(R, i);
-    L.push(`${i + 1}) ${w.name}${t.k > 1 ? " (parte " + (R.toks.slice(0, i + 1).filter((x) => x.w === t.w).length + "/" + R.toks.filter((x) => x.w === t.w).length + ")") : ""}: ${t.T} esp. de ${pc.wire.label}${how} em ${pc.layers.length} camada(s) [${pc.layers.join(" + ")}]${C.fill === "even" && pc.layers.some((x) => x < pc.tpl) ? ", espiras distribuídas na largura" : ""}${pp.txt ? "; " + pp.txt : ""}.`);
-    if (i < R.toks.length - 1 && C.ntape > 0) L.push(`   fita: ${C.ntape}× ${fx(C.ttape * 1e3, 2)} mm`);
+    L.push(_t("{0}) {1}{2}: {3} esp. de {4}{5} em {6} camada(s) [{7}]{8}{9}.", [i + 1, w.name, t.k > 1 ? _t(" (parte {0}/{1})", [R.toks.slice(0, i + 1).filter((x) => x.w === t.w).length, R.toks.filter((x) => x.w === t.w).length]) : "", t.T, pc.wire.label, how, pc.layers.length, pc.layers.join(" + "), C.fill === "even" && pc.layers.some((x) => x < pc.tpl) ? _t(", espiras distribuídas na largura") : "", pp.txt ? "; " + pp.txt : ""]));
+    if (i < R.toks.length - 1 && C.ntape > 0) L.push(_t("   fita: {0}× {1} mm", [C.ntape, fx(C.ttape * 1e3, 2)]));
   });
-  if (C.nout > 0) L.push(`Acabamento: ${C.nout}× fita ${fx(C.ttape * 1e3, 2)} mm.`);
+  if (C.nout > 0) L.push(_t("Acabamento: {0}× fita {1} mm.", [C.nout, fx(C.ttape * 1e3, 2)]));
   L.push("");
-  L.push(`Estimativas: Pcu ${fx(R.Pcu, 2)} W, Pnúcleo ${fx(R.Pcore, 2)} W, ΔT ≈ ${fx(R.dT, 0)} °C, dispersão ${isFinite(R.Llk) ? fx(R.Llk * 1e6, 2) + " µH (" + fx(R.LlkPct, 2) + "%)" : "—"}, Bpk ${fx(R.ce.Bpk, 3)} T.`);
-  L.push("Partes do mesmo enrolamento ligadas em série, no mesmo sentido; conferir as polaridades no esquema.");
+  L.push(_t("Estimativas: Pcu {0} W, Pnúcleo {1} W, ΔT ≈ {2} °C, dispersão {3}, Bpk {4} T.", [fx(R.Pcu, 2), fx(R.Pcore, 2), fx(R.dT, 0), isFinite(R.Llk) ? fx(R.Llk * 1e6, 2) + " µH (" + fx(R.LlkPct, 2) + "%)" : "—", fx(R.ce.Bpk, 3)]));
+  L.push(_t("Partes do mesmo enrolamento ligadas em série, no mesmo sentido; conferir as polaridades no esquema."));
   const txt = L.join("\n");
   const pre = h("pre", { class: "sheet" }, txt);
-  return h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, "Folha de bobinagem"),
-    h("button", { class: "sm", onclick: (e) => { navigator.clipboard.writeText(txt).then(() => (e.target.textContent = "copiado ✓"), () => (e.target.textContent = "não foi possível copiar")); } }, "copiar")), pre);
+  return h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, _t("Folha de bobinagem")),
+    h("button", { class: "sm", onclick: (e) => { navigator.clipboard.writeText(txt).then(() => (e.target.textContent = _t("copiado ✓")), () => (e.target.textContent = _t("não foi possível copiar"))); } }, _t("copiar"))), pre);
 }
 
 // ---------------- tabelas: dados dos arquivos + itens acrescentados aqui (salvos neste navegador)
@@ -1441,7 +1442,7 @@ function exportaTabela(tipo) {
     "// ou, sem curvas, steinmetz { Pv100 (kW/m³ a 100 kHz, 200 mT); alfa; beta }. Formato completo no cabeçalho do materiais.js original.\n" +
     "var MATERIAIS = [\n" + MATS.map(materialJS).join("\n") + "\n];\n");
   if (tipo === "fios") baixaTexto("fios.js", `// Tabela de fios — gerada pelo app em ${hoje}\n// Colunas: tipo (esmaltado/tiw/litz/foil); nome; AWG; cobre/espessura (mm); Ø externo (mm); fios (litz)\nvar TABELA_FIOS = \`\n# tipo; nome; AWG; cobre/espessura; Ø externo; fios\n` +
-    [["round", "esmaltado"], ["tiw", "tiw"], ["litz", "litz"], ["foil", "foil"]].flatMap(([k, t]) => WIRES[k].map((r) => [t, r.nome, g6(r.awg), g6(r.d * 1e3), g6(r.dout * 1e3), k === "litz" ? r.n : ""].join("; "))).join("\n") + "\n`;\n");
+    [["round", _t("esmaltado")], ["tiw", "tiw"], ["litz", "litz"], ["foil", "foil"]].flatMap(([k, t]) => WIRES[k].map((r) => [t, r.nome, g6(r.awg), g6(r.d * 1e3), g6(r.dout * 1e3), k === "litz" ? r.n : ""].join("; "))).join("\n") + "\n`;\n");
 }
 // aba Tabelas: lista núcleos, materiais e fios, com formulário para acrescentar itens e botão para baixar o arquivo
 const dbSel = {};   // linha aberta em cada tabela da aba Tabelas
@@ -1458,15 +1459,15 @@ function renderDB() {
     const det = h("div", { class: "dbdet" });
     const abre = (o, tr) => { tb.querySelectorAll("tr.sel").forEach((x) => x.classList.remove("sel")); tr.classList.add("sel"); det.innerHTML = ""; det.append(detalhe(o)); dbSel[tipo] = o; };
     rows.forEach((o) => tb.append(h("tr", { class: (o.user ? "usr " : "") + (detalhe ? "clk" : ""), onclick: detalhe ? (e) => { if (!e.target.closest("button")) abre(o, e.currentTarget); } : null }, ...cols.map(([k, , , f]) => h("td", { class: typeof o[k] === "number" ? "mono" : "" }, f ? f(o[k], o) : o[k] ?? "")),
-      h("td", {}, o.user ? h("button", { class: "x", title: "remover este item", onclick: () => { if (confirm(`Remover ${o.n || o.nome}?`)) { onDel(o); refresh(); } } }, "×") : ""))));
+      h("td", {}, o.user ? h("button", { class: "x", title: _t("remover este item"), onclick: () => { if (confirm(_t("Remover {0}?", [o.n || o.nome]))) { onDel(o); refresh(); } } }, "×") : ""))));
     t.append(tb);
     if (detalhe && dbSel[tipo] && rows.includes(dbSel[tipo])) abre(dbSel[tipo], tb.children[rows.indexOf(dbSel[tipo])]);
     // formulário de inclusão num popup, aberto pelo botão ao lado de "baixar arquivo"
     const dlg = h("dialog", { class: "dlg" }, h("div", { class: "ch" }, h("b", {}, form.dataset.tit),
-      h("button", { class: "x", title: "fechar", onclick: () => dlg.close() }, "×")), form);
+      h("button", { class: "x", title: _t("fechar"), onclick: () => dlg.close() }, "×")), form);
     return h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, title), h("span", { class: "muted" }, " " + note),
-      h("button", { class: "sm", onclick: () => dlg.showModal() }, "acrescentar"),
-      h("button", { class: "sm", title: "Baixa o arquivo da tabela com os itens acrescentados aqui, para substituir o da pasta js/dados", onclick: () => exportaTabela(tipo) }, "baixar arquivo")),
+      h("button", { class: "sm", onclick: () => dlg.showModal() }, _t("acrescentar")),
+      h("button", { class: "sm", title: _t("Baixa o arquivo da tabela com os itens acrescentados aqui, para substituir o da pasta js/dados"), onclick: () => exportaTabela(tipo) }, _t("baixar arquivo"))),
       h("div", { class: "tblw" }, t), det, dlg);
   };
   const campo = (lab, el) => h("label", { class: "fld ff" }, h("span", { class: "fl" }, lab), el);
@@ -1474,92 +1475,92 @@ function renderDB() {
   const msg = () => h("span", { class: "muted fmsg" });
   // ---- núcleos
   const fc = {
-    n: inp("ex.: PQ35/35", "wide", "text"), fam: inp("PQ", "wide", "text"), Ae: inp("mm²"), le: inp("mm"), Ve: inp("mm³"), MLT: inp("mm"), b: inp("mm"), h: inp("mm"), Lx: inp("mm"), Ly: inp("mm"), Lz: inp("mm"), tA: inp("mm"), tB: inp("mm"), src: inp("fabricante", "wide", "text"),
-    shape: h("select", {}, h("option", { value: "round" }, "redonda"), h("option", { value: "rect" }, "retangular"), h("option", { value: "oval" }, "oblonga"))
+    n: inp("ex.: PQ35/35", "wide", "text"), fam: inp("PQ", "wide", "text"), Ae: inp("mm²"), le: inp("mm"), Ve: inp("mm³"), MLT: inp("mm"), b: inp("mm"), h: inp("mm"), Lx: inp("mm"), Ly: inp("mm"), Lz: inp("mm"), tA: inp("mm"), tB: inp("mm"), src: inp(_t("fabricante"), "wide", "text"),
+    shape: h("select", {}, h("option", { value: "round" }, _t("redonda")), h("option", { value: "rect" }, _t("retangular")), h("option", { value: "oval" }, _t("oblonga")))
   };
   const mc = msg();
   const addCore = () => {
     const v = (k) => Tabelas.num(fc[k].value), nome = fc.n.value.trim();
     const c = { n: nome, fam: fc.fam.value.trim() || nome.replace(/[\d\/\s.,-].*$/, "") || "?", Ae: v("Ae"), le: v("le"), Ve: v("Ve"), MLT: v("MLT"), b: v("b"), h: v("h"), shape: fc.shape.value, Lx: v("Lx"), Ly: v("Ly"), Lz: v("Lz"), tA: v("tA"), tB: v("tB"), src: fc.src.value.trim(), user: true };
     if (!(c.Ve > 0) && c.Ae > 0 && c.le > 0) c.Ve = c.Ae * c.le;
-    if (!nome || CORES.some((x) => x.n === nome)) { mc.textContent = "Informe um nome que ainda não exista na tabela."; return; }
-    if (!(c.Ae > 0 && c.le > 0 && c.MLT > 0 && c.b > 0 && c.h > 0)) { mc.textContent = "Ae, le, lN, b e h são obrigatórios."; return; }
-    CORES.push(c); S.coreSel.add(c.n); refresh(); status(`Núcleo ${c.n} acrescentado.`);
+    if (!nome || CORES.some((x) => x.n === nome)) { mc.textContent = _t("Informe um nome que ainda não exista na tabela."); return; }
+    if (!(c.Ae > 0 && c.le > 0 && c.MLT > 0 && c.b > 0 && c.h > 0)) { mc.textContent = _t("Ae, le, lN, b e h são obrigatórios."); return; }
+    CORES.push(c); S.coreSel.add(c.n); refresh(); status(_t("Núcleo {0} acrescentado.", [c.n]));
   };
   const figC = h("div", { class: "figw", html: figNucleo(fc.shape.value) });
   fc.shape.addEventListener("change", () => (figC.innerHTML = figNucleo(fc.shape.value)));
-  const formCore = h("div", { class: "addf", "data-tit": "Acrescentar núcleo" }, figC,
-    h("div", { class: "addg" }, campo("Nome", fc.n), campo("Família", fc.fam), campo("Ae mm²", fc.Ae), campo("le mm", fc.le), campo("Ve mm³", fc.Ve),
-      campo("lN mm", fc.MLT), campo("b mm", fc.b), campo("h mm", fc.h), campo("Perna", fc.shape), campo("placa X mm", fc.Lx), campo("placa Y mm", fc.Ly), campo("altura Z mm", fc.Lz), campo("tubo A mm", fc.tA), campo("tubo B mm", fc.tB), campo("Fonte", fc.src)),
-    h("div", { class: "row" }, h("button", { class: "sm", onclick: addCore }, "acrescentar"), mc,
-      h("span", { class: "muted" }, "b = largura útil do carretel (axial), h = altura útil (radial), lN = comprimento médio de espira, placa X × Y = contorno do componente montado na placa. Sem Ve, usa Ae·le; sem placa X/Y, estima a área pelo Ve.")));
-  box.append(bloco("Núcleos (núcleo + carretel)", `${CORES.length} conjuntos`, "cores",
-    [["n", "Núcleo"], ["fam", "Família"], ["Ae", "Ae mm²", "", n1], ["le", "le mm", "", n1], ["Ve", "Ve mm³", "", n1], ["MLT", "lN mm", "comprimento médio de espira", n1], ["b", "b mm", "largura útil (axial)", n1], ["h", "h mm", "altura útil (radial)", n1], ["shape", "perna", "", (v) => (v === "rect" ? "retangular" : v === "oval" ? "oblonga" : "redonda")], ["Lx", "placa X mm", "contorno na placa (núcleo + carretel)", n1], ["Ly", "placa Y mm", "contorno na placa (núcleo + carretel)", n1], ["Lz", "altura Z mm", "altura acima da placa, sem os pinos", n1], ["tA", "tubo A mm", "tubo do carretel: diâmetro (perna redonda) ou medida externa na direção X", n1], ["tB", "tubo B mm", "tubo do carretel: medida externa na direção Y (perna retangular ou oblonga)", n1], ["src", "Fonte"]],
+  const formCore = h("div", { class: "addf", "data-tit": _t("Acrescentar núcleo") }, figC,
+    h("div", { class: "addg" }, campo(_t("Nome"), fc.n), campo(_t("Família"), fc.fam), campo("Ae mm²", fc.Ae), campo(_t("le mm"), fc.le), campo("Ve mm³", fc.Ve),
+      campo("lN mm", fc.MLT), campo(_t("b mm"), fc.b), campo(_t("h mm"), fc.h), campo(_t("Perna"), fc.shape), campo(_t("placa X mm"), fc.Lx), campo(_t("placa Y mm"), fc.Ly), campo(_t("altura Z mm"), fc.Lz), campo(_t("tubo A mm"), fc.tA), campo(_t("tubo B mm"), fc.tB), campo(_t("Fonte"), fc.src)),
+    h("div", { class: "row" }, h("button", { class: "sm", onclick: addCore }, _t("acrescentar")), mc,
+      h("span", { class: "muted" }, _t("b = largura útil do carretel (axial), h = altura útil (radial), lN = comprimento médio de espira, placa X × Y = contorno do componente montado na placa. Sem Ve, usa Ae·le; sem placa X/Y, estima a área pelo Ve."))));
+  box.append(bloco(_t("Núcleos (núcleo + carretel)"), _t("{0} conjuntos", [CORES.length]), "cores",
+    [["n", _t("Núcleo")], ["fam", _t("Família")], ["Ae", "Ae mm²", "", n1], ["le", _t("le mm"), "", n1], ["Ve", "Ve mm³", "", n1], ["MLT", "lN mm", _t("comprimento médio de espira"), n1], ["b", _t("b mm"), _t("largura útil (axial)"), n1], ["h", _t("h mm"), _t("altura útil (radial)"), n1], ["shape", _t("perna"), "", (v) => (v === "rect" ? _t("retangular") : v === "oval" ? _t("oblonga") : _t("redonda"))], ["Lx", _t("placa X mm"), _t("contorno na placa (núcleo + carretel)"), n1], ["Ly", _t("placa Y mm"), _t("contorno na placa (núcleo + carretel)"), n1], ["Lz", _t("altura Z mm"), _t("altura acima da placa, sem os pinos"), n1], ["tA", _t("tubo A mm"), _t("tubo do carretel: diâmetro (perna redonda) ou medida externa na direção X"), n1], ["tB", _t("tubo B mm"), _t("tubo do carretel: medida externa na direção Y (perna retangular ou oblonga)"), n1], ["src", _t("Fonte")]],
     CORES, (o) => { CORES.splice(CORES.indexOf(o), 1); S.coreSel.delete(o.n); }, formCore,
     (o) => h("div", {}, h("div", { class: "sub" }, o.n), h("div", { class: "figw", html: figNucleo(o.shape, o) }), desenhosDatasheet(o))));
   // ---- materiais
   const fm = {
     n: inp("ex.: N49", "wide", "text"), src: inp("TDK", "wide", "text"), Bsat: inp("T"), mu: inp("µr"), tref: inp("°C"), P100: inp("kW/m³"), a: inp("α"), bt: inp("β"),
-    pv: h("textarea", { rows: 4, placeholder: "f kHz; B mT; Pv kW/m³" }), temp: h("textarea", { rows: 4, placeholder: "T °C; Pv/Pv(tref)" }),
+    pv: h("textarea", { rows: 4, placeholder: _t("f kHz; B mT; Pv kW/m³") }), temp: h("textarea", { rows: 4, placeholder: _t("T °C; Pv/Pv(tref)") }),
   };
   fm.tref.value = 100;
   const mm2 = msg();
   const addMat = () => {
     const v = (k) => Tabelas.num(fm[k].value), nome = fm.n.value.trim(), pv = lerPontos(fm.pv.value, 3);
-    if (!nome || MATS.some((x) => x.n === nome)) { mm2.textContent = "Informe um nome que ainda não exista na tabela."; return; }
-    if (!(v("Bsat") > 0 && v("mu") > 0)) { mm2.textContent = "Informe Bsat e µr."; return; }
-    if (pv.length && !Tabelas.curvasValidas(pv)) { mm2.textContent = "Curvas Pv×B: pelo menos 2 frequências, cada uma com pelo menos 2 valores de B."; return; }
+    if (!nome || MATS.some((x) => x.n === nome)) { mm2.textContent = _t("Informe um nome que ainda não exista na tabela."); return; }
+    if (!(v("Bsat") > 0 && v("mu") > 0)) { mm2.textContent = _t("Informe Bsat e µr."); return; }
+    if (pv.length && !Tabelas.curvasValidas(pv)) { mm2.textContent = _t("Curvas Pv×B: pelo menos 2 frequências, cada uma com pelo menos 2 valores de B."); return; }
     const m = Tabelas.material({
       nome, fonte: fm.src.value.trim(), Bsat: v("Bsat"), mur: v("mu"),
       ...(pv.length ? { curvas: { tref: v("tref") || 100, pv, temp: lerPontos(fm.temp.value, 2) } } : { steinmetz: { Pv100: v("P100"), alfa: v("a"), beta: v("bt") } }),
     });
-    if (!m) { mm2.textContent = "Sem curvas Pv×B, informe Pv100, α e β."; return; }
-    MATS.push({ ...m, user: true }); refresh(); status(`Material ${m.n} acrescentado.`);
+    if (!m) { mm2.textContent = _t("Sem curvas Pv×B, informe Pv100, α e β."); return; }
+    MATS.push({ ...m, user: true }); refresh(); status(_t("Material {0} acrescentado.", [m.n]));
   };
-  const formMat = h("div", { class: "addf", "data-tit": "Acrescentar material" },
-    h("div", { class: "addg" }, campo("Nome", fm.n), campo("Fonte", fm.src), campo("Bsat T", fm.Bsat), campo("µr", fm.mu), campo("Tref °C", fm.tref), campo("Pv100 kW/m³", fm.P100), campo("α", fm.a), campo("β", fm.bt)),
-    h("div", { class: "addg addc" }, campo("Curvas Pv×B", fm.pv), campo("Curva Pv×T", fm.temp)),
-    h("div", { class: "row" }, h("button", { class: "sm", onclick: addMat }, "acrescentar"), mm2));
+  const formMat = h("div", { class: "addf", "data-tit": _t("Acrescentar material") },
+    h("div", { class: "addg" }, campo(_t("Nome"), fm.n), campo(_t("Fonte"), fm.src), campo("Bsat T", fm.Bsat), campo("µr", fm.mu), campo("Tref °C", fm.tref), campo("Pv100 kW/m³", fm.P100), campo("α", fm.a), campo("β", fm.bt)),
+    h("div", { class: "addg addc" }, campo(_t("Curvas Pv×B"), fm.pv), campo(_t("Curva Pv×T"), fm.temp)),
+    h("div", { class: "row" }, h("button", { class: "sm", onclick: addMat }, _t("acrescentar")), mm2));
   const RES = new WeakMap(), res = (m) => { let r = RES.get(m); if (!r) RES.set(m, (r = MODELOS.perdasNucleo.resumo(m))); return r; };
   const faixa = (a, b) => (isFinite(a) ? `${fx(a, 0)}–${fx(b, 0)}` : "—");
-  box.append(bloco("Materiais", "", "mats",
-    [["n", "Material"], ["src", "Fonte"], ["Bsat", "Bsat T", "a 100 °C", n1], ["mu", "µr", "", n1],
-    ["_m", "Modelo", "curvas de datasheet ou Steinmetz de 1 ponto", (v, o) => (res(o).curvas ? "curvas" : "Steinmetz")],
-    ["_f", "f kHz", "faixa de frequência das curvas Pv×B", (v, o) => faixa(res(o).fmin, res(o).fmax)],
-    ["_B", "B mT", "faixa de indução (pico) das curvas Pv×B", (v, o) => faixa(res(o).Bmin, res(o).Bmax)],
-    ["_p", "pontos", "pontos das curvas Pv×B", (v, o) => (res(o).curvas ? String(res(o).np) : "—")],
-    ["_t", "Tref °C", "temperatura das curvas Pv×B", (v, o) => (res(o).curvas ? fx(res(o).tref, 0) : "—")],
-    ["_c", "Pv×T", "correção de temperatura pela curva Pv×T", (v, o) => (res(o).corrT ? "sim" : "—")],
-    ["_v", "Pv100 kW/m³", "perda senoidal a 100 kHz e 200 mT (das curvas, na Tref)", (v, o) => n1(res(o).Pv100)],
-    ["_a", "α", "expoente da frequência a 100 kHz e 200 mT", (v, o) => n1(res(o).alfa)],
-    ["_b", "β", "expoente da indução a 100 kHz e 200 mT", (v, o) => n1(res(o).beta)],
-    ["nota", "Observações", "", (v, o) => h("span", { title: o.obs || "" }, v || "")]],
+  box.append(bloco(_t("Materiais"), "", "mats",
+    [["n", _t("Material")], ["src", _t("Fonte")], ["Bsat", "Bsat T", "a 100 °C", n1], ["mu", "µr", "", n1],
+    ["_m", _t("Modelo"), _t("curvas de datasheet ou Steinmetz de 1 ponto"), (v, o) => (res(o).curvas ? _t("curvas") : "Steinmetz")],
+    ["_f", "f kHz", _t("faixa de frequência das curvas Pv×B"), (v, o) => faixa(res(o).fmin, res(o).fmax)],
+    ["_B", "B mT", _t("faixa de indução (pico) das curvas Pv×B"), (v, o) => faixa(res(o).Bmin, res(o).Bmax)],
+    ["_p", _t("pontos"), _t("pontos das curvas Pv×B"), (v, o) => (res(o).curvas ? String(res(o).np) : "—")],
+    ["_t", "Tref °C", _t("temperatura das curvas Pv×B"), (v, o) => (res(o).curvas ? fx(res(o).tref, 0) : "—")],
+    ["_c", "Pv×T", _t("correção de temperatura pela curva Pv×T"), (v, o) => (res(o).corrT ? _t("sim") : "—")],
+    ["_v", "Pv100 kW/m³", _t("perda senoidal a 100 kHz e 200 mT (das curvas, na Tref)"), (v, o) => n1(res(o).Pv100)],
+    ["_a", "α", _t("expoente da frequência a 100 kHz e 200 mT"), (v, o) => n1(res(o).alfa)],
+    ["_b", "β", _t("expoente da indução a 100 kHz e 200 mT"), (v, o) => n1(res(o).beta)],
+    ["nota", _t("Observações"), "", (v, o) => h("span", { title: o.obs || "" }, v || "")]],
     MATS, (o) => { MATS.splice(MATS.indexOf(o), 1); S.matSel.delete(o.n); }, formMat));
   // ---- fios
-  const TIPO = { round: "esmaltado", tiw: "TIW", litz: "litz", foil: "folha de cobre" };
-  const ff = { tipo: h("select", {}, ...Object.entries(TIPO).map(([k, t]) => h("option", { value: k }, t))), nome: inp("ex.: 60/38", "wide", "text"), awg: inp("AWG"), d: inp("mm"), dout: inp("mm"), n: inp("nº") };
+  const TIPO = { round: _t("esmaltado"), tiw: "TIW", litz: "litz", foil: _t("folha de cobre") };
+  const ff = { tipo: h("select", {}, ...Object.entries(TIPO).map(([k, t]) => h("option", { value: k }, t))), nome: inp(_t("ex.: 60/38"), "wide", "text"), awg: inp("AWG"), d: inp("mm"), dout: inp("mm"), n: inp("nº") };
   const mf = msg();
   const addFio = () => {
     const v = (k) => Tabelas.num(ff[k].value), t = ff.tipo.value;
     let d = v("d"), awg = v("awg");
     if (!(d > 0) && awg > 0) d = MODELOS.fio.diametroAWG(awg) * 1e3;
-    const o = { tipo: t, nome: ff.nome.value.trim() || (t === "round" ? "AWG" + awg : t === "foil" ? `Folha ${d.toFixed(2)} mm` : ""), awg, d: d * 1e-3, dout: t === "foil" ? 0 : v("dout") * 1e-3, n: t === "litz" ? Math.round(v("n")) : 1, user: true };
-    if (!o.nome || ["round", "tiw", "litz", "foil"].some((k) => WIRES[k].some((r) => r.nome === o.nome))) { mf.textContent = "Informe um nome que ainda não exista na tabela."; return; }
-    if (!(o.d > 0) || (t !== "foil" && !(o.dout >= o.d))) { mf.textContent = t === "foil" ? "Informe a espessura da folha." : "Informe o diâmetro do cobre (ou o AWG) e um diâmetro externo maior que o do cobre."; return; }
-    if (t === "litz" && !(o.n > 0)) { mf.textContent = "Litz: informe o número de fios elementares."; return; }
+    const o = { tipo: t, nome: ff.nome.value.trim() || (t === "round" ? "AWG" + awg : t === "foil" ? _t("Folha {0} mm", [d.toFixed(2)]) : ""), awg, d: d * 1e-3, dout: t === "foil" ? 0 : v("dout") * 1e-3, n: t === "litz" ? Math.round(v("n")) : 1, user: true };
+    if (!o.nome || ["round", "tiw", "litz", "foil"].some((k) => WIRES[k].some((r) => r.nome === o.nome))) { mf.textContent = _t("Informe um nome que ainda não exista na tabela."); return; }
+    if (!(o.d > 0) || (t !== "foil" && !(o.dout >= o.d))) { mf.textContent = t === "foil" ? _t("Informe a espessura da folha.") : _t("Informe o diâmetro do cobre (ou o AWG) e um diâmetro externo maior que o do cobre."); return; }
+    if (t === "litz" && !(o.n > 0)) { mf.textContent = _t("Litz: informe o número de fios elementares."); return; }
     WIRES[t].push(o);
     if (t === "foil" && !S.opt.foils.includes(d)) S.opt.foils.push(d);
     if (t === "litz" && !S.opt.litzSel.includes(o.nome)) S.opt.litzSel.push(o.nome);
-    refresh(); status(`Fio ${o.nome} acrescentado.`);
+    refresh(); status(_t("Fio {0} acrescentado.", [o.nome]));
   };
-  const formFio = h("div", { class: "addf", "data-tit": "Acrescentar fio" },
-    h("div", { class: "addg" }, campo("Tipo", ff.tipo), campo("Nome", ff.nome), campo("AWG", ff.awg), campo("cobre / espessura mm", ff.d), campo("diâmetro externo mm (exceto folha)", ff.dout), campo("Fios (litz)", ff.n)),
-    h("div", { class: "row" }, h("button", { class: "sm", onclick: addFio }, "acrescentar"), mf, h("span", { class: "muted" }, "Folha: informe a espessura de cobre; a largura é definida pelo carretel. Litz: informe o AWG e os diâmetros do elemento e do cordão.")));
-  const fio = [...WIRES.round.map((r) => ({ ...r, tipo: "esmaltado", _k: "round" })), ...WIRES.tiw.map((r) => ({ ...r, tipo: "TIW", _k: "tiw" })), ...WIRES.litz.map((r) => ({ ...r, tipo: "litz", _k: "litz" })), ...WIRES.foil.map((r) => ({ ...r, tipo: "folha de cobre", _k: "foil" }))];
-  box.append(bloco("Fios", "Esmaltados e TIW: o otimizador combina até \"Paralelo máx.\" lado a lado. Litz: cordões comerciais (até 2 em paralelo).", "fios",
-    [["tipo", "Tipo"], ["nome", "Nome"], ["awg", "AWG", "", (v) => (isFinite(v) ? v : "")], ["d", "cobre/espessura mm", "diâmetro do fio ou espessura da folha", mm], ["dout", "diâmetro externo mm", "não se aplica à folha", (v, o) => (o._k === "foil" ? "" : mm(v))], ["n", "fios", "", (v, o) => (o._k === "litz" ? v : "")]],
+  const formFio = h("div", { class: "addf", "data-tit": _t("Acrescentar fio") },
+    h("div", { class: "addg" }, campo(_t("Tipo"), ff.tipo), campo(_t("Nome"), ff.nome), campo("AWG", ff.awg), campo(_t("cobre / espessura mm"), ff.d), campo(_t("diâmetro externo mm (exceto folha)"), ff.dout), campo(_t("Fios (litz)"), ff.n)),
+    h("div", { class: "row" }, h("button", { class: "sm", onclick: addFio }, _t("acrescentar")), mf, h("span", { class: "muted" }, _t("Folha: informe a espessura de cobre; a largura é definida pelo carretel. Litz: informe o AWG e os diâmetros do elemento e do cordão."))));
+  const fio = [...WIRES.round.map((r) => ({ ...r, tipo: _t("esmaltado"), _k: "round" })), ...WIRES.tiw.map((r) => ({ ...r, tipo: "TIW", _k: "tiw" })), ...WIRES.litz.map((r) => ({ ...r, tipo: "litz", _k: "litz" })), ...WIRES.foil.map((r) => ({ ...r, tipo: _t("folha de cobre"), _k: "foil" }))];
+  box.append(bloco(_t("Fios"), _t("Esmaltados e TIW: o otimizador combina até \"Paralelo máx.\" lado a lado. Litz: cordões comerciais (até 2 em paralelo)."), _t("fios"),
+    [["tipo", _t("Tipo")], ["nome", _t("Nome")], ["awg", "AWG", "", (v) => (isFinite(v) ? v : "")], ["d", _t("cobre/espessura mm"), _t("diâmetro do fio ou espessura da folha"), mm], ["dout", _t("diâmetro externo mm"), _t("não se aplica à folha"), (v, o) => (o._k === "foil" ? "" : mm(v))], ["n", _t("fios"), "", (v, o) => (o._k === "litz" ? v : "")]],
     fio, (o) => { const L = WIRES[o._k], i = L.findIndex((r) => r.nome === o.nome && r.user); if (i >= 0) L.splice(i, 1); S.opt.litzSel = S.opt.litzSel.filter((x) => x !== o.nome); if (o._k === "foil") S.opt.foils = S.opt.foils.filter((x) => Math.abs(x - o.d * 1e3) >= 1e-6); }, formFio));
-  box.append(h("div", { class: "muted" }, "Itens acrescentados aqui (linhas destacadas) ficam salvos neste navegador e podem ser removidos no ×. Para levar a outro computador, use \"baixar arquivo\" e substitua o arquivo em js/dados."));
+  box.append(h("div", { class: "muted" }, _t("Itens acrescentados aqui (linhas destacadas) ficam salvos neste navegador e podem ser removidos no ×. Para levar a outro computador, use \"baixar arquivo\" e substitua o arquivo em js/dados.")));
 }
 
 // ---------------- abas e início

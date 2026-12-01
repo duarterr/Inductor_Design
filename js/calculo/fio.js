@@ -23,7 +23,7 @@ class ConstrutorFio {
         if (!row && p.d) row = WIRES.tiw.reduce((b, r) => (!b || Math.abs(r.d - p.d) < Math.abs(b.d - p.d) ? r : b), null);
         d = row ? row.d : p.d || 0.4e-3; dout = row ? row.dout : d + 0.2e-3;
         w.awg = Math.round(36 - (39 * Math.log(d / 0.127e-3)) / Math.log(92));
-        w.label = (w.npar > 1 ? w.npar + "×" : "") + "TIW " + (d * 1e3).toFixed(2).replace(".", ",");
+        w.label = (w.npar > 1 ? w.npar + "×" : "") + "TIW " + (d * 1e3).toFixed(2).replace(".", I18N.dec());
       }
       w.nome = row ? row.nome : w.label;
       w.dcu = d;

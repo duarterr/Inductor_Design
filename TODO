@@ -1,6 +1,3 @@
-Conferir ortografia e acentuação de tudo.
-Opção para mudar para inglês (troca todos os labels e figuras, etc) e gera o relatório em inglês. De preferência algo modular, com código fácil de manter e de adicionar novas línguas.
-
 ====================================================================
 NÚCLEOS E GEOMETRIAS — PENDÊNCIAS
 ====================================================================
@@ -15,8 +12,3 @@ EDR (Ouge) — NÃO ADICIONADO:
 - 30 tamanhos em 6 formas. Le/Ae/Ve limpos no datasheet. Cores baixo-perfil/
   alongados, muitas variantes -B/-C/-D. Precisa derivação de janela por forma
   + carretel (EDR BOBBIN(1).pdf). Separar H/V.
-
-ETD (Ouge) — PULADO (série padrão já coberta pelas linhas TDK ETD29-59):
-- Únicos tamanhos novos: ETD39/42 e ETD39/45 (ETD39 mais altos; le=103,4 mm).
-  Têm Ae/le/Ve idênticos entre si no datasheet (verificar antes de usar).
-  Adicionar só se forem necessários.

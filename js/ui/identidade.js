@@ -57,16 +57,16 @@ function infoSection() {
   if (!S.info) S.info = defInfo();
   const I = S.info;
   const f = (lab, el) => h("label", { class: "fld ff" }, h("span", { class: "fl" }, lab), el);
-  return section("Identificação do projeto", true,
-    f("Nome do projeto", txt(I, "nome", { ph: "ex.: Trafo flyback 100 W" })),
+  return section(_t("Identificação do projeto"), true,
+    f(_t("Nome do projeto"), txt(I, "nome", { ph: _t("ex.: Trafo flyback 100 W") })),
     h("div", { class: "g2" },
-      f("Projetista", txt(I, "projetista", { ph: "nome" })),
-      f("E-mail / contato", txt(I, "email", { ph: "e-mail" })),
-      f("Cliente / aplicação", txt(I, "cliente", { ph: "ex.: driver LED 100 W" })),
-      f("Código do item", txt(I, "codigo", { ph: "ex.: TR-0012" })),
-      f("Revisão", txt(I, "rev", { ph: "A" }))),
-    h("label", { class: "fld ff" }, h("span", { class: "fl" }, "Observações"), txt(I, "obs", { area: true, ph: "Aparecem no relatório" })),
-    h("div", { class: "muted" }, "Campos vazios saem em branco no PDF, para preencher à mão."));
+      f(_t("Projetista"), txt(I, "projetista", { ph: "nome" })),
+      f(_t("E-mail / contato"), txt(I, "email", { ph: "e-mail" })),
+      f(_t("Cliente / aplicação"), txt(I, "cliente", { ph: _t("ex.: driver LED 100 W") })),
+      f(_t("Código do item"), txt(I, "codigo", { ph: "ex.: TR-0012" })),
+      f(_t("Revisão"), txt(I, "rev", { ph: "A" }))),
+    h("label", { class: "fld ff" }, h("span", { class: "fl" }, _t("Observações")), txt(I, "obs", { area: true, ph: _t("Aparecem no relatório") })),
+    h("div", { class: "muted" }, _t("Campos vazios saem em branco no PDF, para preencher à mão.")));
 }
 
 // ---------------- aba "Relatório": o PDF real do projeto selecionado, ocupando a tela, e o botão de exportar
@@ -78,20 +78,20 @@ function renderPrevia() {
   if (_pvUrl) { URL.revokeObjectURL(_pvUrl); _pvUrl = null; }
   const R = S.cur;
   if (!R || !R.pcs) {
-    box.append(h("div", { class: "empty" }, "Nenhum projeto selecionado. Clique em Calcular na aba Projeto e escolha um projeto: aqui aparece o relatório de produção completo dele."));
+    box.append(h("div", { class: "empty" }, _t("Nenhum projeto selecionado. Clique em Calcular na aba Projeto e escolha um projeto: aqui aparece o relatório de produção completo dele.")));
     return;
   }
   let rel;
   try { rel = montaRelatorio(R); }
-  catch (e) { box.append(h("div", { class: "flags" }, "Não foi possível montar o relatório: " + e.message)); return; }
+  catch (e) { box.append(h("div", { class: "flags" }, _t("Não foi possível montar o relatório: ") + e.message)); return; }
   _pvUrl = URL.createObjectURL(new Blob([rel.bytes], { type: "application/pdf" }));
-  const fr = h("iframe", { class: "pvframe", src: _pvUrl + "#zoom=100", title: "Relatório" });
+  const fr = h("iframe", { class: "pvframe", src: _pvUrl + "#zoom=100", title: _t("Relatório") });
   box.append(
     h("div", { class: "pvbar" },
       h("b", {}, `${R.core.n} · ${R.mat.n} · ${R.d.N.join(":")}`),
-      h("span", { class: "muted" }, ` — ${rel.pages} página${rel.pages > 1 ? "s" : ""} · ${rel.fname}`),
-      R.ok ? null : h("span", { class: "warn" }, " · projeto inviável: " + R.reasons.join("; ")),
-      h("button", { class: "bp", id: "bExp", onclick: exportPDF, title: "Exporta o relatório de produção (PDF) do projeto selecionado: corte, sequência de bobinagem, comprimentos de fio, materiais e ensaios" }, "Exportar PDF")),
+      h("span", { class: "muted" }, _t(" — {0} página{1} · {2}", [rel.pages, rel.pages > 1 ? "s" : "", rel.fname])),
+      R.ok ? null : h("span", { class: "warn" }, _t(" · projeto inviável: ") + R.reasons.join("; ")),
+      h("button", { class: "bp", id: "bExp", onclick: exportPDF, title: _t("Exporta o relatório de produção (PDF) do projeto selecionado: corte, sequência de bobinagem, comprimentos de fio, materiais e ensaios") }, _t("Exportar PDF"))),
     fr);
   ajustaPrevia();
 }

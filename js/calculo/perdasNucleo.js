@@ -102,9 +102,9 @@ class PerdasNucleoIGSE {
     const map = this._temMapa(mat, f, Math.max(Bpk, 1e-4));
     if (map) {
       const si = this._prep(map);
-      return `curvas de datasheet (${mat.src || "?"}) + iGSE` + (si.temp.length >= 2 ? "" : " · sem correção de temperatura");
+      return _t("curvas de datasheet ({0}) + iGSE", [mat.src || "?"]) + (si.temp.length >= 2 ? "" : _t(" · sem correção de temperatura"));
     }
-    return "iGSE Steinmetz de tabela (1 ponto)";
+    return _t("iGSE Steinmetz de tabela (1 ponto)");
   }
 
   // ---------- perda volumétrica (W/m³) ----------

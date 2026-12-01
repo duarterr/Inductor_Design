@@ -12,14 +12,14 @@ class AvaliadorProjeto {
     const ws = M.formaOnda.correntesPara(ctx, d.N);
     const toks = M.arranjos.dividirEspiras(d.arr, d.N);
     const R = { d, core, mat, ok: true, reasons: [], flags: [], ws };
-    if (!toks) { R.ok = false; R.reasons.push("arranjo inválido"); return R; }
-    if (beff <= 0) { R.ok = false; R.reasons.push("margem maior que o carretel"); return R; }
+    if (!toks) { R.ok = false; R.reasons.push(_t("arranjo inválido")); return R; }
+    if (beff <= 0) { R.ok = false; R.reasons.push(_t("margem maior que o carretel")); return R; }
     let Fb = 0;
     const pcs = [];
     for (let i = 0; i < toks.length; i++) {
       const w = toks[i].w;
       const pc = M.bobinagem.porcao(d.wires[w], toks[i].T, beff, Fb, ws.s[w], ws.sp[w], C, ctx, true);
-      if (!pc) { R.ok = false; R.reasons.push(`${ctx.wind[w].name}: fio mais largo que o carretel`); return R; }
+      if (!pc) { R.ok = false; R.reasons.push(_t("{0}: fio mais largo que o carretel", [ctx.wind[w].name])); return R; }
       pcs.push(pc); Fb = pc.FbEnd;
     }
     // condução alternada (flyback, indutor acoplado): perdas com o campo de todos os enrolamentos
@@ -57,29 +57,29 @@ class AvaliadorProjeto {
   restricoes(R, ctx) {
     const T = ctx.tgt, ce = R.ce, core = R.core;
     if (ce.Bpk > T.Bmax * 1.0005) { R.ok = false; R.reasons.push(`Bpk ${ce.Bpk.toFixed(3)} T > ${T.Bmax} T`); }
-    if (!ce.gap.ok) { R.ok = false; R.reasons.push("L exige AL acima do núcleo sem entreferro"); }
-    else if (ce.gap.lg > T.gapMax * 1e-3) { R.ok = false; R.reasons.push(`entreferro ${(ce.gap.lg * 1e3).toFixed(2)} mm > ${T.gapMax} mm`); }
-    if (R.fill > 1.0001) { R.ok = false; R.reasons.push(`não cabe: altura ${(R.st.build * 1e3).toFixed(2)} de ${core.h} mm`); }
+    if (!ce.gap.ok) { R.ok = false; R.reasons.push(_t("L exige AL acima do núcleo sem entreferro")); }
+    else if (ce.gap.lg > T.gapMax * 1e-3) { R.ok = false; R.reasons.push(_t("entreferro {0} mm > {1} mm", [(ce.gap.lg * 1e3).toFixed(2), T.gapMax])); }
+    if (R.fill > 1.0001) { R.ok = false; R.reasons.push(_t("não cabe: altura {0} de {1} mm", [(R.st.build * 1e3).toFixed(2), core.h])); }
     R.J.forEach((j, i) => { if (j > T.J * 1.0005) { R.ok = false; R.reasons.push(`${ctx.wind[i].name}: J = ${j.toFixed(1)} A/mm²`); } });
     if (R.dT > T.dT) { R.ok = false; R.reasons.push(`ΔT ≈ ${R.dT.toFixed(0)} °C > ${T.dT} °C`); }
-    if (T.LlkReq && R.ws.hasSec && R.LlkPct > T.Llk) { R.ok = false; R.reasons.push(`dispersão ${R.LlkPct.toFixed(2)}% > ${T.Llk}%`); }
+    if (T.LlkReq && R.ws.hasSec && R.LlkPct > T.Llk) { R.ok = false; R.reasons.push(_t("dispersão {0}% > {1}%", [R.LlkPct.toFixed(2), T.Llk])); }
   }
 
   // alertas (não tornam o projeto inviável)
   alertas(R, ctx) {
     const T = ctx.tgt, C = ctx.cons, ce = R.ce, ws = R.ws, d = R.d;
-    if (ws.hasSec && R.LlkPct > T.Llk) R.flags.push(`dispersão ${R.LlkPct.toFixed(2)}% acima do alvo (${T.Llk}%)`);
-    if (ce.gap.ok && ce.gap.lg > 1.5e-3) R.flags.push("entreferro > 1,5 mm: espraiamento aquece as camadas próximas — afaste a 1ª camada ou distribua o entreferro");
+    if (ws.hasSec && R.LlkPct > T.Llk) R.flags.push(_t("dispersão {0}% acima do alvo ({1}%)", [R.LlkPct.toFixed(2), T.Llk]));
+    if (ce.gap.ok && ce.gap.lg > 1.5e-3) R.flags.push(_t("entreferro > 1,5 mm: espraiamento aquece as camadas próximas — afaste a 1ª camada ou distribua o entreferro"));
     R.pcs.forEach((pc, i) => {
       const w = ctx.wind[R.toks[i].w];
-      if (pc.layers.length > 1 && C.fill === "full" && pc.layers[pc.layers.length - 1] < 0.6 * pc.tpl) R.flags.push(`${w.name}: última camada parcial (${pc.layers[pc.layers.length - 1]}/${pc.tpl}) — espaçar as espiras`);
-      if (pc.wire.kind !== "foil" && pc.wire.dcu > 2.2 * ctx.delta1) R.flags.push(`${w.name}: fio Ø${(pc.wire.dcu * 1e3).toFixed(2)} mm > 2,2·δ (${(ctx.delta1 * 1e3).toFixed(3)} mm)`);
+      if (pc.layers.length > 1 && C.fill === "full" && pc.layers[pc.layers.length - 1] < 0.6 * pc.tpl) R.flags.push(_t("{0}: última camada parcial ({1}/{2}) — espaçar as espiras", [w.name, pc.layers[pc.layers.length - 1], pc.tpl]));
+      if (pc.wire.kind !== "foil" && pc.wire.dcu > 2.2 * ctx.delta1) R.flags.push(_t("{0}: fio Ø{1} mm > 2,2·δ ({2} mm)", [w.name, (pc.wire.dcu * 1e3).toFixed(2), (ctx.delta1 * 1e3).toFixed(3)]));
     });
-    if (R.fp.estimado) R.flags.push(`área na placa estimada pelo Ve (${R.core.n} sem placa X/Y na tabela de núcleos)`);
-    if (R.fill > 0.95 && R.fill <= 1) R.flags.push(`ocupação ${(R.fill * 100).toFixed(0)}% da altura — pouca folga para abaulamento e fita`);
-    if (ws.hasSec && !d.wires.some((w) => w.kind === "tiw") && C.margin <= 0) R.flags.push("sem fio triplo isolado nem margem: confirme a isolação P–S exigida");
+    if (R.fp.estimado) R.flags.push(_t("área na placa estimada pelo Ve ({0} sem placa X/Y na tabela de núcleos)", [R.core.n]));
+    if (R.fill > 0.95 && R.fill <= 1) R.flags.push(_t("ocupação {0}% da altura — pouca folga para abaulamento e fita", [(R.fill * 100).toFixed(0)]));
+    if (ws.hasSec && !d.wires.some((w) => w.kind === "tiw") && C.margin <= 0) R.flags.push(_t("sem fio triplo isolado nem margem: confirme a isolação P–S exigida"));
     const dev = d.N.map((n, i) => (i === 0 ? 0 : (d.N[0] / n) / (ctx.wind[0].N / ctx.wind[i].N) - 1));
     R.ratioDev = dev;
-    dev.forEach((e, i) => { if (Math.abs(e) > 0.005) R.flags.push(`${ctx.wind[i].name}: relação N1/N desvia ${(e * 100).toFixed(1)}% da original`); });
+    dev.forEach((e, i) => { if (Math.abs(e) > 0.005) R.flags.push(_t("{0}: relação N1/N desvia {1}% da original", [ctx.wind[i].name, (e * 100).toFixed(1)])); });
   }
 }

@@ -238,3 +238,4 @@ header,.tabs{padding-left:max(18px,calc((100vw - var(--maxw))/2 + 18px));padding
 .dsimg{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:center;margin-top:6px}.dsimg img{width:420px;height:300px;max-width:100%;object-fit:contain}
 .dbt tr.clk{cursor:pointer} .dbt tr.clk:hover td{background:#f6f8fb} .dbt tr.sel td{background:var(--sel)} .dbdet:not(:empty){border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
 dialog.dlg{border:none;border-radius:10px;padding:12px 18px 16px;width:min(1000px,96vw);max-height:92vh;box-shadow:0 12px 40px rgba(0,0,0,.25)} dialog.dlg::backdrop{background:rgba(20,30,50,.35)} dialog.dlg .ch{display:flex;justify-content:space-between;align-items:center} dialog.dlg .x:focus{outline:none}
+header select.lang{background:var(--brand2);color:#f3f6fb;border:1px solid var(--brand3);border-radius:6px;padding:4px 6px;flex:0 0 auto}

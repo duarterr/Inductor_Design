@@ -45,6 +45,15 @@ As tabelas ficam em arquivos separados na pasta `js/dados/`. Núcleos e fios sã
 
 `datasheets/` guarda os datasheets usados para preencher as tabelas. `img/nucleos/` tem os desenhos do núcleo e do carretel recortados desses PDFs, mostrados no detalhe do projeto; para gerar de novo (depois de acrescentar um núcleo e o PDF dele), rode `python ferramentas/imagens_datasheets.py` na raiz (precisa de PyMuPDF e Pillow).
 
+## Idiomas
+
+Português e inglês, escolhidos no seletor do cabeçalho (fica salvo no navegador; trocar recarrega a página, mantendo as entradas). A interface, as dicas, a folha de bobinagem e o relatório PDF saem na língua escolhida, com o separador decimal dela.
+
+- O texto em português fica no código, dentro de `_t("...")`, e é a chave da tradução (variáveis como `{0}`). Cada língua é um dicionário em `js/i18n/<código>.js`; o que faltar sai em português.
+- Textos fixos do `index.html` usam `data-i18n` (texto) e `data-i18n-title` (tooltip); a aba Modelos e premissas tem um bloco `data-lang` por língua.
+- `python ferramentas/i18n_conferir.py` lista as traduções que faltam ou sobram em cada língua.
+- Nova língua: copie `js/i18n/en.js`, traduza os valores, acrescente-a em `I18N.linguas` (`js/i18n/i18n.js`) e o `<script>` dela no `index.html`.
+
 ## Relatório de produção (PDF)
 
 Gerado no próprio navegador, sem bibliotecas. Traz os dados do projeto e do projetista (identificação do projeto, na coluna de entradas), núcleo, material e entreferro, sequência de bobinagem com fios, espiras, camadas, fitas e pinos, comprimento de fio de cada enrolamento, lista de materiais e valores esperados para conferência. É um registro do projeto, não um documento de aprovação.
@@ -60,6 +69,7 @@ js/dados/                 fontes de dados
   fios.js                   tabela de fios
   tabelas.js                leitura das tabelas e dos itens acrescentados na aba Tabelas
 js/calculo/               cálculo: uma classe por modelo (ver abaixo)
+js/i18n/                  idiomas: i18n.js (função _t, seletor) e um dicionário por língua (en.js)
 js/ui/                    interface
   interface.js              entradas, resultados, desenhos e editor das tabelas
   identidade.js             identidade visual GEDRE (fixa), identificação do projeto e aba Relatório
@@ -70,7 +80,7 @@ js/relatorio/             relatório de produção
   relatorio.js              montagem do relatório
   pdf.js                    gerador de PDF próprio
 img/nucleos/              desenhos do núcleo e do carretel (recortados dos datasheets)
-ferramentas/              imagens_datasheets.py: gera img/nucleos a partir de datasheets/
+ferramentas/              imagens_datasheets.py: gera img/nucleos a partir de datasheets/; i18n_conferir.py: confere as traduções
 ```
 
 ### Módulos de cálculo (`js/calculo/`)
