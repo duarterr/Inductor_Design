@@ -32,10 +32,18 @@ button{font:inherit;cursor:pointer}
 /* layout da aba Projeto: coluna de entradas (fixa na rolagem) + resultados; cards recolhíveis das entradas */
 .wrap{display:grid;grid-template-columns:minmax(400px,470px) 1fr;gap:14px;padding:14px 18px;align-items:start}
 @media (max-width:1100px){.wrap{grid-template-columns:1fr}}
-.lcol{position:sticky;top:96px;align-self:start;min-width:0}
+.lcol{position:sticky;top:var(--topo,96px);align-self:start;min-width:0}
 .pjbar{display:flex;align-items:center;gap:8px;background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin-bottom:10px;min-height:48px}.pjbar .sp{flex:1}
 .pjbar .bs,.pvbar .bs{color:var(--ink);border-color:#ccd3de;background:#fff}.pjbar .bs:hover{background:var(--sel)}
-#inputs{max-height:calc(100vh - 160px);overflow:auto;padding-right:4px}
+#inputs{max-height:calc(100vh - var(--topo,96px) - 64px);overflow:auto;padding-right:4px}
+/* uma coluna (celular, janela estreita ou zoom alto): as entradas rolam com a página, sem ficar
+   por cima dos resultados; só a barra de botões fica presa no topo enquanto se editam as entradas */
+@media (max-width:1100px){
+  .lcol{position:static}
+  #inputs{max-height:none;overflow:visible;padding-right:0}
+  .pjbar{position:sticky;top:var(--topo,96px);z-index:4;box-shadow:0 2px 6px rgba(20,30,50,.08)}
+  main{scroll-margin-top:calc(var(--topo,96px) + 8px)}
+}
 .sec{background:var(--pan);border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
 .sec>summary{padding:8px 12px;font-weight:600;cursor:pointer;list-style:none}
 .sec>summary::before{content:"▸ ";color:var(--mut)} .sec[open]>summary::before{content:"▾ "}
@@ -239,3 +247,16 @@ header,.tabs{padding-left:max(18px,calc((100vw - var(--maxw))/2 + 18px));padding
 .dbt tr.clk{cursor:pointer} .dbt tr.clk:hover td{background:#f6f8fb} .dbt tr.sel td{background:var(--sel)} .dbdet:not(:empty){border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
 dialog.dlg{border:none;border-radius:10px;padding:12px 18px 16px;width:min(1000px,96vw);max-height:92vh;box-shadow:0 12px 40px rgba(0,0,0,.25)} dialog.dlg::backdrop{background:rgba(20,30,50,.35)} dialog.dlg .ch{display:flex;justify-content:space-between;align-items:center} dialog.dlg .x:focus{outline:none}
 header select.lang{background:var(--brand2);color:#f3f6fb;border:1px solid var(--brand3);border-radius:6px;padding:4px 6px;flex:0 0 auto}
+/* celular (até 600 px): campos em uma coluna, enrolamentos sem largura fixa, abas roláveis */
+@media (max-width:600px){
+  .wrap{padding:10px 8px;gap:10px}
+  header h1{font-size:13px}
+  .tabs{overflow-x:auto;flex-wrap:nowrap;padding-left:8px;padding-right:8px;scrollbar-width:none}
+  .tabs button{white-space:nowrap;padding:8px 10px}
+  .g2{grid-template-columns:1fr}
+  .wgrid{grid-template-columns:max-content 1fr max-content 1fr}
+  .wgrid .wdir{grid-column:1/-1;justify-self:start}
+  .wgrid>label:nth-child(5n+3){margin-left:0}
+  .wr .irms{flex:1 1 100%}
+  select.wforma{width:auto;max-width:100%}
+}

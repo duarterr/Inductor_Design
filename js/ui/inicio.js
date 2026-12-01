@@ -10,6 +10,9 @@ window.addEventListener("DOMContentLoaded", () => {
   const sl = $("#lang");
   Object.entries(I18N.linguas).forEach(([k, v]) => sl.append(h("option", { value: k, selected: k === I18N.lang }, v.nome)));
   sl.addEventListener("change", () => { store.set("magd_state", snapshot()); I18N.usa(sl.value); location.reload(); });
+  // altura real do cabeçalho fixo (muda com o zoom e a largura): posição das partes que ficam presas
+  const topo = () => document.documentElement.style.setProperty("--topo", $(".topbar").offsetHeight + "px");
+  topo(); window.addEventListener("resize", topo);
   applyTheme();
   applySnap(store.get("magd_state"));
   $("#bSave").addEventListener("click", saveFile);

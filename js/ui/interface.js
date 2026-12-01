@@ -504,6 +504,8 @@ async function runOpt() {
     }
     S.cur = S.res[0] || null;
     renderResults(); renderDetail();
+    // numa coluna só, os resultados ficam abaixo das entradas: leva a página até eles
+    if (window.matchMedia("(max-width:1100px)").matches) $("main").scrollIntoView({ behavior: "smooth" });
   } finally {
     optRunning = false;
     optCancelRequested = false;
@@ -1290,12 +1292,12 @@ function figNucleo(shape, core) {
   const v = (nome, x, d = 1) => (core && isFinite(x) && x > 0 ? `${nome} ${fx(x, d)}` : nome);
   const ln = (x1, y1, x2, y2, ex = "") => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1c2127" stroke-width="0.9" ${ex}/>`;
   const tx = (x, y, t, a = "middle", cl = "fpd") => `<text x="${x}" y="${y}" text-anchor="${a}" class="${cl}">${t}</text>`;
-  const dH = (x0, x1, y, t) => ln(x0, y, x1, y) + ln(x0, y - 4, x0, y + 4) + ln(x1, y - 4, x1, y + 4) + tx((x0 + x1) / 2, y - 5, t);
+  const dH = (x0, x1, y, t, abaixo = false) => ln(x0, y, x1, y) + ln(x0, y - 4, x0, y + 4) + ln(x1, y - 4, x1, y + 4) + tx((x0 + x1) / 2, abaixo ? y + 13 : y - 5, t);
   const dV = (y0, y1, x, t, lado = 1) => ln(x, y0, x, y1) + ln(x - 4, y0, x + 4, y0) + ln(x - 4, y1, x + 4, y1) + tx(x + 6 * lado, (y0 + y1) / 2 + 4, t, lado > 0 ? "start" : "end");
   const ext = 'stroke-dasharray="2 2" stroke-width="0.6"';
   const nucleo = 'fill="#c9ced6" stroke="#5b6b84" stroke-width="1.1"', corpo = 'fill="#dfe6f0" stroke="#5b6b84" stroke-width="1"';
   const cobre = 'fill="#e8b66a" fill-opacity="0.45" stroke="#b07a2a" stroke-dasharray="4 3"';
-  let s = `<svg viewBox="0 0 940 212" class="figc" xmlns="http://www.w3.org/2000/svg">`;
+  let s = `<svg viewBox="0 0 940 222" class="figc" xmlns="http://www.w3.org/2000/svg">`;
   // ---- corte do núcleo com o carretel: perna central no meio, janelas dos dois lados
   const X0 = 20, X1 = 250, Y0 = 36, Y1 = 176, t = 22;           // contorno e espessura de perna/culatra
   const cl = 135 - 24, cr = 135 + 24;                            // perna central
@@ -1318,7 +1320,7 @@ function figNucleo(shape, core) {
   // cotas do carretel na janela direita: b ao longo da perna, h radial
   const bx0 = cr + tw, bx1 = cr + tw + hw, by0 = wy0 + ab, by1 = wy1 - ab;
   s += ln(bx1, by0, X1 + 10, by0, ext) + ln(bx1, by1, X1 + 10, by1, ext) + dV(by0, by1, X1 + 8, v("b", core && core.b, 2));
-  s += ln(bx0, by1, bx0, Y1 + 18, ext) + ln(bx1, by1, bx1, Y1 + 18, ext) + dH(bx0, bx1, Y1 + 16, v("h", core && core.h, 2));
+  s += ln(bx0, by1, bx0, Y1 + 16, ext) + ln(bx1, by1, bx1, Y1 + 16, ext) + dH(bx0, bx1, Y1 + 12, v("h", core && core.h, 2), true);
   // ---- vista do eixo: tubo (medida externa), enrolamento a h dele e lN no meio da altura
   const cx = 490, cy = 104, hh = 24;
   const [w, hg, r] = shape === "rect" ? [92, 60, 0] : shape === "oval" ? [100, 60, 30] : [72, 72, 36];
@@ -1328,15 +1330,15 @@ function figNucleo(shape, core) {
   s += rr(0, corpo) + rr(-4, nucleo);
   s += core && core.Ae > 0 ? tx(cx, cy - 2, "Ae") + tx(cx, cy + 10, fx(core.Ae, 1) + " mm²") : tx(cx, cy + 4, "Ae");
   const yA = cy + hg / 2 + hh + 16, xB = cx - w / 2 - hh - 14;
-  s += ln(cx - w / 2, cy + 10, cx - w / 2, yA + 4, ext) + ln(cx + w / 2, cy + 10, cx + w / 2, yA + 4, ext) + dH(cx - w / 2, cx + w / 2, yA, v(shape === "round" ? _t("tubo A (Ø)") : _t("tubo A"), core && core.tA, 2));
+  s += ln(cx - w / 2, cy + 10, cx - w / 2, yA + 4, ext) + ln(cx + w / 2, cy + 10, cx + w / 2, yA + 4, ext) + dH(cx - w / 2, cx + w / 2, yA, v(shape === "round" ? _t("tubo A (Ø)") : _t("tubo A"), core && core.tA, 2), true);
   if (shape !== "round") s += ln(cx - 14, cy - hg / 2, xB - 4, cy - hg / 2, ext) + ln(cx - 14, cy + hg / 2, xB - 4, cy + hg / 2, ext) + dV(cy - hg / 2, cy + hg / 2, xB, v(_t("tubo B"), core && core.tB, 2), -1);
   s += dH(cx + w / 2, cx + w / 2 + hh, cy - hg / 2 - hh - 6, v("h", core && core.h, 2)) + ln(cx + w / 2, cy - hg / 2 - hh - 10, cx + w / 2, cy - hg / 2, ext);
   const k = r ? (r + hh / 2) * 0.29 : 0, xl = cx + w / 2 + hh / 2 - k, yl = cy + hg / 2 + hh / 2 - k;
   s += ln(xl, yl, xl + 26, yl + 22, 'stroke-width="0.7"') + tx(xl + 29, yl + 30, v("lN", core && core.MLT), "start");
   // ---- na placa: vista de cima (X × Y) e lateral (Z)
   s += tx(760, 16, _t("na placa"), "middle", "axl");
-  s += `<rect x="678" y="58" width="104" height="80" rx="2" ${corpo}/>` + dH(678, 782, 160, v(_t("placa X"), core && core.Lx)) + dV(58, 138, 670, v(_t("placa Y"), core && core.Ly), -1);
-  s += tx(930, 204, _t("dimensões em mm"), "end", "axl");
+  s += `<rect x="678" y="58" width="104" height="80" rx="2" ${corpo}/>` + dH(678, 782, 152, v(_t("placa X"), core && core.Lx), true) + dV(58, 138, 670, v(_t("placa Y"), core && core.Ly), -1);
+  s += tx(930, 216, _t("dimensões em mm"), "end", "axl");
   s += `<rect x="810" y="78" width="30" height="60" rx="2" ${corpo}/>` + ln(800, 138, 870, 138, 'stroke="#6f8f70" stroke-width="2"') + dV(78, 138, 850, v(_t("altura Z"), core && core.Lz));
   return s + "</svg>";
 }
@@ -1348,7 +1350,7 @@ function desenhosDatasheet(core, semImagem) {
   const base = "img/nucleos/" + core.n.replace(/[^A-Za-z0-9.]+/g, "_").replace(/^_+|_+$/g, "");
   const fila = h("div", { class: "dsimg" });
   let faltam = 2;
-  ["nucleo", _t("carretel")].forEach((t) => {
+  ["nucleo", "carretel"].forEach((t) => {   // parte do nome do arquivo (não traduzir)
     const im = h("img", { src: `${base}_${t}.png`, alt: t === "nucleo" ? _t("núcleo") : _t("carretel"), loading: "lazy" });
     im.onerror = () => { im.remove(); if (--faltam === 0 && semImagem) semImagem(); };
     fila.append(im);
