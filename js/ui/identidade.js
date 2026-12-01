@@ -1,6 +1,6 @@
 // ===================================================================
 //  Identidade visual GEDRE (fixa: logo, cores, instituição), identificação do projeto
-//  e aba "Prévia do relatório"
+//  e aba "Relatório"
 // ===================================================================
 const IDENT = Object.freeze({
   org: "GEDRE – Inteligência em Iluminação",
@@ -69,7 +69,7 @@ function infoSection() {
     h("div", { class: "muted" }, "Campos vazios saem em branco no PDF, para preencher à mão."));
 }
 
-// ---------------- aba "Prévia do relatório": o PDF real do projeto selecionado, ocupando a tela
+// ---------------- aba "Relatório": o PDF real do projeto selecionado, ocupando a tela, e o botão de exportar
 let _pvUrl = null;
 function renderPrevia() {
   window.scrollTo(0, 0);
@@ -78,19 +78,20 @@ function renderPrevia() {
   if (_pvUrl) { URL.revokeObjectURL(_pvUrl); _pvUrl = null; }
   const R = S.cur;
   if (!R || !R.pcs) {
-    box.append(h("div", { class: "empty" }, "Nenhum projeto selecionado. Clique em Calcular e escolha um projeto: a prévia mostra o relatório de produção completo dele."));
+    box.append(h("div", { class: "empty" }, "Nenhum projeto selecionado. Clique em Calcular na aba Projeto e escolha um projeto: aqui aparece o relatório de produção completo dele."));
     return;
   }
   let rel;
   try { rel = montaRelatorio(R); }
   catch (e) { box.append(h("div", { class: "flags" }, "Não foi possível montar o relatório: " + e.message)); return; }
   _pvUrl = URL.createObjectURL(new Blob([rel.bytes], { type: "application/pdf" }));
-  const fr = h("iframe", { class: "pvframe", src: _pvUrl + "#zoom=100", title: "Prévia do relatório" });
+  const fr = h("iframe", { class: "pvframe", src: _pvUrl + "#zoom=100", title: "Relatório" });
   box.append(
     h("div", { class: "pvbar" },
       h("b", {}, `${R.core.n} · ${R.mat.n} · ${R.d.N.join(":")}`),
       h("span", { class: "muted" }, ` — ${rel.pages} página${rel.pages > 1 ? "s" : ""} · ${rel.fname}`),
-      R.ok ? null : h("span", { class: "warn" }, " · projeto inviável: " + R.reasons.join("; "))),
+      R.ok ? null : h("span", { class: "warn" }, " · projeto inviável: " + R.reasons.join("; ")),
+      h("button", { class: "bp", id: "bExp", onclick: exportPDF, title: "Exporta o relatório de produção (PDF) do projeto selecionado: corte, sequência de bobinagem, comprimentos de fio, materiais e ensaios" }, "Exportar PDF")),
     fr);
   ajustaPrevia();
 }

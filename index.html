@@ -22,23 +22,24 @@
           <div class="org" id="orgName"></div>
         </div>
       </div>
-      <button class="bs" id="bNew" title="Volta às entradas iniciais (o banco de núcleos é mantido)">Novo</button>
-      <label class="bs" title="Abrir um projeto salvo (.json)">Abrir<input type="file" id="fOpen"
-          accept=".json,application/json" hidden></label>
-      <button class="bs" id="bSave" title="Salva em .json as entradas e os núcleos, materiais e fios acrescentados na aba Tabelas">Salvar</button>
-      <div class="sp"></div>
-      <button class="bp" id="bOpt">Calcular</button>
-      <button class="bs" id="bExp"
-        title="Exporta o relatório de produção (PDF) do projeto selecionado: corte, sequência de bobinagem, comprimentos de fio, materiais e ensaios">Exportar
-        PDF</button>
     </header>
     <nav class="tabs"><button data-t="proj" class="on">Projeto</button><button data-t="db">Tabelas</button><button
-        data-t="ident">Prévia do relatório</button><button data-t="model">Modelos e premissas</button></nav>
+        data-t="ident">Relatório</button><button data-t="model">Modelos e premissas</button></nav>
   </div>
 
   <section class="pane" id="p-proj">
     <div class="wrap">
-      <aside id="inputs"></aside>
+      <div class="lcol">
+        <div class="pjbar">
+          <button class="bs" id="bNew" title="Volta às entradas iniciais (o banco de núcleos é mantido)">Novo</button>
+          <label class="bs" title="Abrir um projeto salvo (.json)">Abrir<input type="file" id="fOpen"
+              accept=".json,application/json" hidden></label>
+          <button class="bs" id="bSave" title="Salva em .json as entradas e os núcleos, materiais e fios acrescentados na aba Tabelas">Salvar</button>
+          <div class="sp"></div>
+          <button class="bp" id="bOpt">Calcular</button>
+        </div>
+        <aside id="inputs"></aside>
+      </div>
       <main>
         <div class="statusbar"><span id="status">Pronto.</span>
           <div id="prog"></div>

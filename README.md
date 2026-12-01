@@ -9,7 +9,7 @@ GEDRE – Inteligência em Iluminação · UFSM / Centro de Tecnologia.
 1. Abra `index.html` em um navegador (Chrome, Edge ou Firefox). Funciona direto do disco (`file://`); não precisa de servidor.
 2. Na aba **Projeto**, preencha as entradas (coluna da esquerda) e clique em **Calcular**.
 3. Escolha um projeto na tabela de resultados (ou no gráfico de Pareto) para ver o detalhe: corte do carretel, perfil de MMF, tabela de enrolamentos e núcleo.
-4. **Exportar PDF** gera o relatório de produção do projeto selecionado; a aba **Prévia do relatório** mostra o mesmo PDF inteiro, antes de baixar.
+4. A aba **Relatório** mostra o relatório de produção (PDF) do projeto selecionado; o botão **Exportar PDF**, nela, baixa o arquivo.
 
 As entradas ficam salvas no navegador. Para guardar ou trocar de projeto, use **Salvar** / **Abrir** (arquivo `.json`, que inclui as entradas e o banco de núcleos e materiais). **Novo** volta às entradas iniciais. O projeto selecionado pode ser ajustado à mão em **Editar este projeto**, logo abaixo da tabela de resultados.
 
@@ -39,11 +39,11 @@ As tabelas ficam em arquivos separados na pasta `js/dados/`. Núcleos e fios sã
 
 | Arquivo | Conteúdo |
 |---|---|
-| `nucleos.js` | Conjuntos núcleo + carretel: Ae, Amin, le, Ve, AN, lN (MLT), largura b e altura h úteis do carretel, formato da perna, contorno na placa (placa X × Y) , altura Z acima da placa e medidas externas do tubo do carretel (tubo A × B). Dados de datasheet TDK; b, h e o contorno lidos dos desenhos dos núcleos e carretéis. |
+| `nucleos.js` | Conjuntos núcleo + carretel: Ae, le, Ve, lN (MLT), largura b e altura h úteis do carretel, formato da perna, contorno na placa (placa X × Y) , altura Z acima da placa e medidas externas do tubo do carretel (tubo A × B). Dados de datasheet TDK e Ouge; b, h e o contorno lidos dos desenhos dos núcleos e carretéis. |
 | `materiais.js` | Banco de ferrites, um registro por material com tudo o que o cálculo usa: fabricante, Bsat, µr, origem dos dados e as curvas do datasheet (pontos f, B, Pv das curvas Pv×B, temperatura delas e curva Pv×T). Material sem curvas leva o Steinmetz de um ponto (Pv100, α, β). |
 | `fios.js` | Fios comerciais: esmaltado (paralelado à mão), TIW e litz. Quais o otimizador usa se escolhe no app, no card "Núcleos, materiais e fios" (faixa de AWG, paralelo e litz). |
 
-`datasheets/` guarda os datasheets usados para preencher as tabelas.
+`datasheets/` guarda os datasheets usados para preencher as tabelas. `img/nucleos/` tem os desenhos do núcleo e do carretel recortados desses PDFs, mostrados no detalhe do projeto; para gerar de novo (depois de acrescentar um núcleo e o PDF dele), rode `python ferramentas/imagens_datasheets.py` na raiz (precisa de PyMuPDF e Pillow).
 
 ## Relatório de produção (PDF)
 
@@ -62,13 +62,15 @@ js/dados/                 fontes de dados
 js/calculo/               cálculo: uma classe por modelo (ver abaixo)
 js/ui/                    interface
   interface.js              entradas, resultados, desenhos e editor das tabelas
-  identidade.js             identidade visual GEDRE (fixa), identificação do projeto e aba Prévia do relatório
+  identidade.js             identidade visual GEDRE (fixa), identificação do projeto e aba Relatório
   dicas.js                  dicas (tooltips) das entradas
   logo_gedre.js             logotipo GEDRE (embutido)
   inicio.js                 inicialização da página
 js/relatorio/             relatório de produção
   relatorio.js              montagem do relatório
   pdf.js                    gerador de PDF próprio
+img/nucleos/              desenhos do núcleo e do carretel (recortados dos datasheets)
+ferramentas/              imagens_datasheets.py: gera img/nucleos a partir de datasheets/
 ```
 
 ### Módulos de cálculo (`js/calculo/`)
@@ -82,7 +84,7 @@ Cada parte do cálculo é uma classe num arquivo próprio (a leitura das tabelas
 | `formaOnda.js` | `EstimadorFormaOnda` (`formaOnda`) | forma de onda a partir de Ipk/Irms, espectro de Fourier, correntes para outro N, referência de fluxo |
 | `perdasCobre.js` | `PerdasCobreDowell` (`perdasCobre`) | Dowell camada a camada por harmônico |
 | `dispersao.js` | `EstimadorDispersao` (`dispersao`) | indutância de dispersão 1D |
-| `comprimentoFio.js` | `EstimadorComprimentoFio` (`comprimento`) | espira pela geometria do tubo do carretel (redondo ou retangular) em cada raio; comprimento de fio por camada/passo/enrolamento, fita |
+| `comprimentoFio.js` | `EstimadorComprimentoFio` (`comprimento`) | espira pela geometria do tubo do carretel (redondo, retangular ou oblongo) em cada raio; comprimento de fio por camada/passo/enrolamento, fita |
 | `bobinagem.js` | `Bobinagem` (`bobinagem`) | espiras em camadas, cálculo de cada porção, empilhamento na janela |
 | `perdasNucleo.js` | `PerdasNucleoIGSE` (`perdasNucleo`) | perdas no núcleo pela iGSE |
 | `entreferro.js` | `EstimadorEntreferro` (`entreferro`) | entreferro com espraiamento |

@@ -11,7 +11,7 @@
 //   5 Ø externo (mm) diâmetro externo com isolação (litz: diâmetro do cordão)
 //   6 fios          número de fios elementares (só litz)
 //
-//  Folha: espessura do cobre na coluna 4; largura definida pela janela util do carretel.
+//  Folha: espessura do cobre na coluna 4; largura definida pela janela útil do carretel.
 //  Esmaltados e TIW: o otimizador também monta arranjos manuais com 1 até "Fios em paralelo" fios
 //  lado a lado. Litz: são cordões comerciais já trançados (até 2 em paralelo). Quais fios o otimizador
 //  usa se escolhe no app, no card "Núcleos, materiais e fios" (faixa de AWG, paralelo e litz).

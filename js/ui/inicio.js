@@ -1,6 +1,6 @@
 // ===================================================================
 //  Inicialização da página: aplica a identidade visual, recupera as entradas salvas
-//  neste navegador, liga os botões do cabeçalho e as abas e desenha a tela inicial.
+//  neste navegador, liga os botões da aba Projeto e as abas e desenha a tela inicial.
 // ===================================================================
 window.addEventListener("DOMContentLoaded", () => {
   applyTheme();
@@ -12,9 +12,6 @@ window.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("input", (e) => { if (e.target.closest("#inputs")) autosave(); });
   document.addEventListener("change", (e) => { if (e.target.closest("#inputs")) autosave(); });
   $("#bOpt").addEventListener("click", runOpt);
-  $("#bExp").addEventListener("click", exportPDF);
-  // sem projeto selecionado ainda, não há o que exportar
-  $("#bExp").disabled = true;
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => tab(b.dataset.t)));
   renderInputs(); renderResults();
 });

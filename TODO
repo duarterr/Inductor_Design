@@ -1,25 +1,9 @@
+Conferir ortografia e acentuação de tudo.
+Opção para mudar para inglês (troca todos os labels e figuras, etc) e gera o relatório em inglês. De preferência algo modular, com código fácil de manter e de adicionar novas línguas.
+
 ====================================================================
 NÚCLEOS E GEOMETRIAS — PENDÊNCIAS
 ====================================================================
-É preciso um formato novo de perna central. ATQ é um retângulo com lados arredondados (ou um circulo com meio alongado).
-
-REGRA GERAL (footprint por orientação do carretel):
-- Carretéis com versão HORIZONTAL e VERTICAL devem ser LINHAS SEPARADAS
-  na tabela de núcleos: a mesma geometria magnética (Ae, le, Ve, AN, lN,
-  b, h, tubo) mas placa X/Y e altura Z diferentes (deitado x em pé).
-  Nomear por orientação, ex.: "ATQ23.7/14.6 H" e "ATQ23.7/14.6 V".
-
-ATQ (Ouge) — JÁ ADICIONADO, mas refinar:
-- b, h, AN, lN, placa X/Y, altura Z e tubo A foram DERIVADOS da geometria
-  do núcleo (ATQ Core.pdf), NÃO dos desenhos dos carretéis. Reler
-  "ATQ Bobbin.pdf" e corrigir com os valores reais de bobinagem/footprint.
-- Separar por orientação do carretel (footprints diferentes):
-    Horizontais: ATQ2301, ATQ2304, ATQ2516, ATQ2520, ATQ2521, ATQ2522, ATQ2522A
-    Verticais:   ATQ2307, ATQ2310, ATQ2401
-  (hoje há 1 linha por tamanho, footprint quadrado aproximado = A×A, sem
-   distinguir H/V.)
-- 3 tamanhos têm Ae·le ≠ Ve no próprio datasheet Ouge (ATQ17/13, ATQ17/15.6
-  ~13%; ATQ23.7/13 ~5%): conferir contra a Ouge se forem usados.
 
 ED (Ouge) — NÃO ADICIONADO:
 - 28 tamanhos em 10 formas distintas (Fig 1-10). Datasheet com problemas:

@@ -21,8 +21,8 @@ class Tabelas {
   static nucleos() {
     const n = Tabelas.num;
     return Tabelas.ler(typeof TABELA_NUCLEOS !== "undefined" ? TABELA_NUCLEOS : "").map((r) => ({
-      n: r[0], fam: r[1] || "", Ae: n(r[2]), Amin: n(r[3]), le: n(r[4]), Ve: n(r[5]), AN: n(r[6]), MLT: n(r[7]),
-      b: n(r[8]), h: n(r[9]), shape: /^rect/i.test(r[10] || "") ? "rect" : "round", Lx: n(r[11]), Ly: n(r[12]), Lz: n(r[13]), tA: n(r[14]), tB: n(r[15]), src: r[16] || "", obs: r[17] || "",
+      n: r[0], fam: r[1] || "", Ae: n(r[2]), le: n(r[3]), Ve: n(r[4]), MLT: n(r[5]),
+      b: n(r[6]), h: n(r[7]), shape: /^rect/i.test(r[8] || "") ? "rect" : /^(oval|obl)/i.test(r[8] || "") ? "oval" : "round", Lx: n(r[9]), Ly: n(r[10]), Lz: n(r[11]), tA: n(r[12]), tB: n(r[13]), src: r[14] || "",
     })).filter((c) => c.n && c.Ae > 0 && c.le > 0 && c.Ve > 0 && c.b > 0 && c.h > 0 && c.MLT > 0);
   }
   // banco de materiais (MATERIAIS, em materiais.js)
@@ -30,12 +30,12 @@ class Tabelas {
     return (typeof MATERIAIS !== "undefined" ? MATERIAIS : []).map(Tabelas.material).filter(Boolean);
   }
   // registro de materiais.js (ou um material já no formato interno, como os salvos pela aba Tabelas)
-  //  → { n, src, Bsat, mu, obs, curvas?, P100, a, bt }; null se não dá para calcular perdas com ele
+  //  → { n, src, Bsat, mu, obs, nota, curvas?, P100, a, bt }; null se não dá para calcular perdas com ele
   static material(r) {
     if (!r) return null;
     const n = Tabelas.num, st = r.steinmetz || {}, c = r.curvas;
     const m = {
-      n: String(r.nome ?? r.n ?? "").trim(), src: r.fonte ?? r.src ?? "", Bsat: n(r.Bsat), mu: n(r.mur ?? r.mu), obs: r.obs || "",
+      n: String(r.nome ?? r.n ?? "").trim(), src: r.fonte ?? r.src ?? "", Bsat: n(r.Bsat), mu: n(r.mur ?? r.mu), obs: r.obs || "", nota: r.nota || "",
       P100: n(st.Pv100 ?? r.P100), a: n(st.alfa ?? r.a), bt: n(st.beta ?? r.bt),
     };
     if (c && Tabelas.curvasValidas(c.pv)) m.curvas = { tref: n(c.tref) || 100, pv: c.pv.map((p) => p.map(Number)), temp: (c.temp || []).map((p) => p.map(Number)) };

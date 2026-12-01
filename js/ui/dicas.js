@@ -11,7 +11,7 @@ const DICAS = {
   "Projeto": "Entradas, resultados e detalhe do projeto escolhido.",
   "Tabelas": "Núcleos, materiais e fios usados no cálculo. Aqui também se acrescentam itens novos.",
   "Modelos e premissas": "Como perdas, dispersão, entreferro e nota são calculados.",
-  "Prévia do relatório": "O relatório de produção (PDF) do projeto selecionado, completo, como sai no Exportar PDF.",
+  "Relatório": "O relatório de produção (PDF) do projeto selecionado, completo, como sai no Exportar PDF.",
 
   // seções
   "Identificação do projeto": "Dados de registro. Só aparecem no PDF; não afetam o cálculo.",
@@ -112,20 +112,18 @@ const DICAS = {
   "db|Núcleo": "Nome do conjunto núcleo + carretel.",
   "Família": "Agrupa os núcleos no seletor (PQ, RM, E, EFD…).",
   "Ae mm²": "Área efetiva da seção do núcleo.",
-  "Amin mm²": "Área mínima da seção (informativa).",
   "le mm": "Comprimento efetivo do caminho magnético.",
   "Ve mm³": "Volume efetivo do núcleo (sem valor, usa Ae·le).",
-  "AN mm²": "Área de enrolamento do carretel (sem valor, usa b·h).",
   "lN mm": "Comprimento médio de espira do carretel (MLT).",
   "b mm": "Largura útil do carretel, entre as abas (direção axial).",
   "h mm": "Altura útil de bobinagem (direção radial).",
-  "Perna": "Formato da perna central: redonda (PQ, RM, ETD) ou retangular (E, EFD).",
+  "Perna": "Formato da perna central: redonda (PQ, RM, ETD), retangular (E, EFD) ou oblonga (ATQ: retângulo com as pontas arredondadas).",
   "perna": "Formato da perna central.",
   "placa X mm": "Contorno do componente montado (núcleo + carretel) visto de cima, numa direção. Vazio: área estimada pelo Ve.",
   "placa Y mm": "Contorno do componente montado (núcleo + carretel) visto de cima, na outra direção.",
   "altura Z mm": "Altura do componente acima da placa, sem os pinos. Vazio: estimada pelo Ve.",
-  "tubo A mm": "Tubo do carretel, medida externa: diâmetro (perna redonda) ou largura (perna retangular). Define o comprimento da 1ª espira.",
-  "tubo B mm": "Profundidade externa do tubo do carretel (só perna retangular).",
+  "tubo A mm": "Tubo do carretel, medida externa: diâmetro (perna redonda) ou medida na direção X (perna retangular ou oblonga). Define o comprimento da 1ª espira.",
+  "tubo B mm": "Tubo do carretel, medida externa na direção Y (só perna retangular ou oblonga).",
   "Pv100 kW/m³": "Perda volumétrica senoidal a 100 kHz, 200 mT de pico e ~100 °C. Só é usada (com α e β) no material sem curvas Pv×B.",
   "Fonte do material": "Fabricante ou origem dos dados de material.",
   "α": "Expoente de frequência de Steinmetz (só sem curvas Pv×B).",
@@ -195,7 +193,7 @@ function _rotulo(el) {
 function _dicaChip(el) {
   const n = el.textContent.trim();
   const c = (typeof CORES !== "undefined" ? CORES : []).find((x) => x.n === n);
-  if (c) return `${c.n}: Ae ${fx(c.Ae, 1)} mm², le ${fx(c.le, 1)} mm, Ve ${fx(c.Ve, 0)} mm³, AN ${fx(c.AN, 1)} mm², b×h ${fx(c.b, 2)}×${fx(c.h, 2)} mm, lN ${fx(c.MLT, 1)} mm`;
+  if (c) return `${c.n}: Ae ${fx(c.Ae, 1)} mm², le ${fx(c.le, 1)} mm, Ve ${fx(c.Ve, 0)} mm³, b×h ${fx(c.b, 2)}×${fx(c.h, 2)} mm, lN ${fx(c.MLT, 1)} mm`;
   const m = (typeof MATS !== "undefined" ? MATS : []).find((x) => x.n === n);
   if (m) {
     const r = MODELOS.perdasNucleo.resumo(m);

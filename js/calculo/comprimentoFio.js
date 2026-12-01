@@ -5,6 +5,8 @@
 //  O comprimento é o perímetro da curva paralela ao tubo a essa distância:
 //    tubo redondo (Ø D):           π·(D + 2r)          = π·D       + 2π·r
 //    tubo retangular (A × B):      2·(A + B) + 2π·r    (lados retos + quatro quartos de círculo)
+//    tubo oblongo (A × B, estádio: retângulo com as pontas em semicírculo de Ø = menor lado):
+//                                  2·(maior − menor) + π·menor + 2π·r
 //  Logo as espiras da 1ª camada são as mais curtas e cada camada acima é 2π·Δr mais longa.
 //  Sem as medidas do tubo na tabela, a espira junto ao carretel sai de lN − π·h
 //  (lN do datasheet tomado como espira no meio da janela).
@@ -15,12 +17,14 @@ class EstimadorComprimentoFio {
     const g = this.tubo(core);
     if (g.forma === "redondo") return Math.PI * g.A * 1e-3;
     if (g.forma === "retangular") return 2 * (g.A + g.B) * 1e-3;
+    if (g.forma === "oblongo") { const L = Math.max(g.A, g.B), w = Math.min(g.A, g.B); return (2 * (L - w) + Math.PI * w) * 1e-3; }
     return core.MLT * 1e-3 - Math.PI * (core.h * 1e-3);
   }
-  // geometria do tubo usada: { forma: "redondo" | "retangular" | "lN", A, B (mm) }
+  // geometria do tubo usada: { forma: "redondo" | "retangular" | "oblongo" | "lN", A, B (mm) }
   tubo(core) {
     if (core.shape === "round" && core.tA > 0) return { forma: "redondo", A: core.tA };
-    if (core.shape !== "round" && core.tA > 0 && core.tB > 0) return { forma: "retangular", A: core.tA, B: core.tB };
+    if (core.shape === "oval" && core.tA > 0 && core.tB > 0) return { forma: "oblongo", A: core.tA, B: core.tB };
+    if (core.shape === "rect" && core.tA > 0 && core.tB > 0) return { forma: "retangular", A: core.tA, B: core.tB };
     return { forma: "lN" };
   }
   // perímetro da espira a uma distância r (m) do tubo
