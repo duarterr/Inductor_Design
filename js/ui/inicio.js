@@ -13,6 +13,8 @@ window.addEventListener("DOMContentLoaded", () => {
   // altura real do cabeçalho fixo (muda com o zoom e a largura): posição das partes que ficam presas
   const topo = () => document.documentElement.style.setProperty("--topo", $(".topbar").offsetHeight + "px");
   topo(); window.addEventListener("resize", topo);
+  // caixas numéricas sem setas (CSS) e sem a rolagem do mouse mudando o valor da caixa em foco
+  document.addEventListener("wheel", (e) => { if (e.target.matches && e.target.matches("input[type=number]:focus")) e.target.blur(); }, { passive: true });
   applyTheme();
   applySnap(store.get("magd_state"));
   $("#bSave").addEventListener("click", saveFile);
