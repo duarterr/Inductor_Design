@@ -146,8 +146,11 @@ class Otimizador {
       // fronteira perda × altura × penalidade do fio: sem a penalidade, 10×AWG14 eliminava 1×AWG14
       // por uma perda CA desprezível, antes que a nota de fabricação pudesse pesar
       L.forEach((o) => (o.pen = MODELOS.fabricacao.penalidadeFio(o.wire)));
+      // o de menor altura fica sempre: em janela apertada é o único que cabe, e a amostragem por perda
+      // o descartava (fronteira com o fio mais grosso de cada nível e os paralelos de menor perda)
       const P = this.naoDominados(L, [(o) => o.loss, (o) => o.bld, (o) => o.pen]);
-      cand.push(this.amostrarFronteira(P, O.K, (o) => o.loss, (o) => o.pen));
+      const baixo = P.reduce((m, o) => (o.bld < m.bld || (o.bld === m.bld && o.loss < m.loss) ? o : m));
+      cand.push(this.amostrarFronteira(P, O.K, (o) => o.loss, (o) => o.pen, [baixo]));
     }
     return cand;
   }
@@ -213,12 +216,12 @@ class Otimizador {
     }
     return F.map((i) => L[i]);
   }
-  // até K itens da fronteira: primeiro o melhor (key) de cada nível de penalidade (assim o fio
-  // simples nunca sai), depois o restante espaçado igualmente na ordem de key
-  amostrarFronteira(P, K, key, nivel) {
+  // até K itens da fronteira: primeiro os fixos, depois o melhor (key) de cada nível de penalidade
+  // (assim o fio simples nunca sai), depois o restante espaçado igualmente na ordem de key
+  amostrarFronteira(P, K, key, nivel, fixos = []) {
     P = P.slice().sort((a, b) => key(a) - key(b));
     if (P.length <= K) return P;
-    const sel = [], vistos = new Set();
+    const sel = fixos.slice(), vistos = new Set();
     for (const o of P.slice().sort((a, b) => nivel(a) - nivel(b) || key(a) - key(b))) {
       if (sel.length >= K) break;
       if (!vistos.has(nivel(o))) { vistos.add(nivel(o)); sel.push(o); }
