@@ -5,7 +5,7 @@
 #  Ouge ATQ: figura do núcleo no cabeçalho da tabela; carretel pela área de desenho da página.
 #  Uso: python ferramentas/imagens_datasheets.py   (na raiz do projeto)
 import re, os, sys, pymupdf
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageDraw
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DS, OUT = os.path.join(RAIZ, "datasheets"), os.path.join(RAIZ, "img", "nucleos")
 DPI = 130
@@ -84,13 +84,35 @@ def desenho(pg, nucleo=False):
     r = maior_imagem(pg)
     return r if r and r.width > 120 else None
 
-def salva(pg, reg, arq):
-    # renderiza a região e apara a margem branca
+def salva(pg, reg, arq, apaga=()):
+    # renderiza a região, pinta de branco os retângulos de apaga (pt na página) e apara a margem branca
     pix = pg.get_pixmap(dpi=DPI, clip=reg)
     im = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+    k = DPI / 72
+    for a in apaga:
+        ImageDraw.Draw(im).rectangle([(a[0] - reg.x0) * k, (a[1] - reg.y0) * k, (a[2] - reg.x0) * k, (a[3] - reg.y0) * k], fill="white")
     cx = ImageOps.invert(im.convert("L")).point(lambda v: 255 if v > 40 else 0).getbbox()
     if cx: im = im.crop((max(0, cx[0] - 6), max(0, cx[1] - 6), min(im.width, cx[2] + 6), min(im.height, cx[3] + 6)))
     im.convert("L").save(arq, optimize=True)
+
+# carretéis com região fixa: página (1 = primeira), região (pt) e, opcional, retângulos a apagar (pt)
+#  EFD: a vista de cima e as cotas de fora ficam separadas da vista de frente e saíam cortadas
+#  RM: só as vistas de cima e de lado da 1ª versão do carretel, sem tabela de pinos, furação da
+#      placa, outras versões e grampo
+CARRETEL_REG = {
+    "RM4": (5, (92, 383, 232, 622)),
+    "RM5": (5, (48, 398, 212, 632), [(205, 390, 240, 525)]),
+    "RM6": (5, (48, 422, 215, 660)),
+    "RM7": (5, (46, 355, 210, 612)),
+    "RM8": (5, (58, 400, 228, 665)),
+    "RM10": (5, (100, 420, 268, 661)),
+    "RM12": (5, (50, 365, 214, 606), [(50, 362, 93, 382)]),
+    "RM14": (5, (52, 385, 240, 626)),
+    "EFD15/8/5": (3, (46, 469, 215, 790)),
+    "EFD20/10/7": (4, (44, 432, 220, 748)),
+    "EFD25/13/9": (3, (46, 434, 240, 766)),
+    "EFD30/15/9": (3, (46, 442, 234, 768)),
+}
 
 def tdk(nome, pdf, esc=None):
     d = pymupdf.open(pdf)
@@ -100,6 +122,10 @@ def tdk(nome, pdf, esc=None):
     r = desenho(d[ini], True)
     if r: salva(d[ini], r, os.path.join(OUT, f"{slug(nome)}_nucleo.png")); feitos.append("nucleo")
     ori = nome[-1] if re.search(r"\s[HV]$", nome) else None      # carretel horizontal ou vertical
+    if nome in CARRETEL_REG:
+        p, reg, *apaga = CARRETEL_REG[nome]
+        salva(d[p - 1], pymupdf.Rect(reg), os.path.join(OUT, f"{slug(nome)}_carretel.png"), apaga[0] if apaga else ())
+        return feitos + [f"carretel p{p} (região fixa)"]
     for i in range(ini + 1, len(d)):
         t = d[i].get_text()
         if ori == "H" and "axis vertical" in t: continue

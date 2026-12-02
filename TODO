@@ -1,14 +1,8 @@
 ====================================================================
-NÚCLEOS E GEOMETRIAS — PENDÊNCIAS
+API
 ====================================================================
 
-ED (Ouge) — NÃO ADICIONADO:
-- 28 tamanhos em 10 formas distintas (Fig 1-10). Datasheet com problemas:
-  colunas deslocadas, erros de digitação (ex.: ED25.8/11/36 Ae=16.032, deve
-  ser ~160), e linhas sem dados (ED18/12.6/9.4). Precisa derivação de janela
-  POR FORMA + leitura do carretel (ED BOBBIN.pdf). Separar H/V.
-
-EDR (Ouge) — NÃO ADICIONADO:
-- 30 tamanhos em 6 formas. Le/Ae/Ve limpos no datasheet. Cores baixo-perfil/
-  alongados, muitas variantes -B/-C/-D. Precisa derivação de janela por forma
-  + carretel (EDR BOBBIN(1).pdf). Separar H/V.
+- API: um programa externo envia para a página todos os parâmetros necessários
+  (operação, enrolamentos, metas, construção, otimização, núcleos/materiais) e
+  recebe os resultados (projetos viáveis, perdas, dispersão, volume…). Assim
+  seria possível otimizar o conversor ao mesmo tempo que se otimiza o magnético.
