@@ -36,8 +36,9 @@ class AvaliadorProjeto {
     R.Llk = ws.hasSec ? M.dispersao.indutancia(core, st.LI) : NaN;
     R.LlkPct = ctx.op.L > 0 ? (R.Llk / ctx.op.L) * 100 : NaN;
     R.build = st.build; R.fill = st.build / (core.h * 1e-3);
-    R.Ve = M.volume.volume(core, R);
+    R.Ve = core.Ve;
     R.fp = M.footprint.dimensoes(core, ctx.cores); R.Afp = R.fp.area;
+    R.Vol = M.volume.volume(core, R);
     R.J = d.wires.map((w, i) => {
       const pc = pcs.find((p, k) => toks[k].w === i);
       return ws.sp[i].Irms / (pc ? pc.Acu : w.Acu) / 1e6;

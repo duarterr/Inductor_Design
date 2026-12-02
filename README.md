@@ -21,7 +21,7 @@ A única dependência externa é a fonte IBM Plex (Google Fonts); sem internet, 
 - **Enrolamentos:** para cada enrolamento, Ipk e Irms; o cálculo assume uma aproximação triangular e deduz pulso/CCM pela razão entre eles. O botão “onda” mostra a curva assumida ao longo de um período completo de fsw, com eixo em µs. Ipk e Irms não identificam sozinhos a forma real nem o modo do conversor. Também podem ser informados os pinos de início e fim. Com dois ou mais enrolamentos, os N informados servem só como relação de espiras alvo; a ferramenta encontra as espiras. Para indutor de um enrolamento não é preciso informar N. Nos transformadores não há distinção entre secundário e auxiliar.
 - **Metas e limites:** B pico máximo, densidade de corrente máxima, ΔT máximo, dispersão alvo (pode ser exigida ou só penalizada) e entreferro máximo.
 - **Construção:** margem lateral, fitas (entre enrolamentos, por camada, externa), fator de empacotamento, abaulamento, isolação de folha, número de camadas e modelo de Fr.
-- **Otimização:** tolerâncias e faixas da busca. As espiras são sempre varridas, uma a uma, de N mínimo (Bmax) até o limite do entreferro máximo ou da janela cheia; tolerâncias das relações de espiras (principais e auxiliares), faixa de AWG, fios em paralelo, candidatos por enrolamento, espessuras de folha e pesos da nota (perdas, dispersão, fabricação, tamanho, área na placa).
+- **Otimização:** tolerâncias e faixas da busca. As espiras são sempre varridas, uma a uma, de N mínimo (Bmax) até o limite do entreferro máximo ou da janela cheia; tolerâncias das relações de espiras (principais e auxiliares), faixa de AWG, fios em paralelo, candidatos por enrolamento, espessuras de folha e pesos da nota (perdas, dispersão, fabricação, volume, área na placa).
 
 ## O que é calculado
 
@@ -29,7 +29,7 @@ A única dependência externa é a fonte IBM Plex (Google Fonts); sem internet, 
 - **Cobre:** Dowell camada a camada em cada harmônico (por porção ou 1D com equilíbrio de ampère-espiras), com tratamento de litz e folha e resistividade corrigida pela temperatura.
 - **Dispersão:** modelo 1D pela energia do campo entre camadas.
 - **Núcleo:** Bpk; perdas pela iGSE. Materiais com curvas Pv×B de datasheet (no banco `materiais.js`) usam a perda interpolada das curvas (α e β locais) com correção de temperatura pela curva Pv×T; os demais usam o Steinmetz de um ponto. Entreferro com espraiamento e elevação de temperatura aproximada. T do núcleo e T do cobre são entradas separadas.
-- **Classificação:** nota ponderada adimensional, menor é melhor: perdas, dispersão, fabricação, volume do núcleo e área ocupada na placa.
+- **Classificação:** nota ponderada adimensional de 0 a 1, maior é melhor, com pesos de 0 a 1 normalizados para somar 1: perdas, dispersão, fabricação, volume do componente montado e área ocupada na placa.
 
 Os modelos, premissas e limites conhecidos estão descritos em detalhe na aba **Modelos e premissas** da própria ferramenta.
 
@@ -100,7 +100,7 @@ Cada parte do cálculo é uma classe num arquivo próprio (a leitura das tabelas
 | `entreferro.js` | `EstimadorEntreferro` (`entreferro`) | entreferro com espraiamento |
 | `nucleo.js` | `AvaliadorNucleo` (`nucleo`) | Bpk, ΔB, N mínimo; junta perdas e entreferro |
 | `termico.js` | `EstimadorTermico` (`termico`) | Rth e ΔT |
-| `volume.js` | `EstimadorVolume` (`volume`) | volume usado no critério de tamanho |
+| `volume.js` | `EstimadorVolume` (`volume`) | volume do componente montado (critério de volume da nota) |
 | `footprint.js` | `EstimadorFootprint` (`footprint`) | ocupação na placa X × Y × Z (tabela ou estimativa pelo Ve) |
 | `fabricacao.js` | `IndiceFabricacao` (`fabricacao`) | índice de fabricabilidade |
 | `arranjos.js` | `Arranjos` (`arranjos`) | arranjos de intercalação e divisão das espiras |

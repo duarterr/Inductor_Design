@@ -156,11 +156,11 @@
     "V": 0.4,
     "A": 0.3,
     "_doc": {
-      "_geral": "Pesos da nota (0–1 típico). Nota = Σpesos / custo, de 0 a 1; custo = Σ peso × (valor / melhor valor entre os viáveis).",
+      "_geral": "Pesos da nota, de 0 a 1 (normalizados para somar 1: só a proporção conta). Nota = 1 / custo, de 0 a 1; custo = Σ peso × (valor / melhor valor entre os viáveis).",
       "P": "Perdas totais (cobre + núcleo).",
       "L": "Indutância de dispersão (só 2+ enrolamentos).",
       "M": "Dificuldade de fabricação (paralelos, litz, folha, camadas, entreferro…).",
-      "V": "Volume efetivo do núcleo (Ve).",
+      "V": "Volume do componente montado (placa X × placa Y × altura Z).",
       "A": "Área ocupada na placa."
     }
   },

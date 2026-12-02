@@ -92,6 +92,9 @@ function applySnap(o) {
   SAVE_KEYS.forEach((k) => { if (o[k] !== undefined) S[k] = typeof S[k] === "object" && !Array.isArray(S[k]) && S[k] ? { ...S[k], ...o[k] } : o[k]; });
   S.wind = o.wind.map((w) => ({ name: w.name, N: w.N, ipk: w.ipk ?? 0, irms: w.irms ?? 0, forma: formaSalva(w), allow: w.allow || { E: 1 }, pIni: w.pIni || "", pFim: w.pFim || "" }));
   delete S.op.Ilim; delete S.tgt.Blim;
+  // pesos de 0 a 1 (arquivos antigos iam até 2; só a proporção conta, então divide pelo maior)
+  const wmax = Math.max(0, ...Object.values(S.weights).map(Number).filter(isFinite));
+  if (wmax > 1) Object.keys(S.weights).forEach((k) => (S.weights[k] = +S.weights[k] / wmax));
   if (o.coreSel) S.coreSel = new Set(o.coreSel.filter((n) => CORES.some((c) => c.n === n)));
   if (o.matSel) S.matSel = new Set(o.matSel.filter((n) => MATS.some((m) => m.n === n)));
   if (!S.coreSel.size) S.coreSel = new Set(CORES.map((c) => c.n));
@@ -332,8 +335,8 @@ function renderInputs() {
       h("input", { type: "checkbox", checked: !S.arrOff[a.label], onchange: (e) => { S.arrOff[a.label] = !e.target.checked; e.target.parentNode.classList.toggle("on", e.target.checked); } }), a.label))),
     h("textarea", { rows: 2, title: _t("Arranjos extras a testar, um por linha, do carretel para fora. Use os nomes dos enrolamentos; P/2 = metade das espiras de P na porção."), placeholder: _t("Arranjos próprios, um por linha, do carretel para fora. Ex.: P/2 S Aux P/2"), oninput: (e) => (S.customArr = e.target.value) }, S.customArr),
     h("div", { class: "sub", title: TIP_NOTA }, _t("Pesos da classificação")),
-    ...[["P", _t("Perdas")], ["L", _t("Dispersão")], ["M", _t("Fabricação")], ["V", _t("Tamanho (Ve)")], ["A", _t("Área na placa")]].map(([k, t]) =>
-      offIf(h("label", { class: "rng", title: TIP_PESO[k] }, h("span", {}, t), h("input", { type: "range", min: 0, max: 2, step: 0.05, value: S.weights[k], oninput: (e) => { S.weights[k] = +e.target.value; e.target.nextSibling.textContent = fx(+e.target.value, 2); } }), h("b", {}, fx(S.weights[k], 2))), soUm && k === "L", SO_UM))
+    ...[["P", _t("Perdas")], ["L", _t("Dispersão")], ["M", _t("Fabricação")], ["V", _t("Volume")], ["A", _t("Área na placa")]].map(([k, t]) =>
+      offIf(h("label", { class: "rng", title: TIP_PESO[k] }, h("span", {}, t), h("input", { type: "range", min: 0, max: 1, step: 0.05, value: S.weights[k], oninput: (e) => { S.weights[k] = +e.target.value; e.target.nextSibling.textContent = fx(+e.target.value, 2); }, onchange: reclassificar }), h("b", {}, fx(S.weights[k], 2))), soUm && k === "L", SO_UM))
   ));
   updWave();
 }
@@ -515,6 +518,14 @@ async function runOpt() {
     btn.classList.remove("cancel");
   }
 }
+// pesos mudados: refaz a nota e a ordem dos resultados já calculados, sem recalcular
+function reclassificar() {
+  autosave();
+  if (!S.res.length || !S.ctx) return;
+  MODELOS.classificador.pontuar(S.res, S.weights);
+  if (!S.nearMode) { MODELOS.classificador.ordenar(S.res); S.cur = S.res[0]; }
+  renderResults(); renderDetail();
+}
 // texto da barra de status e, opcionalmente, a fração da barra de progresso (0 a 1)
 function status(t, fr) {
   $("#status").textContent = t;
@@ -529,8 +540,8 @@ const COLS = [
   ["ΔT °C", (r) => r.dT], ["Llk µH", (r) => r.Llk], [_t("Ocup."), (r) => r.fill], [_t("Placa cm²"), (r) => r.Afp], [_t("Fabr."), (r) => r.manuf], [_t("Nota"), (r) => -r.score],
 ];
 // textos dos tooltips da nota e dos pesos da classificação
-const TIP_NOTA = _t("Nota = soma dos pesos / custo, de 0 a 1. Custo = soma ponderada de 5 critérios, cada um dividido pelo melhor valor entre os projetos viáveis:\n") +
-  _t("  wP·P/Pmín + wL·Llk/Llkmín + wF·(1+F)/(1+Fmín) + wV·Ve/Vemín + wA·A/Amín  (A = área na placa)\n") +
+const TIP_NOTA = _t("Nota = 1 / custo, de 0 a 1. Custo = soma ponderada de 5 critérios, cada um dividido pelo melhor valor entre os projetos viáveis, com os pesos (0 a 1) normalizados para somar 1:\n") +
+  _t("  wP·P/Pmín + wL·Llk/Llkmín + wF·(1+F)/(1+Fmín) + wV·V/Vmín + wA·A/Amín  (V = volume do componente, A = área na placa)\n") +
   _t("MAIOR é melhor. O projeto que fosse o melhor em tudo teria nota 1.\n") +
   _t("A lista já vem ordenada pela nota; o 1º da lista é o escolhido. (Sem projeto viável, a lista de “mais próximos” é ordenada por ΔT.)");
 const TIP_PESO = {
@@ -541,7 +552,7 @@ const TIP_PESO = {
     _t("  +0,15 por porção extra de intercalação · +0,2 por porção que termina em camada < 60% cheia\n") +
     _t("  +0,05 por camada · +0,5 por mm de entreferro acima de 1,5 mm · +0,3 se a janela > 95% cheia\n") +
     _t("Parcela = peso × (1+F)/(1+Fmín)."),
-  V: _t("Peso do tamanho do núcleo (volume efetivo Ve).\nParcela = peso × Ve / Ve mínimo. Aumente para favorecer núcleos menores."),
+  V: _t("Peso do volume do componente montado (placa X × placa Y × altura Z da tabela de núcleos; sem elas, estimado pelo Ve).\nParcela = peso × V / V mínimo. Aumente para favorecer componentes menores."),
   A: _t("Peso da área ocupada na placa (contorno núcleo + carretel visto de cima, colunas placa X/Y da tabela de núcleos).\nParcela = peso × A / A mínima. Aumente para favorecer componentes que ocupam menos placa (RM, EFD)."),
 };
 // tooltips extras de algumas colunas da tabela de resultados
@@ -554,8 +565,8 @@ const COL_TIP = {
 // tooltip da célula Nota: as parcelas de cada critério
 function notaTip(r) {
   const p = r.scoreParts; if (!p) return "";
-  return _t("Nota {0} = Σpesos {1} / custo {2} (1 = melhor em tudo)\nParcelas do custo:", [fx(r.score, 3), fx(r.scoreW, 2), fx(r.scoreW / r.score, 2)]) +
-    _t("  perdas {0} · dispersão {1} · fabricação {2} · tamanho {3} · placa {4}", [fx(p.P, 2), fx(p.L, 2), fx(p.M, 2), fx(p.V, 2), fx(p.A || 0, 2)]);
+  return _t("Nota {0} = 1 / custo {1} (1 = melhor em tudo)\nParcelas do custo (pesos normalizados para somar 1):", [fx(r.score, 3), fx(1 / r.score, 2)]) +
+    _t("  perdas {0} · dispersão {1} · fabricação {2} · volume {3} · placa {4}", [fx(p.P, 2), fx(p.L, 2), fx(p.M, 2), fx(p.V, 2), fx(p.A || 0, 2)]);
 }
 // resultados filtrados pelo texto de busca e ordenados pela coluna escolhida
 function sortedRes() {
