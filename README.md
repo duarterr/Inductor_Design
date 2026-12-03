@@ -69,13 +69,14 @@ Outro programa pode usar o mesmo motor sem a tela: enviar as entradas e receber 
 
 - `otimizar(entradas, { max })`: varredura completa, como o botão Calcular. Devolve `{ ok, viaveis, proximos, combinacoes, descartes, tempo_s, projetos }`, com os `max` melhores projetos (padrão 20; 0 = todos). Sem projeto viável, devolve os mais próximos (que só violam ΔT ou a dispersão exigida) com `proximos: true`.
 - `avaliar(entradas, magnetico)`: um projeto dado, sem busca (milissegundos). `magnetico = { nucleo, material, N: [N1, N2, …], arranjo: "P/2 S P/2", fios: [...] }`, com cada fio `{ tipo: "round", awg, npar }`, `{ tipo: "tiw" | "litz", nome, npar }` ou `{ tipo: "foil", t_mm }`. Devolve `{ ok, projeto }`; `projeto.viavel` e `projeto.motivos` dizem se atende os limites.
+- `catalogo()`: núcleos, materiais, fios (esmaltados, TIW, litz, folhas) e formas de onda disponíveis, com os dados de cada um (Ae, le, Ve, b, h, placa, Bsat, µr, se o material tem curvas de datasheet…) e as seleções padrão. Os nomes são os que `coreSel`, `matSel`, `opt.litzSel`, `opt.foils` e `magnetico.fios` aceitam: filtre o catálogo e passe a seleção nas entradas antes de otimizar. Com `entradas.extras`, inclui os itens acrescentados.
 
 Cada projeto devolvido traz o `magnetico` (que pode voltar em `avaliar`), `viavel`, `motivos`, `alertas`, `nota`, `Bpk_T`, `entreferro_mm`, `Pcu_W`, `Pnucleo_W`, `Ptot_W`, `dT_C`, `Llk_uH`, `Llk_pct`, `ocupacao`, `volume_cm3`, `area_placa_cm2`, `fabricacao` e, por enrolamento, fio, Irms, J, perdas, Rdc, Fr, camadas e comprimento de fio. Erros voltam como `{ ok: false, erro }`.
 
 **Onde chamar:** na própria página publicada, https://duarterr.github.io/Inductor_Design/, no navegador de quem chama. Não há nada para instalar nem servidor para rodar.
 
 - **Console da página:** `await MagAPI.otimizar(entradas, opcoes)` e `MagAPI.avaliar(entradas, magnetico)`.
-- **De outra página (JavaScript):** abra a ferramenta num iframe oculto e converse por mensagens. Ao carregar, ela avisa quem a abriu com `{ magapi_pronto: 1 }`; cada pedido `postMessage({ magapi: "otimizar" | "avaliar", id, entradas, opcoes, magnetico })` volta como `{ magapi_resposta: id, ... }`. O exemplo completo está na aba **Ajuda**.
+- **De outra página (JavaScript):** abra a ferramenta num iframe oculto e converse por mensagens. Ao carregar, ela avisa quem a abriu com `{ magapi_pronto: 1 }`; cada pedido `postMessage({ magapi: "otimizar" | "avaliar" | "catalogo", id, entradas, opcoes, magnetico })` volta como `{ magapi_resposta: id, ... }`. O exemplo completo está na aba **Ajuda**.
 - **De Python** (ou outra linguagem que controle um navegador), com Playwright (`pip install playwright` e `playwright install chromium`):
 
 ```python
@@ -88,6 +89,9 @@ with sync_playwright() as p:
     pagina = navegador.new_page()
     pagina.goto("https://duarterr.github.io/Inductor_Design/")
     pagina.wait_for_function("window.MagAPI")
+    cat = pagina.evaluate("MagAPI.catalogo()")  # escolhe núcleos e materiais
+    entradas["coreSel"] = [c["nome"] for c in cat["nucleos"] if c["familia"] in ("RM", "PQ")]
+    entradas["matSel"] = [m["nome"] for m in cat["materiais"] if m["curvas_datasheet"]]
     for f in (50, 65, 80):                     # kHz, a cada passo do conversor
         entradas["op"]["f"] = f
         r = pagina.evaluate("([e, o]) => MagAPI.otimizar(e, o)", [entradas, {"max": 1}])

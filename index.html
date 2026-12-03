@@ -298,6 +298,10 @@
         <code>magnetico = { nucleo, material, N: [N1, N2, …], arranjo: "P/2 S P/2", fios: [...] }</code>, com cada fio
         <code>{ tipo: "round", awg, npar }</code>, <code>{ tipo: "tiw" | "litz", nome, npar }</code> ou
         <code>{ tipo: "foil", t_mm }</code>.</li>
+      <li><b>catalogo()</b>: núcleos, materiais, fios (esmaltados, TIW, litz, folhas) e formas de onda disponíveis,
+        com os dados de cada um (Ae, le, Ve, b, h, placa, Bsat, µr…) e as seleções padrão. Os nomes são os que
+        <code>coreSel</code>, <code>matSel</code>, <code>opt.litzSel</code>, <code>opt.foils</code> e
+        <code>magnetico.fios</code> aceitam: filtre o catálogo e passe a seleção nas entradas antes de otimizar.</li>
       <li><b>Resultado</b>: cada projeto traz o próprio <code>magnetico</code> (pode voltar em avaliar),
         <code>viavel</code>, <code>motivos</code>, <code>alertas</code>, <code>nota</code>, <code>Bpk_T</code>,
         <code>entreferro_mm</code>, <code>Pcu_W</code>, <code>Pnucleo_W</code>, <code>Ptot_W</code>, <code>dT_C</code>,
@@ -308,7 +312,7 @@
         <code>MagAPI.avaliar(entradas, magnetico)</code>.</li>
       <li><b>De outra página (JavaScript)</b>: abra a ferramenta num iframe oculto e converse por mensagens. Ao
         carregar, ela avisa com <code>{ magapi_pronto: 1 }</code>; cada pedido
-        <code>{ magapi: "otimizar" | "avaliar", id, entradas, opcoes, magnetico }</code> volta como
+        <code>{ magapi: "otimizar" | "avaliar" | "catalogo", id, entradas, opcoes, magnetico }</code> volta como
         <code>{ magapi_resposta: id, … }</code>.
         <pre>const ORIGEM = "https://duarterr.github.io";
 const quadro = document.createElement("iframe");
@@ -350,6 +354,9 @@ with sync_playwright() as p:
     pagina = navegador.new_page()
     pagina.goto("https://duarterr.github.io/Inductor_Design/")
     pagina.wait_for_function("window.MagAPI")
+    cat = pagina.evaluate("MagAPI.catalogo()")  # escolhe núcleos e materiais
+    entradas["coreSel"] = [c["nome"] for c in cat["nucleos"] if c["familia"] in ("RM", "PQ")]
+    entradas["matSel"] = [m["nome"] for m in cat["materiais"] if m["curvas_datasheet"]]
     for f in (50, 65, 80):                     # kHz, a cada passo do conversor
         entradas["op"]["f"] = f
         r = pagina.evaluate("([e, o]) => MagAPI.otimizar(e, o)", [entradas, {"max": 1}])
@@ -600,6 +607,10 @@ with sync_playwright() as p:
         <code>magnetico = { nucleo, material, N: [N1, N2, …], arranjo: "P/2 S P/2", fios: [...] }</code>, with each wire
         <code>{ tipo: "round", awg, npar }</code>, <code>{ tipo: "tiw" | "litz", nome, npar }</code> or
         <code>{ tipo: "foil", t_mm }</code>.</li>
+      <li><b>catalogo()</b>: available cores, materials, wires (enameled, TIW, litz, foils) and waveforms, with the
+        data of each one (Ae, le, Ve, b, h, board footprint, Bsat, µr…) and the default selections. The names are the
+        ones <code>coreSel</code>, <code>matSel</code>, <code>opt.litzSel</code>, <code>opt.foils</code> and
+        <code>magnetico.fios</code> accept: filter the catalog and pass the selection in the inputs before optimizing.</li>
       <li><b>Result</b>: each design carries its own <code>magnetico</code> (it can go back into avaliar),
         <code>viavel</code>, <code>motivos</code>, <code>alertas</code>, <code>nota</code>, <code>Bpk_T</code>,
         <code>entreferro_mm</code>, <code>Pcu_W</code>, <code>Pnucleo_W</code>, <code>Ptot_W</code>, <code>dT_C</code>,
@@ -610,7 +621,7 @@ with sync_playwright() as p:
         <code>MagAPI.avaliar(inputs, magnetico)</code>.</li>
       <li><b>From another page (JavaScript)</b>: open the tool in a hidden iframe and talk to it by messages. When it
         loads, it announces itself with <code>{ magapi_pronto: 1 }</code>; each request
-        <code>{ magapi: "otimizar" | "avaliar", id, entradas, opcoes, magnetico }</code> comes back as
+        <code>{ magapi: "otimizar" | "avaliar" | "catalogo", id, entradas, opcoes, magnetico }</code> comes back as
         <code>{ magapi_resposta: id, … }</code>.
         <pre>const ORIGIN = "https://duarterr.github.io";
 const frame = document.createElement("iframe");
@@ -652,6 +663,9 @@ with sync_playwright() as p:
     page = browser.new_page()
     page.goto("https://duarterr.github.io/Inductor_Design/")
     page.wait_for_function("window.MagAPI")
+    cat = page.evaluate("MagAPI.catalogo()")    # pick cores and materials
+    inputs["coreSel"] = [c["nome"] for c in cat["nucleos"] if c["familia"] in ("RM", "PQ")]
+    inputs["matSel"] = [m["nome"] for m in cat["materiais"] if m["curvas_datasheet"]]
     for f in (50, 65, 80):                     # kHz, at each converter step
         inputs["op"]["f"] = f
         r = page.evaluate("([e, o]) => MagAPI.otimizar(e, o)", [inputs, {"max": 1}])

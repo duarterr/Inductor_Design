@@ -9,13 +9,16 @@
 //      tempo_s, projetos: [resumo…] }>   varredura completa, como o botão Calcular
 //      opcoes.max: quantos projetos devolver, do melhor para o pior (padrão 20; 0 = todos)
 //  MagAPI.avaliar(entradas, magnetico) → { ok, projeto: resumo }   um projeto dado, sem busca
+//  MagAPI.catalogo(entradas?) → { ok, nucleos, materiais, fios, formas_corrente, formas_tensao, padrao }
+//      o que pode ser escolhido nas entradas (coreSel, matSel, opt.litzSel, opt.foils, forma…), com os
+//      dados de cada item; com entradas.extras, inclui os núcleos, materiais e fios acrescentados
 //      magnetico = { nucleo, material, N: [N1, N2…] (ou N1), arranjo: "P/2 S P/2", fios: [fio…] }
 //      fio = { tipo: "round", awg, npar } | { tipo: "tiw" | "litz", nome, npar } | { tipo: "foil", t_mm }
 //      O resumo de cada projeto traz o próprio "magnetico", que pode voltar em avaliar.
 //
 //  Onde roda: na página publicada (https://duarterr.github.io/Inductor_Design/), no navegador de
 //  quem chama: window.MagAPI (console, Playwright) ou mensagens de outra janela/iframe:
-//  postMessage({ magapi: "otimizar" | "avaliar", id, entradas, opcoes, magnetico }) e a resposta
+//  postMessage({ magapi: "otimizar" | "avaliar" | "catalogo", id, entradas, opcoes, magnetico }) e a resposta
 //  chega como { magapi_resposta: id, ...resultado }. Ao carregar dentro de um iframe (ou aberta por
 //  window.open), a página avisa quem a abriu com { magapi_pronto: versao }.
 // ===================================================================
@@ -29,6 +32,36 @@ const MagAPI = {
     const st = Projeto.normalizar(entradas, DEF_STATE);
     if (!st) throw new Error(_t("entradas sem enrolamentos (wind)"));
     return Projeto.contexto(st);
+  },
+
+  // o que pode ser escolhido nas entradas, com os dados de cada item (unidades no nome do campo).
+  //  Os nomes são os que coreSel, matSel, opt.litzSel, opt.foils e magnetico.fios aceitam
+  catalogo(entradas) {
+    if (entradas && entradas.extras) Projeto.incorporaExtras(semDoc(entradas.extras));
+    const num = (v, k = 5) => (isFinite(v) ? +(+v).toPrecision(k) : null);
+    const mm = (v) => (isFinite(v) ? +(v * 1e3).toPrecision(4) : null);
+    return {
+      ok: true,
+      nucleos: CORES.map((c) => ({
+        nome: c.n, familia: c.fam, Ae_mm2: num(c.Ae), le_mm: num(c.le), Ve_mm3: num(c.Ve), lN_mm: num(c.MLT),
+        b_mm: num(c.b), h_mm: num(c.h), perna: c.shape,
+        placa_mm: isFinite(c.Lx) && isFinite(c.Ly) ? { x: num(c.Lx), y: num(c.Ly), z: num(c.Lz) } : null,
+        fonte: c.src || "", acrescentado: !!c.user,
+      })),
+      materiais: MATS.map((m) => ({
+        nome: m.n, fonte: m.src || "", Bsat_T: num(m.Bsat), mur: num(m.mu), curvas_datasheet: !!m.curvas,
+        steinmetz: m.curvas ? null : { Pv100: num(m.P100), alfa: num(m.a), beta: num(m.bt) }, obs: m.obs || "", acrescentado: !!m.user,
+      })),
+      fios: {
+        round: WIRES.round.map((r) => ({ awg: r.awg, nome: r.nome, dcu_mm: mm(r.d), dext_mm: mm(r.dout) })),
+        tiw: WIRES.tiw.map((r) => ({ nome: r.nome, dcu_mm: mm(r.d), dext_mm: mm(r.dout) })),
+        litz: WIRES.litz.map((r) => ({ nome: r.nome, fios: r.n, awg_elementar: isFinite(r.awg) ? r.awg : null, delementar_mm: mm(r.d), dext_mm: mm(r.dout) })),
+        foil_t_mm: WIRES.foil.map((r) => mm(r.d)),
+      },
+      formas_corrente: { ...FORMAS_CORRENTE },
+      formas_tensao: { quad2: _t("quadrada ±"), pulso: _t("pulso (forward)") },
+      padrao: { coreSel: CORES.map((c) => c.n), matSel: DEF_STATE.matSel.slice(), litzSel: DEF_STATE.opt.litzSel.slice(), foils: DEF_STATE.opt.foils.slice() },
+    };
   },
 
   // varredura completa: mesmos passos do botão Calcular. Sem projeto viável, devolve os mais
@@ -121,9 +154,9 @@ if (typeof window !== "undefined" && window.addEventListener) {
   window.MagAPI = MagAPI;
   window.addEventListener("message", async (e) => {
     const m = e.data;
-    if (!m || typeof m !== "object" || (m.magapi !== "otimizar" && m.magapi !== "avaliar")) return;
+    if (!m || typeof m !== "object" || !(["otimizar", "avaliar", "catalogo"].includes(m.magapi))) return;
     let r;
-    try { r = m.magapi === "avaliar" ? MagAPI.avaliar(m.entradas, m.magnetico) : await MagAPI.otimizar(m.entradas, m.opcoes || {}); }
+    try { r = m.magapi === "catalogo" ? MagAPI.catalogo(m.entradas) : m.magapi === "avaliar" ? MagAPI.avaliar(m.entradas, m.magnetico) : await MagAPI.otimizar(m.entradas, m.opcoes || {}); }
     catch (err) { r = { ok: false, erro: String((err && err.message) || err) }; }
     (e.source || window).postMessage({ magapi_resposta: m.id === undefined ? null : m.id, ...r }, e.origin && e.origin !== "null" ? e.origin : "*");
   });
