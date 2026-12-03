@@ -10,7 +10,8 @@ function cederVez(forcar) {
   const t = performance.now();
   if (!forcar && t - _ultimaVez < 50) return null;
   _ultimaVez = t;
-  return new Promise((res) => { const ch = new MessageChannel(); ch.port1.onmessage = () => res(); ch.port2.postMessage(0); });
+  // fecha o canal depois (no Node, uma porta aberta segura o processo)
+  return new Promise((res) => { const ch = new MessageChannel(); ch.port1.onmessage = () => { ch.port1.close(); res(); }; ch.port2.postMessage(0); });
 }
 class Otimizador {
   // varredura completa; onProgress(fração, núcleo, nº de candidatos) é chamado ao fim de cada núcleo

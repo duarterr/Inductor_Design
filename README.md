@@ -10,6 +10,7 @@ GEDRE – Inteligência em Iluminação · UFSM / Centro de Tecnologia.
 2. Na aba **Projeto**, preencha as entradas (coluna da esquerda) e clique em **Calcular**.
 3. Escolha um projeto na tabela de resultados (ou no gráfico de Pareto) para ver o detalhe: corte do carretel, perfil de MMF, tabela de enrolamentos e núcleo.
 4. A aba **Relatório** mostra o relatório de produção (PDF) do projeto selecionado; o botão **Exportar PDF**, nela, baixa o arquivo.
+5. A aba **Ajuda** explica como fazer um projeto do zero (indutor, indutor acoplado/flyback, transformador), os conceitos usados e a API.
 
 As entradas ficam salvas no navegador. Para guardar ou trocar de projeto, use **Salvar** / **Abrir** (arquivo `.json`, que inclui as entradas e o banco de núcleos e materiais). **Novo** volta às entradas iniciais. O projeto selecionado pode ser ajustado à mão em **Editar este projeto**, logo abaixo da tabela de resultados.
 
@@ -31,7 +32,7 @@ A única dependência externa é a fonte IBM Plex (Google Fonts); sem internet, 
 - **Núcleo:** Bpk; perdas pela iGSE. Materiais com curvas Pv×B de datasheet (no banco `materiais.js`) usam a perda interpolada das curvas (α e β locais) com correção de temperatura pela curva Pv×T; os demais usam o Steinmetz de um ponto. Entreferro com espraiamento e elevação de temperatura aproximada. T do núcleo e T do cobre são entradas separadas.
 - **Classificação:** nota ponderada adimensional de 0 a 1, maior é melhor, com pesos de 0 a 1 normalizados para somar 1: perdas, dispersão, fabricação, volume do componente montado e área ocupada na placa.
 
-Os modelos, premissas e limites conhecidos estão descritos em detalhe na aba **Modelos e premissas** da própria ferramenta.
+Os modelos, premissas e limites conhecidos estão descritos em detalhe na aba **Ajuda** da própria ferramenta (seção Modelos e premissas).
 
 ## Tabelas (editáveis)
 
@@ -50,13 +51,49 @@ As tabelas ficam em arquivos separados na pasta `js/dados/`. Núcleos e fios sã
 Português e inglês, escolhidos no seletor do cabeçalho (fica salvo no navegador; trocar recarrega a página, mantendo as entradas). A interface, as dicas, a folha de bobinagem e o relatório PDF saem na língua escolhida, com o separador decimal dela.
 
 - O texto em português fica no código, dentro de `_t("...")`, e é a chave da tradução (variáveis como `{0}`). Cada língua é um dicionário em `js/i18n/<código>.js`; o que faltar sai em português.
-- Textos fixos do `index.html` usam `data-i18n` (texto) e `data-i18n-title` (tooltip); a aba Modelos e premissas tem um bloco `data-lang` por língua.
+- Textos fixos do `index.html` usam `data-i18n` (texto) e `data-i18n-title` (tooltip); as abas Ajuda e Sobre têm um bloco `data-lang` por língua.
 - `python ferramentas/i18n_conferir.py` lista as traduções que faltam ou sobram em cada língua.
 - Nova língua: copie `js/i18n/en.js`, traduza os valores, acrescente-a em `I18N.linguas` (`js/i18n/i18n.js`) e o `<script>` dela no `index.html`.
 
 ## Relatório de produção (PDF)
 
 Gerado no próprio navegador, sem bibliotecas. Traz os dados do projeto e do projetista (identificação do projeto, na coluna de entradas), núcleo, material e entreferro, sequência de bobinagem com fios, espiras, camadas, fitas e pinos, comprimento de fio de cada enrolamento, lista de materiais e valores esperados para conferência. É um registro do projeto, não um documento de aprovação.
+
+## API
+
+Outro programa pode usar o mesmo motor sem a tela: enviar as entradas e receber os resultados em JSON. Um otimizador de conversor, por exemplo, muda f, L e as correntes a cada passo e pede o melhor magnético (ou avalia um magnético já escolhido) para somar as perdas dele às do conversor.
+
+**Entradas:** o mesmo formato do `.json` do botão **Salvar** (ver `template_projeto.json`); o que faltar vem dos valores padrão da página. Para uma busca rápida dentro de um laço, restrinja `coreSel`, `matSel`, os arranjos (`arrOff`) e os candidatos por enrolamento (`opt.K`).
+
+**Duas operações:**
+
+- `otimizar(entradas, { max })`: varredura completa, como o botão Calcular. Devolve `{ ok, viaveis, proximos, combinacoes, descartes, tempo_s, projetos }`, com os `max` melhores projetos (padrão 20; 0 = todos). Sem projeto viável, devolve os mais próximos (que só violam ΔT ou a dispersão exigida) com `proximos: true`.
+- `avaliar(entradas, magnetico)`: um projeto dado, sem busca (milissegundos). `magnetico = { nucleo, material, N: [N1, N2, …], arranjo: "P/2 S P/2", fios: [...] }`, com cada fio `{ tipo: "round", awg, npar }`, `{ tipo: "tiw" | "litz", nome, npar }` ou `{ tipo: "foil", t_mm }`. Devolve `{ ok, projeto }`; `projeto.viavel` e `projeto.motivos` dizem se atende os limites.
+
+Cada projeto devolvido traz o `magnetico` (que pode voltar em `avaliar`), `viavel`, `motivos`, `alertas`, `nota`, `Bpk_T`, `entreferro_mm`, `Pcu_W`, `Pnucleo_W`, `Ptot_W`, `dT_C`, `Llk_uH`, `Llk_pct`, `ocupacao`, `volume_cm3`, `area_placa_cm2`, `fabricacao` e, por enrolamento, fio, Irms, J, perdas, Rdc, Fr, camadas e comprimento de fio. Erros voltam como `{ ok: false, erro }`.
+
+**Onde chamar:** na própria página publicada, https://duarterr.github.io/Inductor_Design/, no navegador de quem chama. Não há nada para instalar nem servidor para rodar.
+
+- **Console da página:** `await MagAPI.otimizar(entradas, opcoes)` e `MagAPI.avaliar(entradas, magnetico)`.
+- **De outra página (JavaScript):** abra a ferramenta num iframe oculto e converse por mensagens. Ao carregar, ela avisa quem a abriu com `{ magapi_pronto: 1 }`; cada pedido `postMessage({ magapi: "otimizar" | "avaliar", id, entradas, opcoes, magnetico })` volta como `{ magapi_resposta: id, ... }`. O exemplo completo está na aba **Ajuda**.
+- **De Python** (ou outra linguagem que controle um navegador), com Playwright (`pip install playwright` e `playwright install chromium`):
+
+```python
+import json
+from playwright.sync_api import sync_playwright
+
+entradas = json.load(open("meu_projeto.json", encoding="utf-8"))   # do botão Salvar
+with sync_playwright() as p:
+    navegador = p.chromium.launch()            # sem janela
+    pagina = navegador.new_page()
+    pagina.goto("https://duarterr.github.io/Inductor_Design/")
+    pagina.wait_for_function("window.MagAPI")
+    for f in (50, 65, 80):                     # kHz, a cada passo do conversor
+        entradas["op"]["f"] = f
+        r = pagina.evaluate("([e, o]) => MagAPI.otimizar(e, o)", [entradas, {"max": 1}])
+        print(f, r["projetos"][0]["Ptot_W"] if r["ok"] and r["projetos"] else r)
+    navegador.close()
+```
 
 ## Estrutura
 
@@ -69,6 +106,9 @@ js/dados/                 fontes de dados
   fios.js                   tabela de fios
   tabelas.js                leitura das tabelas e dos itens acrescentados na aba Tabelas
 js/calculo/               cálculo: uma classe por modelo (ver abaixo)
+js/api/                   sem tela, usados pela interface e pela API
+  projeto.js                entradas (.json) → contexto do motor; valores padrão
+  api.js                    MagAPI: otimizar e avaliar a partir das entradas (ver seção API)
 js/i18n/                  idiomas: i18n.js (função _t, seletor) e um dicionário por língua (en.js)
 js/ui/                    interface
   interface.js              entradas, resultados, desenhos e editor das tabelas
@@ -118,4 +158,8 @@ Cada parte do cálculo é uma classe num arquivo próprio (a leitura das tabelas
 
 ## Autoria e referências
 
-Ferramenta desenvolvida pelo Prof. Renan Duarte para o GEDRE – Inteligência em Iluminação (UFSM). Os modelos e as referências usadas (dissertação de mestrado de João Renato Camara Amado, UFSM, 2025, para a dispersão; Carsten; Keogh e Cohen; Dowell; iGSE e Steinmetz; McLyman; Hurley e Wölfle; ASTM B258; IEC 60028; datasheets TDK) estão listados na aba **Modelos e premissas**.
+Ferramenta desenvolvida pelo Prof. Renan Duarte para o GEDRE – Inteligência em Iluminação (UFSM). Os modelos e as referências usadas (dissertação de mestrado de João Renato Camara Amado, UFSM, 2025, para a dispersão; Carsten; Keogh e Cohen; Dowell; iGSE e Steinmetz; McLyman; Hurley e Wölfle; ASTM B258; IEC 60028; datasheets TDK) estão listados na aba **Sobre**.
+
+**Aviso:** ferramenta experimental, ainda em testes e validação. Confira todo projeto antes de usá-lo. Perdas, elevação de temperatura e dispersão vêm de modelos simplificados e servem de referência para comparar núcleos, materiais, fios e arranjos entre si; os valores absolutos muito provavelmente não vão coincidir com o comportamento em bancada.
+
+**Uso de inteligência artificial:** em atenção às orientações da CAPES e do CNPq, declara-se que boa parte do código e da documentação foi produzida com o auxílio do assistente de IA Claude (Anthropic), por meio do Claude Code. A definição dos modelos e dos dados, a orientação do trabalho e a responsabilidade pelo conteúdo são do autor.

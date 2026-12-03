@@ -14,7 +14,7 @@
 //    3. acrescente a língua em I18N.linguas, abaixo, e o <script> dela no index.html
 //  ferramentas/i18n_conferir.py lista as chaves que faltam ou sobram em cada língua.
 //
-//  Textos longos com marcação (aba Modelos e premissas) ficam no index.html, um bloco
+//  Textos longos com marcação (abas Ajuda e Sobre) ficam no index.html, um bloco
 //  por língua: <div data-lang="pt">…</div><div data-lang="en">…</div>.
 // ===================================================================
 const I18N = {

@@ -10,7 +10,8 @@ const DICAS = {
   "Cancelar": _t("Interrompe a busca em andamento e mantém os resultados do cálculo anterior."),
   "Projeto": _t("Entradas, resultados e detalhe do projeto escolhido."),
   "Tabelas": _t("Núcleos, materiais e fios usados no cálculo. Aqui também se acrescentam itens novos."),
-  "Modelos e premissas": _t("Como perdas, dispersão, entreferro e nota são calculados."),
+  "Ajuda": _t("Como fazer um projeto, exemplos, conceitos, modelos e premissas e a API."),
+  "Sobre": _t("O que a ferramenta faz, autoria e referências."),
   "Relatório": _t("O relatório de produção (PDF) do projeto selecionado, completo, como sai no Exportar PDF."),
 
   // seções

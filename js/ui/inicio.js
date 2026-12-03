@@ -25,5 +25,6 @@ window.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("change", (e) => { if (e.target.closest("#inputs")) autosave(); });
   $("#bOpt").addEventListener("click", runOpt);
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => tab(b.dataset.t)));
+  indiceAjuda();
   renderInputs(); renderResults();
 });

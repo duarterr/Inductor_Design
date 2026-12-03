@@ -26,7 +26,7 @@
       <select id="lang" class="lang" data-i18n-title title="Idioma da interface e do relatório"></select>
     </header>
     <nav class="tabs"><button data-t="proj" class="on" data-i18n>Projeto</button><button data-t="db" data-i18n>Tabelas</button><button
-        data-t="ident" data-i18n>Relatório</button><button data-t="model" data-i18n>Modelos e premissas</button></nav>
+        data-t="ident" data-i18n>Relatório</button><button data-t="help" data-i18n>Ajuda</button><button data-t="about" data-i18n>Sobre</button></nav>
   </div>
 
   <section class="pane" id="p-proj">
@@ -57,14 +57,134 @@
   <section class="pane" id="p-ident" hidden>
     <div id="ident"></div>
   </section>
-  <section class="pane" id="p-model" hidden>
+  <section class="pane" id="p-help" hidden>
     <div data-lang="pt">
-    <h2>O que a ferramenta faz</h2>
+    <h2>Como a ferramenta trabalha</h2>
+    <p>Você descreve o que o magnético precisa fazer (correntes, indutância, limites) e a ferramenta procura, entre os
+      núcleos, materiais e fios selecionados, todos os projetos que atendem os limites: espiras, arranjo de
+      intercalação e fio de cada enrolamento. Os viáveis aparecem num gráfico e numa tabela, ordenados por uma nota. O
+      projeto escolhido pode ser ajustado à mão e sai num relatório de produção em PDF.</p>
+
+    <h2>Projeto do zero, passo a passo</h2>
+    <ol>
+      <li><b>Novo</b> (aba Projeto) volta às entradas de exemplo. Se for gerar o PDF, preencha o card
+        <b>Identificação do projeto</b> (nome, projetista, cliente) na coluna de entradas; ele não afeta o cálculo.</li>
+      <li><b>Operação (pior caso)</b>: frequência de comutação, L vista do enrolamento 1, temperaturas do cobre e do
+        núcleo e o número de harmônicos (15 basta na maioria dos casos). Use o ponto de operação mais exigente: menor
+        tensão de entrada, maior carga.</li>
+      <li><b>Fluxo</b>: <i>pela corrente</i> para indutores, indutores acoplados e flyback (o núcleo guarda energia);
+        <i>pela tensão</i> para transformadores (forward, ponte, LLC, DAB, push-pull), informando V e a forma da tensão
+        do enrolamento 1.</li>
+      <li><b>Enrolamentos</b>: o 1º é a referência. Para cada um, nome, Ipk, Irms e forma da corrente; o botão
+        Visualizar mostra a curva deduzida. Com dois ou mais, as espiras valem só como relação (ex.: 36 : 10 : 2). Os
+        pinos são opcionais e vão para o relatório.</li>
+      <li><b>Metas e limites</b>: B pico máx. (≈ 0,25–0,3 T em ferrite de potência, abaixo da saturação na temperatura
+        de trabalho), J máx., ΔT máx., entreferro máx. e a dispersão alvo.</li>
+      <li><b>Construção</b>: fitas, margem para distância de escoamento, empacotamento e abaulamento. Os valores padrão
+        servem para começar.</li>
+      <li><b>Núcleos, materiais e fios</b>: marque o que pode ser usado. Começar amplo e estreitar depois é o caminho
+        mais simples.</li>
+      <li><b>Calcular</b>. Escolha um projeto no gráfico ou na tabela para ver o corte do carretel, o perfil de MMF e as
+        tabelas de enrolamentos e núcleo. Em <b>Editar este projeto</b> dá para trocar espiras, fios e arranjo à mão.</li>
+      <li>Aba <b>Relatório</b>: <b>Exportar PDF</b>. Guarde as entradas com <b>Salvar</b> (.json).</li>
+    </ol>
+
+    <h2>Exemplo: indutor (um enrolamento)</h2>
+    <ul>
+      <li>Fluxo <b>pela corrente</b>; L = indutância desejada; um enrolamento só.</li>
+      <li>Ipk e Irms do pior caso. Forma <b>triangular</b> para buck, boost e buck-boost: em CCM, Irms/Ipk &gt; 1/√3 e a
+        ferramenta deduz o nível CC e a ondulação; em DCM/BCM, Irms/Ipk ≤ 1/√3 e a corrente vira pulsos.</li>
+      <li>As espiras informadas são ignoradas: a ferramenta varre N de N mínimo (B pico máx.) até o limite do entreferro
+        máximo ou da janela cheia.</li>
+      <li>Dispersão e tolerâncias de relação não se aplicam.</li>
+      <li>Se não houver viável, olhe a linha “Combinações descartadas por”: entreferro acima do máximo pede um núcleo
+        maior ou um entreferro máx. maior; janela cheia pede núcleo maior, J maior ou fio mais fino em paralelo.</li>
+    </ul>
+
+    <h2>Exemplo: indutor acoplado e flyback</h2>
+    <ul>
+      <li>Fluxo <b>pela corrente</b>. O enrolamento 1 é o primário e L é a indutância magnetizante vista dele.</li>
+      <li>Um enrolamento por saída (e o auxiliar, se houver). Espiras = relação desejada (ex.: primário 36, saída de
+        24 V 10, saída de 5 V 2,2). A ferramenta arredonda e aceita o desvio até a tolerância.</li>
+      <li>Ipk e Irms de cada enrolamento no pior caso. Forma <b>dente de serra</b> (/|): em DCM a corrente sobe de zero no
+        primário e o secundário começa no pico e desce até zero.</li>
+      <li>Os enrolamentos conduzem alternadamente: o cálculo das perdas usa o campo de todos eles em cada camada
+        (condução alternada), não o cancelamento de ampère-espiras de um transformador.</li>
+      <li>A dispersão pesa no grampeador e na eficiência. Informe a dispersão alvo (% de L); marque “Exigir” para
+        descartar o que passar dela, ou deixe só penalizar.</li>
+      <li>Intercalar (P/2 · S · P/2) reduz dispersão e perdas por proximidade, mas aumenta camadas e isolação. Os
+        arranjos automáticos já testam as opções usuais; arranjos próprios entram no campo de texto, um por linha.</li>
+      <li>Isolação primário–secundário: use fio triplo isolado (TIW) ou margem lateral (Construção), conforme a norma
+        do produto.</li>
+    </ul>
+
+    <h2>Exemplo: transformador</h2>
+    <ul>
+      <li>Fluxo <b>pela tensão</b>: V = tensão de pico no enrolamento 1. Quadrada ± para ponte, LLC, DAB e push-pull;
+        pulso para forward (reset 1:1).</li>
+      <li>L = 0 deixa o núcleo sem entreferro (transformador puro). Num LLC com a indutância magnetizante no
+        transformador, informe L e o entreferro é calculado.</li>
+      <li>Correntes de cada enrolamento com a forma real (quadrada, senoide para ressonantes, meia senoide no
+        retificador).</li>
+    </ul>
+
+    <h2>Conceitos</h2>
+    <ul>
+      <li><b>B pico (Bpk) e ΔB</b>: indução máxima e variação de indução no núcleo. Bpk acima da saturação faz a
+        indutância cair; ΔB define as perdas no núcleo.</li>
+      <li><b>Ae, le, Ve</b>: área efetiva, caminho magnético e volume efetivo do núcleo (datasheet).</li>
+      <li><b>Entreferro (lg)</b>: abertura na perna central que fixa a indutância e guarda a energia. Acima de ~1,5 mm,
+        o campo espraiado aquece as camadas próximas; o cálculo inclui o espraiamento.</li>
+      <li><b>AL</b>: indutância por espira² (nH/esp²). Sem entreferro, o AL do núcleo é o máximo possível; se L pedir
+        mais, aparece “L pede AL maior que o do núcleo sem entreferro” (aumente N ou o núcleo).</li>
+      <li><b>J</b>: densidade de corrente eficaz no cobre (A/mm²). Limita o fio mais fino aceito.</li>
+      <li><b>Efeito pelicular e de proximidade, Fr</b>: em alta frequência a corrente se concentra na superfície do fio
+        e o campo das camadas vizinhas induz correntes parasitas. Fr = resistência CA / resistência CC, calculado por
+        Dowell em cada harmônico. Fios mais finos em paralelo, litz e folha reduzem Fr.</li>
+      <li><b>Esmaltado, TIW, litz, folha</b>: esmaltado pode ir em paralelo; TIW tem isolação tripla (isola primário de
+        secundário); litz são cordões de fios finos trançados; folha é uma fita de cobre da largura do carretel, uma
+        espira por camada.</li>
+      <li><b>Arranjo, porção e camada</b>: o arranjo é a ordem dos enrolamentos do carretel para fora; P/2 é uma porção
+        com metade das espiras de P. Cada porção tem uma ou mais camadas de espiras.</li>
+      <li><b>Ocupação</b>: altura ocupada pelos enrolamentos e fitas sobre a altura útil do carretel (h). Acima de 100%
+        não cabe; acima de 95% sobra pouca folga.</li>
+      <li><b>Dispersão (Llk)</b>: indutância do campo que não acopla os enrolamentos. No flyback, a energia dela vai
+        para o grampeador.</li>
+      <li><b>ΔT</b>: elevação de temperatura estimada pelas perdas totais e pela resistência térmica do núcleo.</li>
+      <li><b>Papéis dos enrolamentos</b>: o 1º é a referência; os demais são principais (10% ou mais dos ampère-espiras
+        do 1º) ou auxiliares (menos de 10%, como alimentação e sensoriamento), com tolerâncias de relação separadas.</li>
+      <li><b>Fabricação (F)</b>: índice empírico da dificuldade de bobinar (paralelos, litz, folha, camadas,
+        intercalação, entreferro grande). 0 = trivial.</li>
+      <li><b>Nota e pesos</b>: cada critério (perdas, dispersão, fabricação, volume, área na placa) é dividido pelo
+        melhor valor entre os viáveis; os pesos (0 a 1) dizem quanto cada um importa e só a proporção entre eles conta.
+        Nota 1 = melhor em tudo. Mexer nos pesos reordena os resultados na hora, sem recalcular.</li>
+      <li><b>Fronteira de Pareto</b>: os projetos que nenhum outro supera em todos os critérios ao mesmo tempo. O
+        gráfico destaca essa fronteira.</li>
+    </ul>
+
+    <h2>Lendo os resultados</h2>
+    <ul>
+      <li><b>Combinações descartadas por</b>: quantas vezes cada limite eliminou uma combinação. Mostra o que mais
+        restringe a busca e o que relaxar.</li>
+      <li>Sem projeto viável, a lista mostra os <b>mais próximos</b>, que só violam ΔT (ou a dispersão exigida).</li>
+      <li>Passe o mouse nas células da tabela e nos nomes das entradas: os tooltips explicam cada valor.</li>
+      <li><b>Comparar</b>: marque projetos na tabela e compare lado a lado.</li>
+    </ul>
+
+    <h2>Tabelas</h2>
+    <p>A aba Tabelas mostra núcleos, materiais e fios. Dá para acrescentar itens (ficam neste navegador e vão junto no
+      .json do projeto) e exportar as tabelas como arquivos para <code>js/dados/</code>.</p>
+
+    <h2>Modelos e premissas</h2>
+    <p>Números entre colchetes: referências da aba Sobre.</p>
+    <h3>Busca e nota</h3>
     <p>Para cada núcleo e material selecionados, varre, uma a uma, as espiras do enrolamento de referência, de N mínimo
       (Bpk ≤ Bmax) até o limite do entreferro máximo (lg sem espraiamento) ou da janela cheia, mantendo as relações de
       espiras dentro da tolerância, os arranjos de intercalação e os fios candidatos de cada enrolamento. Descarta o que
       viola Bpk, J, entreferro máximo, altura da janela, ΔT e (se exigido) dispersão. Os viáveis são classificados por
-      uma nota = (soma dos pesos) / custo, com custo ponderado <code>wP·P/Pmín + wL·Llk/Llkmín + wF·(1+F)/(1+Fmín) + wV·Ve/Vemín + wA·A/Amín</code>, onde A é
+      uma nota = 1 / custo, com custo ponderado <code>wP·P/Pmín + wL·Llk/Llkmín + wF·(1+F)/(1+Fmín) + wV·V/Vmín + wA·A/Amín</code> e pesos
+      de 0 a 1 normalizados para somar 1 (só a proporção entre eles conta). V é o volume do componente montado (placa X ×
+      placa Y × altura Z; sem esses valores, estimado pelo Ve) e A é
       a área ocupada na placa (contorno do núcleo com o carretel visto de cima, das colunas placa X e Y da tabela de
       núcleos, lidas nos desenhos TDK; sem elas, estimada pelo Ve). Cada critério é dividido pelo melhor valor entre os
       viáveis, então a nota é adimensional e <b>maior é melhor</b>; um projeto que fosse o melhor em tudo teria nota
@@ -73,7 +193,7 @@
       +0,3 TIW (por enrolamento); +0,15 por porção extra de intercalação; +0,2 por porção que termina em camada parcial
       (&lt; 60%); +0,05 por camada; +0,5 por mm de entreferro acima de 1,5 mm; +0,3 se a janela passa de 95%. Na tabela,
       o tooltip de cada célula mostra as parcelas.</p>
-    <h2>Correntes</h2>
+    <h3>Correntes</h3>
     <p>Cada enrolamento recebe Ipk, Irms e a forma da corrente; a condução sai de <code>r = Irms/Ipk</code>. O botão
       “Visualizar” abre a curva em um período completo de fsw.</p>
     <ul>
@@ -99,7 +219,7 @@
     <p>O espectro sai por série de Fourier até o harmônico escolhido; o resíduo acima dele entra no último harmônico
       (conservador). Na varredura de espiras, as correntes dos outros enrolamentos são reescaladas para conservar
       ampère-espiras.</p>
-    <h2>Perdas no cobre</h2>
+    <h3>Perdas no cobre</h3>
     <ul>
       <li>Dowell camada a camada: <code>Fr = Δ[G1·(m²+(m−1)²) − 4·G2·m(m−1)]</code>, com Δ = h/δ·√η (h = d·√(π/4), η =
         porosidade da camada), avaliado em cada harmônico [2, 6].</li>
@@ -122,12 +242,12 @@
         <code>lN − π·h</code> como espira junto ao carretel. O mesmo vale para o comprimento de fio do relatório, camada
         a camada.</li>
     </ul>
-    <h2>Dispersão</h2>
+    <h3>Dispersão</h3>
     <p>Modelo 1D [1, 6, 10, 11]: <code>Llk = µ0/b · ∫ (F(x)/I1)²·MLT(x) dx</code>, com F rampando dentro da altura de
       cobre equivalente de cada camada (área de cobre da camada ÷ largura) e constante no espaço do esmalte e das fitas.
       Os secundários e auxiliares devolvem as ampère-espiras do primário na proporção de N·Ipk. Para auxiliares de
       corrente quase nula, a contribuição é desprezível, mas a fita e a altura deles ainda afastam P de S.</p>
-    <h2>Núcleo</h2>
+    <h3>Núcleo</h3>
     <ul>
       <li>Bpk = L·Ipk/(N·Ae) com Ipk do 1º enrolamento. Em pulso, ΔB = Bpk; em CCM, ΔB = L·ΔI/(N·Ae).</li>
       <li>Perdas no núcleo: quando o material tem curvas Pv×B de datasheet (no banco <code>materiais.js</code>),
@@ -143,13 +263,13 @@
       <li>ΔT ≈ Rth·Ptot com <code>Rth ≈ 53·Ve^−0,54</code> (Ve em cm³), convecção natural (aproximação empírica de
         catálogos de ferrite); só para comparação.</li>
     </ul>
-    <h2>Geometria</h2>
+    <h3>Geometria</h3>
     <p>Espiras por camada = ⌊k·b_útil / largura axial do fio⌋, com fios em paralelo lado a lado. Os diâmetros de cobre e
       externos dos fios vêm da tabela fios.js (fora dela, AWG pela fórmula da ASTM B258 [7]) (esmaltado grau 2, TIW e
       litz comerciais). A altura de cada porção é multiplicada pelo fator de abaulamento. Nos núcleos (nucleos.js), Ae,
       le, Ve e lN são de datasheet [9]; a largura b, a altura h (h = AN/b), o tubo e o contorno na placa vêm dos desenhos
       dos carretéis nos datasheets: confira com o seu carretel.</p>
-    <h2>Limites conhecidos</h2>
+    <h3>Limites conhecidos</h3>
     <ul>
       <li>Não modela perdas por espraiamento do entreferro nas camadas próximas (só alerta acima de 1,5 mm).</li>
       <li>Isolação e distâncias de escoamento ficam a cargo das entradas de margem, fita e TIW: a ferramenta não
@@ -159,16 +279,213 @@
       <li>As entradas ficam salvas neste navegador; use Salvar/Abrir para guardar cada projeto em .json (inclui o banco
         de núcleos e materiais).</li>
     </ul>
-    <h2>Autoria</h2>
-    <p>Ferramenta desenvolvida por <b>Prof. Renan Duarte</b> para o GEDRE – Inteligência em Iluminação (UFSM).</p>
+
+    <h2>API</h2>
+    <p>Outro programa pode usar o mesmo cálculo sem a tela: envia as entradas e recebe os resultados em JSON. Um
+      otimizador de conversor, por exemplo, muda f, L e as correntes a cada passo e pede o melhor magnético, ou avalia um
+      magnético já escolhido, para somar as perdas dele às do conversor.</p>
+    <ul>
+      <li><b>Onde roda</b>: na própria página publicada, <code>https://duarterr.github.io/Inductor_Design/</code>, no navegador de quem chama. Não há
+        nada para instalar nem servidor para rodar.</li>
+      <li><b>Entradas</b>: o mesmo formato do .json do botão Salvar (<code>op</code>, <code>wind</code>,
+        <code>tgt</code>, <code>cons</code>, <code>opt</code>, <code>weights</code>, <code>coreSel</code>,
+        <code>matSel</code>…). O que faltar vem dos valores padrão. Dentro de um laço, restrinja núcleos, materiais e
+        arranjos para a busca ser rápida.</li>
+      <li><b>otimizar(entradas, { max })</b>: a mesma busca do botão Calcular; devolve os <code>max</code> melhores
+        projetos (padrão 20; 0 = todos). Sem viável, devolve os mais próximos com <code>proximos: true</code>.</li>
+      <li><b>avaliar(entradas, magnetico)</b>: um projeto dado, sem busca (milissegundos).
+        <code>magnetico = { nucleo, material, N: [N1, N2, …], arranjo: "P/2 S P/2", fios: [...] }</code>, com cada fio
+        <code>{ tipo: "round", awg, npar }</code>, <code>{ tipo: "tiw" | "litz", nome, npar }</code> ou
+        <code>{ tipo: "foil", t_mm }</code>.</li>
+      <li><b>Resultado</b>: cada projeto traz o próprio <code>magnetico</code> (pode voltar em avaliar),
+        <code>viavel</code>, <code>motivos</code>, <code>alertas</code>, <code>nota</code>, <code>Bpk_T</code>,
+        <code>entreferro_mm</code>, <code>Pcu_W</code>, <code>Pnucleo_W</code>, <code>Ptot_W</code>, <code>dT_C</code>,
+        <code>Llk_uH</code>, <code>ocupacao</code>, <code>volume_cm3</code>, <code>area_placa_cm2</code> e, por
+        enrolamento, fio, Irms, J, perdas, Rdc, Fr, camadas e comprimento. Erros voltam como
+        <code>{ ok: false, erro }</code>.</li>
+      <li><b>No console</b> desta página: <code>await MagAPI.otimizar(entradas, { max: 5 })</code> e
+        <code>MagAPI.avaliar(entradas, magnetico)</code>.</li>
+      <li><b>De outra página (JavaScript)</b>: abra a ferramenta num iframe oculto e converse por mensagens. Ao
+        carregar, ela avisa com <code>{ magapi_pronto: 1 }</code>; cada pedido
+        <code>{ magapi: "otimizar" | "avaliar", id, entradas, opcoes, magnetico }</code> volta como
+        <code>{ magapi_resposta: id, … }</code>.
+        <pre>const ORIGEM = "https://duarterr.github.io";
+const quadro = document.createElement("iframe");
+quadro.src = ORIGEM + "/Inductor_Design/";
+quadro.hidden = true;
+document.body.append(quadro);
+
+const pendentes = {};
+let ultimo = 0, avisaPronto;
+const pronto = new Promise((r) => (avisaPronto = r));
+addEventListener("message", (e) => {
+  if (e.origin !== ORIGEM) return;
+  if (e.data.magapi_pronto) avisaPronto();
+  const fim = pendentes[e.data.magapi_resposta];
+  if (fim) { delete pendentes[e.data.magapi_resposta]; fim(e.data); }
+});
+async function magapi(tipo, corpo) {        // tipo: "otimizar" ou "avaliar"
+  await pronto;
+  const id = ++ultimo;
+  return new Promise((fim) => {
+    pendentes[id] = fim;
+    quadro.contentWindow.postMessage({ magapi: tipo, id, ...corpo }, ORIGEM);
+  });
+}
+
+// a cada passo do otimizador do conversor
+entradas.op.f = 65;                         // kHz
+const r = await magapi("otimizar", { entradas, opcoes: { max: 1 } });
+console.log(r.ok ? r.projetos[0].Ptot_W : r.erro);</pre></li>
+      <li><b>De Python</b> (ou outra linguagem que controle um navegador): o Playwright abre a página sem janela e chama
+        <code>MagAPI</code> direto. Instale com <code>pip install playwright</code> e
+        <code>playwright install chromium</code>.
+        <pre>import json
+from playwright.sync_api import sync_playwright
+
+entradas = json.load(open("meu_projeto.json", encoding="utf-8"))   # do botão Salvar
+with sync_playwright() as p:
+    navegador = p.chromium.launch()            # sem janela
+    pagina = navegador.new_page()
+    pagina.goto("https://duarterr.github.io/Inductor_Design/")
+    pagina.wait_for_function("window.MagAPI")
+    for f in (50, 65, 80):                     # kHz, a cada passo do conversor
+        entradas["op"]["f"] = f
+        r = pagina.evaluate("([e, o]) => MagAPI.otimizar(e, o)", [entradas, {"max": 1}])
+        print(f, r["projetos"][0]["Ptot_W"] if r["ok"] and r["projetos"] else r)
+    navegador.close()</pre></li>
+    </ul>
     </div>
+
     <div data-lang="en" hidden>
-    <h2>What the tool does</h2>
+    <h2>How the tool works</h2>
+    <p>You describe what the magnetic has to do (currents, inductance, limits) and the tool searches the selected
+      cores, materials and wires for every design that meets the limits: turns, interleaving arrangement and wire of
+      each winding. The feasible designs appear in a chart and a table, sorted by a score. The chosen design can be
+      adjusted by hand and goes into a PDF production report.</p>
+
+    <h2>A design from scratch, step by step</h2>
+    <ol>
+      <li><b>New</b> (Design tab) goes back to the example inputs. If you will generate the PDF, fill in the
+        <b>Design identification</b> card (name, designer, customer) in the input column; it does not affect the
+        calculation.</li>
+      <li><b>Operation (worst case)</b>: switching frequency, L seen from winding 1, copper and core temperatures and the
+        number of harmonics (15 is enough in most cases). Use the most demanding operating point: lowest input voltage,
+        highest load.</li>
+      <li><b>Flux</b>: <i>from current</i> for inductors, coupled inductors and flyback (the core stores energy);
+        <i>from voltage</i> for transformers (forward, bridge, LLC, DAB, push-pull), giving V and the voltage waveform
+        of winding 1.</li>
+      <li><b>Windings</b>: the 1st is the reference. For each one, name, Ipk, Irms and current waveform; the Preview button
+        shows the deduced curve. With two or more, the turns only count as a ratio (e.g. 36 : 10 : 2). Pins are
+        optional and go to the report.</li>
+      <li><b>Targets and limits</b>: max. peak B (≈ 0.25–0.3 T for power ferrite, below saturation at the working
+        temperature), max. J, max. ΔT, max. air gap and the leakage target.</li>
+      <li><b>Construction</b>: tapes, creepage margin, packing and bulge. The defaults are fine to start with.</li>
+      <li><b>Cores, materials and wires</b>: check what may be used. Starting broad and narrowing down later is the
+        simplest way.</li>
+      <li><b>Calculate</b>. Pick a design in the chart or the table to see the bobbin cross-section, the MMF profile and
+        the winding and core tables. <b>Edit this design</b> lets you change turns, wires and arrangement by hand.</li>
+      <li><b>Report</b> tab: <b>Export PDF</b>. Keep the inputs with <b>Save</b> (.json).</li>
+    </ol>
+
+    <h2>Example: inductor (one winding)</h2>
+    <ul>
+      <li>Flux <b>from current</b>; L = desired inductance; a single winding.</li>
+      <li>Worst-case Ipk and Irms. <b>Triangular</b> waveform for buck, boost and buck-boost: in CCM, Irms/Ipk &gt; 1/√3
+        and the tool deduces the DC level and the ripple; in DCM/BCM, Irms/Ipk ≤ 1/√3 and the current becomes pulses.</li>
+      <li>The turns you enter are ignored: the tool sweeps N from the minimum N (max. peak B) up to the max. air gap or a
+        full window.</li>
+      <li>Leakage and turns-ratio tolerances do not apply.</li>
+      <li>If nothing is feasible, look at the “Combinations discarded by” line: air gap above the maximum calls for a
+        larger core or a larger max. air gap; a full window calls for a larger core, a higher J or thinner wires in
+        parallel.</li>
+    </ul>
+
+    <h2>Example: coupled inductor and flyback</h2>
+    <ul>
+      <li>Flux <b>from current</b>. Winding 1 is the primary and L is the magnetizing inductance seen from it.</li>
+      <li>One winding per output (and the auxiliary, if any). Turns = desired ratio (e.g. primary 36, 24 V output 10,
+        5 V output 2.2). The tool rounds them and accepts the deviation up to the tolerance.</li>
+      <li>Worst-case Ipk and Irms of each winding. <b>Sawtooth</b> waveform (/|): in DCM the primary current rises from
+        zero and the secondary starts at the peak and falls to zero.</li>
+      <li>The windings conduct alternately: the loss calculation uses the field of all of them in each layer
+        (alternating conduction), not the ampere-turn cancellation of a transformer.</li>
+      <li>Leakage matters for the clamp and the efficiency. Enter the leakage target (% of L); check “Require” to discard
+        what exceeds it, or leave it as a penalty only.</li>
+      <li>Interleaving (P/2 · S · P/2) lowers leakage and proximity losses but adds layers and insulation. The automatic
+        arrangements already test the usual options; your own go in the text field, one per line.</li>
+      <li>Primary–secondary insulation: use triple-insulated wire (TIW) or a side margin (Construction), as the product
+        standard requires.</li>
+    </ul>
+
+    <h2>Example: transformer</h2>
+    <ul>
+      <li>Flux <b>from voltage</b>: V = peak voltage on winding 1. Square ± for bridge, LLC, DAB and push-pull; pulse for
+        forward (1:1 reset).</li>
+      <li>L = 0 leaves the core without an air gap (pure transformer). In an LLC with the magnetizing inductance in the
+        transformer, enter L and the air gap is calculated.</li>
+      <li>Currents of each winding with the real waveform (square, sine for resonant converters, half sine in the
+        rectifier).</li>
+    </ul>
+
+    <h2>Concepts</h2>
+    <ul>
+      <li><b>Peak B (Bpk) and ΔB</b>: maximum flux density and flux density swing in the core. Bpk above saturation
+        makes the inductance drop; ΔB sets the core losses.</li>
+      <li><b>Ae, le, Ve</b>: effective area, magnetic path and effective volume of the core (datasheet).</li>
+      <li><b>Air gap (lg)</b>: opening in the center leg that sets the inductance and stores the energy. Above ~1.5 mm,
+        the fringing field heats the nearby layers; the calculation includes fringing.</li>
+      <li><b>AL</b>: inductance per turn² (nH/t²). Without a gap, the core AL is the maximum possible; if L needs more,
+        “L needs an AL larger than the ungapped core's” appears (raise N or the core size).</li>
+      <li><b>J</b>: RMS current density in the copper (A/mm²). It limits the thinnest wire accepted.</li>
+      <li><b>Skin and proximity effect, Fr</b>: at high frequency the current crowds at the wire surface and the field of
+        neighboring layers induces eddy currents. Fr = AC resistance / DC resistance, calculated with Dowell at each
+        harmonic. Thinner wires in parallel, litz and foil lower Fr.</li>
+      <li><b>Enameled, TIW, litz, foil</b>: enameled wire may be paralleled; TIW has triple insulation (isolates primary
+        from secondary); litz is a bundle of fine twisted strands; foil is a copper strip as wide as the bobbin, one
+        turn per layer.</li>
+      <li><b>Arrangement, portion and layer</b>: the arrangement is the order of the windings from the bobbin outwards;
+        P/2 is a portion with half of P's turns. Each portion has one or more layers of turns.</li>
+      <li><b>Fill</b>: height used by windings and tapes over the usable bobbin height (h). Above 100% it does not fit;
+        above 95% there is little margin left.</li>
+      <li><b>Leakage (Llk)</b>: inductance of the field that does not couple the windings. In a flyback its energy goes
+        to the clamp.</li>
+      <li><b>ΔT</b>: temperature rise estimated from the total losses and the thermal resistance of the core.</li>
+      <li><b>Winding roles</b>: the 1st is the reference; the others are main (10% or more of the 1st's ampere-turns) or
+        auxiliary (less than 10%, such as supply and sensing), with separate ratio tolerances.</li>
+      <li><b>Manufacturing (F)</b>: empirical index of how hard it is to wind (parallels, litz, foil, layers,
+        interleaving, large air gap). 0 = trivial.</li>
+      <li><b>Score and weights</b>: each criterion (losses, leakage, manufacturing, volume, board area) is divided by the
+        best value among the feasible designs; the weights (0 to 1) say how much each one matters and only their ratio
+        counts. Score 1 = best in everything. Moving the weights re-sorts the results at once, without recalculating.</li>
+      <li><b>Pareto frontier</b>: the designs that no other beats in every criterion at the same time. The chart
+        highlights this frontier.</li>
+    </ul>
+
+    <h2>Reading the results</h2>
+    <ul>
+      <li><b>Combinations discarded by</b>: how many times each limit eliminated a combination. It shows what restricts
+        the search the most and what to relax.</li>
+      <li>With no feasible design, the list shows the <b>closest</b> ones, which only violate ΔT (or the required
+        leakage).</li>
+      <li>Hover the table cells and the input names: the tooltips explain each value.</li>
+      <li><b>Compare</b>: check designs in the table and compare them side by side.</li>
+    </ul>
+
+    <h2>Tables</h2>
+    <p>The Tables tab shows cores, materials and wires. You can add items (they stay in this browser and go along in
+      the project .json) and export the tables as files for <code>js/dados/</code>.</p>
+
+    <h2>Models and assumptions</h2>
+    <p>Numbers in brackets: references in the About tab.</p>
+    <h3>Search and score</h3>
     <p>For each selected core and material, it sweeps the turns of the reference winding one by one, from the minimum N
       (Bpk ≤ Bmax) up to the maximum air gap limit (lg without fringing) or a full window, keeping the turns ratios
       within tolerance, the interleaving arrangements and the candidate wires of each winding. It discards whatever
       violates Bpk, J, maximum air gap, window height, ΔT and (if required) leakage. The feasible designs are ranked by
-      a score = (sum of weights) / cost, with weighted cost <code>wP·P/Pmin + wL·Llk/Llkmin + wF·(1+F)/(1+Fmin) + wV·Ve/Vemin + wA·A/Amin</code>, where A is
+      a score = 1 / cost, with weighted cost <code>wP·P/Pmin + wL·Llk/Llkmin + wF·(1+F)/(1+Fmin) + wV·V/Vmin + wA·A/Amin</code> and weights
+      from 0 to 1 normalized to sum to 1 (only their ratio counts). V is the volume of the mounted component (board X ×
+      board Y × height Z; without them, estimated from Ve) and A is
       the area used on the board (outline of the core with the bobbin seen from above, from the board X and Y columns of the
       core table, read from the datasheet drawings; without them, estimated from Ve). Each criterion is divided by the best
       value among the feasible designs, so the score is dimensionless and <b>higher is better</b>; a design that was the
@@ -177,7 +494,7 @@
       +0.3 TIW (per winding); +0.15 per extra interleaving portion; +0.2 per portion ending in a partial layer
       (&lt; 60%); +0.05 per layer; +0.5 per mm of air gap above 1.5 mm; +0.3 if the window is over 95%. In the table,
       the tooltip of each cell shows the shares.</p>
-    <h2>Currents</h2>
+    <h3>Currents</h3>
     <p>Each winding gets Ipk, Irms and the current waveform; the conduction comes from <code>r = Irms/Ipk</code>. The
       “Preview” button opens the curve over a full fsw period.</p>
     <ul>
@@ -202,7 +519,7 @@
       with L = 0, the core is ungapped.</p>
     <p>The spectrum comes from a Fourier series up to the chosen harmonic; the residue above it goes into the last harmonic
       (conservative). In the turns sweep, the currents of the other windings are rescaled to conserve ampere-turns.</p>
-    <h2>Copper losses</h2>
+    <h3>Copper losses</h3>
     <ul>
       <li>Dowell layer by layer: <code>Fr = Δ[G1·(m²+(m−1)²) − 4·G2·m(m−1)]</code>, with Δ = h/δ·√η (h = d·√(π/4), η =
         layer porosity), evaluated at each harmonic [2, 6].</li>
@@ -225,12 +542,12 @@
         <code>2(L−w) + π·w + 2π·r</code> (oblong, L × w); without the tube dimensions, uses <code>lN − π·h</code> as the
         turn next to the bobbin. The same holds for the wire length in the report, layer by layer.</li>
     </ul>
-    <h2>Leakage</h2>
+    <h3>Leakage</h3>
     <p>1D model [1, 6, 10, 11]: <code>Llk = µ0/b · ∫ (F(x)/I1)²·MLT(x) dx</code>, with F ramping within the equivalent
       copper height of each layer (copper area of the layer ÷ width) and constant across the enamel and tape gaps.
       The secondaries and auxiliaries return the primary ampere-turns in proportion to N·Ipk. For auxiliaries with
       near-zero current the contribution is negligible, but their tape and height still move P away from S.</p>
-    <h2>Core</h2>
+    <h3>Core</h3>
     <ul>
       <li>Bpk = L·Ipk/(N·Ae) with Ipk of the 1st winding. In a pulse, ΔB = Bpk; in CCM, ΔB = L·ΔI/(N·Ae).</li>
       <li>Core losses: when the material has datasheet Pv×B curves (in the <code>materiais.js</code> database),
@@ -247,13 +564,13 @@
       <li>ΔT ≈ Rth·Ptot with <code>Rth ≈ 53·Ve^−0.54</code> (Ve in cm³), natural convection (empirical approximation from
         ferrite catalogs); for comparison only.</li>
     </ul>
-    <h2>Geometry</h2>
+    <h3>Geometry</h3>
     <p>Turns per layer = ⌊k·b_usable / axial wire width⌋, with parallel wires side by side. The copper and outer
       diameters of the wires come from the wire table fios.js (outside it, AWG by the ASTM B258 formula [7]) (grade 2 enameled,
       commercial TIW and litz). The height of each portion is multiplied by the bulging factor. In the cores (nucleos.js), Ae,
       le, Ve and lN come from the datasheet [9]; the bobbin width b, height h (h = AN/b), tube and footprint come from the
       bobbin drawings of the datasheets: check them against your bobbin.</p>
-    <h2>Known limits</h2>
+    <h3>Known limits</h3>
     <ul>
       <li>Does not model fringing losses from the air gap in the nearby layers (only warns above 1.5 mm).</li>
       <li>Insulation and creepage distances are left to the margin, tape and TIW inputs: the tool does not check
@@ -263,8 +580,148 @@
       <li>The inputs stay saved in this browser; use Save/Open to keep each design in a .json (includes the core and
         material database).</li>
     </ul>
+
+    <h2>API</h2>
+    <p>Another program can use the same calculation without the screen: it sends the inputs and gets the results back
+      as JSON. A converter optimizer, for example, changes f, L and the currents at each step and asks for the best
+      magnetic, or evaluates a magnetic already chosen, to add its losses to the converter's.</p>
+    <ul>
+      <li><b>Where it runs</b>: in the published page itself, <code>https://duarterr.github.io/Inductor_Design/</code>, in the caller's browser. There is
+        nothing to install and no server to run.</li>
+      <li><b>Inputs</b>: the same format as the .json of the Save button (<code>op</code>, <code>wind</code>,
+        <code>tgt</code>, <code>cons</code>, <code>opt</code>, <code>weights</code>, <code>coreSel</code>,
+        <code>matSel</code>…). Whatever is missing comes from the defaults. Inside a loop, restrict cores, materials and
+        arrangements to keep the search fast.</li>
+      <li><b>otimizar(inputs, { max })</b>: the same search as the Calculate button; returns the <code>max</code> best
+        designs (default 20; 0 = all). With nothing feasible, it returns the closest ones with
+        <code>proximos: true</code>.</li>
+      <li><b>avaliar(inputs, magnetico)</b>: one given design, no search (milliseconds).
+        <code>magnetico = { nucleo, material, N: [N1, N2, …], arranjo: "P/2 S P/2", fios: [...] }</code>, with each wire
+        <code>{ tipo: "round", awg, npar }</code>, <code>{ tipo: "tiw" | "litz", nome, npar }</code> or
+        <code>{ tipo: "foil", t_mm }</code>.</li>
+      <li><b>Result</b>: each design carries its own <code>magnetico</code> (it can go back into avaliar),
+        <code>viavel</code>, <code>motivos</code>, <code>alertas</code>, <code>nota</code>, <code>Bpk_T</code>,
+        <code>entreferro_mm</code>, <code>Pcu_W</code>, <code>Pnucleo_W</code>, <code>Ptot_W</code>, <code>dT_C</code>,
+        <code>Llk_uH</code>, <code>ocupacao</code>, <code>volume_cm3</code>, <code>area_placa_cm2</code> and, per
+        winding, wire, Irms, J, losses, Rdc, Fr, layers and length. Errors come back as
+        <code>{ ok: false, erro }</code>.</li>
+      <li><b>In the console</b> of this page: <code>await MagAPI.otimizar(inputs, { max: 5 })</code> and
+        <code>MagAPI.avaliar(inputs, magnetico)</code>.</li>
+      <li><b>From another page (JavaScript)</b>: open the tool in a hidden iframe and talk to it by messages. When it
+        loads, it announces itself with <code>{ magapi_pronto: 1 }</code>; each request
+        <code>{ magapi: "otimizar" | "avaliar", id, entradas, opcoes, magnetico }</code> comes back as
+        <code>{ magapi_resposta: id, … }</code>.
+        <pre>const ORIGIN = "https://duarterr.github.io";
+const frame = document.createElement("iframe");
+frame.src = ORIGIN + "/Inductor_Design/";
+frame.hidden = true;
+document.body.append(frame);
+
+const pending = {};
+let last = 0, setReady;
+const ready = new Promise((r) => (setReady = r));
+addEventListener("message", (e) => {
+  if (e.origin !== ORIGIN) return;
+  if (e.data.magapi_pronto) setReady();
+  const done = pending[e.data.magapi_resposta];
+  if (done) { delete pending[e.data.magapi_resposta]; done(e.data); }
+});
+async function magapi(kind, body) {        // kind: "otimizar" or "avaliar"
+  await ready;
+  const id = ++last;
+  return new Promise((done) => {
+    pending[id] = done;
+    frame.contentWindow.postMessage({ magapi: kind, id, ...body }, ORIGIN);
+  });
+}
+
+// at each step of the converter optimizer
+inputs.op.f = 65;                         // kHz
+const r = await magapi("otimizar", { entradas: inputs, opcoes: { max: 1 } });
+console.log(r.ok ? r.projetos[0].Ptot_W : r.erro);</pre></li>
+      <li><b>From Python</b> (or another language that drives a browser): Playwright opens the page without a window and
+        calls <code>MagAPI</code> directly. Install it with <code>pip install playwright</code> and
+        <code>playwright install chromium</code>.
+        <pre>import json
+from playwright.sync_api import sync_playwright
+
+inputs = json.load(open("my_design.json", encoding="utf-8"))   # from the Save button
+with sync_playwright() as p:
+    browser = p.chromium.launch()            # no window
+    page = browser.new_page()
+    page.goto("https://duarterr.github.io/Inductor_Design/")
+    page.wait_for_function("window.MagAPI")
+    for f in (50, 65, 80):                     # kHz, at each converter step
+        inputs["op"]["f"] = f
+        r = page.evaluate("([e, o]) => MagAPI.otimizar(e, o)", [inputs, {"max": 1}])
+        print(f, r["projetos"][0]["Ptot_W"] if r["ok"] and r["projetos"] else r)
+    browser.close()</pre></li>
+    </ul>
+    </div>
+  </section>
+  <section class="pane" id="p-about" hidden>
+    <div data-lang="pt">
+    <h2>Aviso</h2>
+    <div class="aviso">
+    <p><b>Ferramenta experimental, ainda em testes e validação.</b> Pode conter erros nos modelos, nos dados (núcleos,
+      materiais, fios) e no código.</p>
+    <ul>
+      <li>Confira todo projeto antes de usá-lo: dados de datasheet, medidas do carretel que será usado, isolação,
+        distâncias de escoamento e normas aplicáveis.</li>
+      <li>Perdas, elevação de temperatura e dispersão vêm de modelos simplificados (campo 1D, curvas típicas de
+        datasheet, um único ponto de operação). Servem de referência para comparar núcleos, materiais, fios e arranjos
+        entre si; os valores absolutos muito provavelmente não vão coincidir com o comportamento em bancada. Valide o
+        protótipo com medições.</li>
+      <li>A ferramenta é fornecida como está, sem garantia de qualquer tipo; o uso dos resultados é responsabilidade de
+        quem projeta.</li>
+    </ul>
+    </div>
+    <h2>O que a ferramenta faz</h2>
+    <p>Projeta indutores, indutores acoplados (flyback) e transformadores de alta frequência em núcleos de ferrite. A
+      partir das correntes, da indutância e dos limites, varre núcleos, materiais, espiras, arranjos de intercalação e
+      fios; calcula perdas no cobre (Dowell, por harmônico) e no núcleo (iGSE), dispersão, entreferro e elevação de
+      temperatura; e ordena os projetos viáveis por uma nota ponderada. O escolhido sai num relatório de produção em
+      PDF. Como usar, exemplos, modelos e premissas: aba Ajuda.</p>
+    <h2>Autoria</h2>
+    <p>Ferramenta desenvolvida por <b>Prof. Renan Duarte</b> para o GEDRE – Inteligência em Iluminação (UFSM).
+      Código: <a href="https://github.com/duarterr/Inductor_Design" target="_blank" rel="noopener">github.com/duarterr/Inductor_Design</a>.</p>
+    <h2>Uso de inteligência artificial</h2>
+    <p>Em atenção às orientações da CAPES e do CNPq sobre transparência no uso de inteligência artificial: boa parte do
+      código e da documentação desta ferramenta foi produzida com o auxílio do assistente de IA <b>Claude</b>
+      (Anthropic), por meio do Claude Code [12], para escrever e revisar código, implementar modelos descritos na
+      literatura e redigir textos. A definição dos modelos e dos dados, a orientação do trabalho e a responsabilidade
+      pelo conteúdo são do autor.</p>
+    </div>
+    <div data-lang="en" hidden>
+    <h2>Disclaimer</h2>
+    <div class="aviso">
+    <p><b>Experimental tool, still under testing and validation.</b> It may contain errors in the models, in the data
+      (cores, materials, wires) and in the code.</p>
+    <ul>
+      <li>Check every design before using it: datasheet data, dimensions of the bobbin that will be used, insulation,
+        creepage distances and applicable standards.</li>
+      <li>Losses, temperature rise and leakage come from simplified models (1D field, typical datasheet curves, a single
+        operating point). They are a reference to compare cores, materials, wires and arrangements with one another; the
+        absolute values will most likely not match the behavior on the bench. Validate the prototype with
+        measurements.</li>
+      <li>The tool is provided as is, without warranty of any kind; using its results is the designer's
+        responsibility.</li>
+    </ul>
+    </div>
+    <h2>What the tool does</h2>
+    <p>Designs inductors, coupled inductors (flyback) and high-frequency transformers on ferrite cores. From the
+      currents, the inductance and the limits, it sweeps cores, materials, turns, interleaving arrangements and wires;
+      calculates copper losses (Dowell, per harmonic) and core losses (iGSE), leakage, air gap and temperature rise;
+      and sorts the feasible designs by a weighted score. The chosen one goes into a PDF production report. How to
+      use it, examples, models and assumptions: Help tab.</p>
     <h2>Authorship</h2>
-    <p>Tool developed by <b>Prof. Renan Duarte</b> for GEDRE – Inteligência em Iluminação (UFSM).</p>
+    <p>Tool developed by <b>Prof. Renan Duarte</b> for GEDRE – Inteligência em Iluminação (UFSM).
+      Code: <a href="https://github.com/duarterr/Inductor_Design" target="_blank" rel="noopener">github.com/duarterr/Inductor_Design</a>.</p>
+    <h2>Use of artificial intelligence</h2>
+    <p>Following the CAPES and CNPq guidelines on transparency in the use of artificial intelligence: much of the code
+      and documentation of this tool was produced with the help of the AI assistant <b>Claude</b> (Anthropic), through
+      Claude Code [12], to write and review code, implement models described in the literature and draft texts. The
+      choice of models and data, the direction of the work and the responsibility for the content are the author's.</p>
     </div>
     <h2 data-i18n>Referências</h2>
     <ol class="refs">
@@ -291,6 +748,8 @@
         1986.</li>
       <li>KEOGH, B.; COHEN, I. <b>Flyback transformer design considerations for efficiency and EMI</b>. Dallas: Texas
         Instruments, 2016.</li>
+      <li>ANTHROPIC. <b>Claude</b>: assistente de inteligência artificial (Claude Code). [<i>S. l.</i>]: Anthropic,
+        2026. Disponível em: https://claude.ai. Acesso em: 2 dez. 2026.</li>
     </ol>
   </section>
   <!-- dados: tabelas editáveis e leitura delas -->
@@ -321,6 +780,8 @@
   <script src="js/calculo/otimizador.js"></script>
   <script src="js/calculo/classificacao.js"></script>
   <script src="js/calculo/modelos.js"></script>
+  <script src="js/api/projeto.js"></script>
+  <script src="js/api/api.js"></script>
   <!-- relatório e interface -->
   <script src="js/relatorio/pdf.js"></script>
   <script src="js/ui/interface.js"></script>

@@ -173,10 +173,25 @@ textarea{width:100%;margin-top:6px;font-family:"IBM Plex Mono",monospace;font-si
 .ed .row .fld .fl{flex:none} .ed .mt{width:auto} .ed .mt td{padding:3px 10px 3px 4px} .arrf{flex:1} .arrf input{flex:1}
 .dbt input[type=text]{width:90px} .dbt input[type=number]{width:80px}
 .pad{padding:6px}
-/* aba Modelos e premissas */
-#p-model{max-width:900px;padding:18px}
-#p-model h2{font-size:15px;margin:18px 0 6px} #p-model p,#p-model li{font-size:13px;color:#2f343b}
-#p-model code{font-family:"IBM Plex Mono",monospace;font-size:12px;background:#e8edf4;padding:0 4px;border-radius:3px}
+/* abas Ajuda e Sobre */
+#p-about,#p-help{max-width:900px;padding:18px}
+#p-about h2,#p-help h2{font-size:15px;margin:18px 0 6px} #p-help h3{font-size:13.5px;margin:14px 0 4px} #p-about p,#p-about li,#p-help p,#p-help li{font-size:13px;color:#2f343b}
+#p-help li{margin-bottom:4px}
+#p-help pre{font-family:"IBM Plex Mono",monospace;font-size:12px;background:#e8edf4;padding:8px 10px;border-radius:5px;overflow-x:auto;margin:6px 0}
+#p-about code,#p-help code{font-family:"IBM Plex Mono",monospace;font-size:12px;background:#e8edf4;padding:0 4px;border-radius:3px}
+/* aba Ajuda: índice fixo à esquerda */
+#p-help:not([hidden]){display:grid;grid-template-columns:minmax(400px,470px) minmax(0,1fr);gap:14px 28px;max-width:var(--maxw);padding:14px 18px}
+#p-help>div{grid-column:2;min-width:0}
+.aj-indice{grid-column:1;grid-row:1/span 2;position:sticky;top:calc(var(--topo,96px) + 14px);align-self:start;max-height:calc(100vh - var(--topo,96px) - 28px);overflow:auto;padding:4px 0;border-right:1px solid var(--line)}
+.aj-indice a{display:block;padding:4px 10px;font-size:12.5px;color:#2f343b;text-decoration:none;border-left:2px solid transparent;line-height:1.3}
+.aj-indice a.aj-sub{padding-left:22px;font-size:12px;color:var(--mut)}
+.aj-indice a:hover{background:#e8edf4}
+.aj-indice a.on{border-left-color:var(--acc);color:var(--ink);font-weight:500;background:#e8edf4}
+#p-help h2,#p-help h3{scroll-margin-top:calc(var(--topo,96px) + 12px)}
+@media (max-width:1100px){#p-help:not([hidden]){grid-template-columns:1fr;gap:8px} #p-help>div,.aj-indice{grid-column:1} .aj-indice{grid-row:auto;position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line);padding-bottom:8px}}
+/* aba Sobre: aviso */
+#p-about .aviso{background:#fff7e6;border:1px solid #f3d39b;border-radius:7px;padding:4px 14px}
+#p-about .aviso p,#p-about .aviso li{color:#4a3b17}
 #p-db{padding:14px 18px}
 input.pin{width:52px;text-align:center}
 /* esquema elétrico */
@@ -233,7 +248,7 @@ input[type=search]{width:300px;max-width:100%}
 :root{--maxw:1720px}
 header,.tabs{padding-left:max(18px,calc((100vw - var(--maxw))/2 + 18px));padding-right:max(18px,calc((100vw - var(--maxw))/2 + 18px))}
 .wrap,#p-db,#p-ident{max-width:var(--maxw);margin-left:auto;margin-right:auto}
-#p-model{margin-left:auto;margin-right:auto}
+#p-about,#p-help{margin-left:auto;margin-right:auto}
 /* campos que não se aplicam (ex.: um enrolamento só) */
 .off{opacity:.45;cursor:not-allowed}.off input,.off select{cursor:not-allowed}
 /* botão de remover enrolamento: selo redondo no canto superior direito, só aparece com o mouse sobre o card */
@@ -241,8 +256,8 @@ header,.tabs{padding-left:max(18px,calc((100vw - var(--maxw))/2 + 18px));padding
 .wbox>.wdel{position:absolute;top:-8px;right:-8px;width:22px;height:22px;font-size:16px;line-height:20px;padding:0;border-radius:50%;text-align:center;background:#fff;border:1px solid #e3e8f0;box-shadow:0 1px 3px #0f172a26;opacity:0;pointer-events:none;transition:opacity .12s;z-index:2}
 .wbox:hover>.wdel,.wbox>.wdel:focus-visible{opacity:1;pointer-events:auto}
 .wbox>.wdel:hover{background:#fdeeee;border-color:#f5c2c2;color:#dc2626}
-/* aba Modelos e premissas: lista de referências */
-#p-model .refs li{font-size:12.5px;margin-bottom:4px;color:#2f343b}
+/* aba Sobre: lista de referências */
+#p-about .refs li{font-size:12.5px;margin-bottom:4px;color:#2f343b}
 .figw{margin:4px 0 8px}.figc{width:100%;max-width:940px;height:auto;display:block;margin:0 auto}
 .dsimg{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:center;margin-top:6px}.dsimg img{width:420px;height:300px;max-width:100%;object-fit:contain}
 .dbt tr.clk{cursor:pointer} .dbt tr.clk:hover td{background:#f6f8fb} .dbt tr.sel td{background:var(--sel)} .dbdet:not(:empty){border-top:1px solid var(--line);margin-top:8px;padding-top:6px}

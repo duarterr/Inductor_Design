@@ -1,0 +1,133 @@
+// ===================================================================
+//  API: o mesmo motor da página, chamado por outro programa (por exemplo, o otimizador de um
+//  conversor, que muda f, L e as correntes a cada passo e pede o magnético).
+//
+//  Entradas: o mesmo formato do .json do botão Salvar (op, wind, tgt, cons, opt, weights, arrOff,
+//  customArr, coreSel, matSel e, opcional, extras); o que faltar vem dos valores padrão da página.
+//
+//  MagAPI.otimizar(entradas, opcoes) → Promise<{ ok, viaveis, proximos, combinacoes, descartes,
+//      tempo_s, projetos: [resumo…] }>   varredura completa, como o botão Calcular
+//      opcoes.max: quantos projetos devolver, do melhor para o pior (padrão 20; 0 = todos)
+//  MagAPI.avaliar(entradas, magnetico) → { ok, projeto: resumo }   um projeto dado, sem busca
+//      magnetico = { nucleo, material, N: [N1, N2…] (ou N1), arranjo: "P/2 S P/2", fios: [fio…] }
+//      fio = { tipo: "round", awg, npar } | { tipo: "tiw" | "litz", nome, npar } | { tipo: "foil", t_mm }
+//      O resumo de cada projeto traz o próprio "magnetico", que pode voltar em avaliar.
+//
+//  Onde roda: na página publicada (https://duarterr.github.io/Inductor_Design/), no navegador de
+//  quem chama: window.MagAPI (console, Playwright) ou mensagens de outra janela/iframe:
+//  postMessage({ magapi: "otimizar" | "avaliar", id, entradas, opcoes, magnetico }) e a resposta
+//  chega como { magapi_resposta: id, ...resultado }. Ao carregar dentro de um iframe (ou aberta por
+//  window.open), a página avisa quem a abriu com { magapi_pronto: versao }.
+// ===================================================================
+const MagAPI = {
+  versao: 1,
+
+  // entradas → contexto do motor (lança erro com mensagem se não der)
+  contexto(entradas) {
+    if (!entradas || typeof entradas !== "object") throw new Error(_t("entradas ausentes"));
+    if (entradas.extras) Projeto.incorporaExtras(semDoc(entradas.extras));
+    const st = Projeto.normalizar(entradas, DEF_STATE);
+    if (!st) throw new Error(_t("entradas sem enrolamentos (wind)"));
+    return Projeto.contexto(st);
+  },
+
+  // varredura completa: mesmos passos do botão Calcular. Sem projeto viável, devolve os mais
+  //  próximos (que só violam ΔT ou a dispersão exigida), com proximos = true
+  async otimizar(entradas, opcoes = {}) {
+    const ctx = this.contexto(entradas);
+    if (!ctx.selCores.length || !ctx.selMats.length || !ctx.arrs.length) return { ok: false, erro: _t("Selecione ao menos um núcleo, um material e um arranjo.") };
+    const semFio = fioImpossivel(ctx);
+    if (semFio) return { ok: false, erro: semFio };
+    const t0 = Date.now();
+    const r = await MODELOS.otimizador.otimizar(ctx, null);
+    const C = MODELOS.classificador;
+    let lista = C.classificar(r.list, ctx), proximos = false;
+    if (!lista.length && r.near && r.near.length) { lista = C.classificar(r.near, ctx, true).sort((a, b) => a.dT - b.dT); proximos = true; }
+    const max = opcoes.max === undefined ? 20 : +opcoes.max;
+    return {
+      ok: true, viaveis: proximos ? 0 : lista.length, proximos, combinacoes: r.groups, descartes: r.why,
+      tempo_s: (Date.now() - t0) / 1000,
+      projetos: (max > 0 ? lista.slice(0, max) : lista).map((R) => this.resumo(R, ctx)),
+    };
+  },
+
+  // um projeto dado (núcleo, material, espiras, arranjo e fios), sem busca: perdas, ΔT, dispersão
+  //  e se atende os limites (viavel, motivos). Nota só faz sentido entre vários: não vem aqui
+  avaliar(entradas, mag) {
+    const ctx = this.contexto(entradas), W = ctx.wind.length;
+    if (!mag) throw new Error(_t("magnético ausente"));
+    const ci = ctx.cores.findIndex((c) => c.n === mag.nucleo);
+    if (ci < 0) throw new Error(_t("núcleo desconhecido: {0}", [mag.nucleo]));
+    const mi = ctx.mats.findIndex((m) => m.n === mag.material);
+    if (mi < 0) throw new Error(_t("material desconhecido: {0}", [mag.material]));
+    let N = Array.isArray(mag.N) ? mag.N.map((n) => Math.round(+n)) : MODELOS.otimizador.espirasPara(ctx, Math.round(+mag.N));
+    if (!N || N.length !== W || N.some((n) => !(n >= 1))) throw new Error(_t("espiras inválidas: dê N com {0} valores (um por enrolamento) ou N1 com a relação dentro da tolerância", [W]));
+    const arr = mag.arranjo ? MODELOS.arranjos.interpretar(String(mag.arranjo), ctx.wind) : ctx.arrs[0] && ctx.arrs[0].arr;
+    if (!arr) throw new Error(_t("arranjo inválido: {0}", [mag.arranjo]));
+    if (!Array.isArray(mag.fios) || mag.fios.length !== W) throw new Error(_t("dê um fio por enrolamento ({0})", [W]));
+    const wires = mag.fios.map((f, i) => this.fio(f, ctx, i));
+    const R = MODELOS.avaliador.avaliar({ ci, mi, N, arr, wires }, ctx);
+    return { ok: true, projeto: this.resumo(R, ctx) };
+  },
+
+  // descrição de fio da API → fio do motor
+  fio(f, ctx, i) {
+    const C = ctx.cons, nome = ctx.wind[i].name, tipo = f && (f.tipo === "esmaltado" ? "round" : f.tipo);
+    const npar = Math.max(1, Math.round(+(f && f.npar) || 1));
+    if (tipo === "round" && WIRES.round.some((r) => r.awg === +f.awg)) return MODELOS.fio.criar("round", { awg: +f.awg, npar }, C);
+    if (tipo === "tiw" && WIRES.tiw.some((r) => r.nome === f.nome)) return MODELOS.fio.criar("tiw", { nome: f.nome, npar }, C);
+    if (tipo === "litz" && WIRES.litz.some((r) => r.nome === f.nome)) return MODELOS.fio.criar("litz", { nome: f.nome, npar }, C);
+    if (tipo === "foil" && +f.t_mm > 0) return MODELOS.fio.criar("foil", { t: +f.t_mm * 1e-3 }, C);
+    throw new Error(_t("{0}: fio inválido ou fora da tabela: {1}", [nome, JSON.stringify(f)]));
+  },
+  // fio do motor → descrição da API (o inverso de fio)
+  descreveFio(w) {
+    if (w.kind === "foil") return { tipo: "foil", t_mm: +(w.dcu * 1e3).toFixed(4) };
+    if (w.kind === "round") return { tipo: "round", awg: w.awg, npar: w.npar };
+    return { tipo: w.kind, nome: w.nome, npar: w.npar };
+  },
+
+  // resultado completo do motor → JSON simples (unidades no nome de cada campo)
+  resumo(R, ctx) {
+    const d = R.d, W = ctx.wind.length, ce = R.ce;
+    const comp = R.pcs ? MODELOS.comprimento.porEnrolamento(R, ctx.cons) : [];
+    const num = (v, k = 6) => (isFinite(v) ? +(+v).toPrecision(k) : null);
+    const magnetico = { nucleo: R.core.n, material: R.mat.n, N: d.N.slice(), arranjo: MODELOS.arranjos.rotulo(d.arr, ctx.wind), fios: d.wires.map((w) => this.descreveFio(w)) };
+    // parou antes do cálculo completo (arranjo inválido, fio mais largo que o carretel)
+    if (!ce) return { magnetico, viavel: false, motivos: R.reasons.slice(), alertas: [] };
+    return {
+      magnetico,
+      viavel: R.ok, motivos: R.reasons.slice(), alertas: R.flags.slice(),
+      nota: R.score !== undefined ? num(R.score, 4) : null,
+      Bpk_T: num(ce.Bpk, 4), dB_T: num(ce.dB, 4), entreferro_mm: ce.gap.ok ? num(ce.gap.lg * 1e3, 4) : null, AL_nH: num(ce.gap.AL, 4),
+      Pcu_W: num(R.Pcu), Pnucleo_W: num(R.Pcore), Ptot_W: num(R.Ptot), dT_C: num(R.dT, 4),
+      Llk_uH: R.st && isFinite(R.Llk) ? num(R.Llk * 1e6) : null, Llk_pct: isFinite(R.LlkPct) ? num(R.LlkPct, 4) : null,
+      ocupacao: R.st ? num(R.fill, 4) : null, volume_cm3: num(R.Vol / 1000, 4), area_placa_cm2: num(R.Afp / 100, 4),
+      placa_mm: R.fp ? { x: R.fp.x, y: R.fp.y, z: num(R.fp.z, 4), estimado: !!(R.fp.estimado || R.fp.zEstimado) } : null,
+      fabricacao: R.manuf !== undefined ? num(R.manuf, 4) : null,
+      enrolamentos: ctx.wind.map((wd, i) => ({
+        nome: wd.name, N: d.N[i], fio: d.wires[i].label,
+        Irms_A: num(R.ws.sp[i].Irms, 4), J_A_mm2: R.J ? num(R.J[i], 4) : null,
+        Pcu_W: R.Pw ? num(R.Pw[i]) : null, Rdc_mohm: R.Rdc ? num(R.Rdc[i] * 1e3) : null, Fr: R.Fr ? num(R.Fr[i], 4) : null,
+        camadas: R.pcs ? R.pcs.filter((p, k) => R.toks[k].w === i).reduce((a, p) => a + p.layers.length, 0) : null,
+        comprimento_m: comp.length ? num(comp[i], 4) : null,
+      })).slice(0, W),
+    };
+  },
+};
+
+// na página: window.MagAPI e mensagens de outra janela ou iframe
+if (typeof window !== "undefined" && window.addEventListener) {
+  window.MagAPI = MagAPI;
+  window.addEventListener("message", async (e) => {
+    const m = e.data;
+    if (!m || typeof m !== "object" || (m.magapi !== "otimizar" && m.magapi !== "avaliar")) return;
+    let r;
+    try { r = m.magapi === "avaliar" ? MagAPI.avaliar(m.entradas, m.magnetico) : await MagAPI.otimizar(m.entradas, m.opcoes || {}); }
+    catch (err) { r = { ok: false, erro: String((err && err.message) || err) }; }
+    (e.source || window).postMessage({ magapi_resposta: m.id === undefined ? null : m.id, ...r }, e.origin && e.origin !== "null" ? e.origin : "*");
+  });
+  // avisa quem abriu a página que a API já atende
+  const quem = window.parent !== window ? window.parent : window.opener;
+  if (quem) window.addEventListener("load", () => quem.postMessage({ magapi_pronto: MagAPI.versao }, "*"));
+}
