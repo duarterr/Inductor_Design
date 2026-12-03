@@ -99,6 +99,16 @@ with sync_playwright() as p:
     navegador.close()
 ```
 
+## Versão
+
+O fim da aba **Sobre** mostra a versão e a data do código, de `js/versao.js`. O gancho `ferramentas/hooks/pre-commit` reescreve esse arquivo a cada commit (versão `MAIOR.MENOR.N`, com N = total de commits). Ative-o uma vez em cada clone:
+
+```
+git config core.hooksPath ferramentas/hooks
+```
+
+Para mudar `MAIOR.MENOR`, troque `base` em `js/versao.js`.
+
 ## Estrutura
 
 ```
@@ -124,7 +134,7 @@ js/relatorio/             relatório de produção
   relatorio.js              montagem do relatório
   pdf.js                    gerador de PDF próprio
 img/nucleos/              desenhos do núcleo e do carretel (recortados dos datasheets)
-ferramentas/              imagens_datasheets.py: gera img/nucleos a partir de datasheets/; i18n_conferir.py: confere as traduções
+ferramentas/              imagens_datasheets.py: gera img/nucleos a partir de datasheets/; i18n_conferir.py: confere as traduções; hooks/pre-commit: atualiza js/versao.js (versão e data na aba Sobre) a cada commit
 ```
 
 ### Módulos de cálculo (`js/calculo/`)

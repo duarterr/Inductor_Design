@@ -27,5 +27,10 @@ window.addEventListener("DOMContentLoaded", () => {
   $("#bOpt").addEventListener("click", runOpt);
   document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => tab(b.dataset.t)));
   indiceAjuda();
+  // fim da aba Sobre: versão e data do código (js/versao.js, atualizado a cada commit)
+  if (typeof VERSAO !== "undefined") {
+    const d = new Date(VERSAO.data + "T12:00:00");
+    $("#versao").textContent = _t("Versão") + " " + VERSAO.numero + " · " + (isNaN(d) ? VERSAO.data : d.toLocaleDateString(I18N.locale(), { day: "numeric", month: "short", year: "numeric" }));
+  }
   renderInputs(); renderResults();
 });

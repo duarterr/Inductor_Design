@@ -655,6 +655,7 @@ I18N.dic.en = {
   "Ajuda": "Help",
   "Sobre": "About",
   "Exemplos": "Examples",
+  "Versão": "Version",
   "Carrega um projeto de exemplo: indutor, flyback ou transformador": "Loads an example design: inductor, flyback or transformer",
   "Indutor (1 enrolamento)": "Inductor (1 winding)",
   "Flyback": "Flyback",

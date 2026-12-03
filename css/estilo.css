@@ -194,6 +194,8 @@ textarea{width:100%;margin-top:6px;font-family:"IBM Plex Mono",monospace;font-si
 .menu-ex{position:absolute;top:calc(100% + 4px);left:0;z-index:20;min-width:220px;background:#fff;border:1px solid var(--line);border-radius:7px;box-shadow:0 6px 18px rgba(20,30,50,.14);padding:4px 0}
 .menu-ex button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 14px;color:var(--ink);white-space:nowrap}
 .menu-ex button:hover{background:var(--sel)}
+/* aba Sobre: versão e data, no fim */
+#p-about .versao{margin-top:22px;font-size:12px;color:var(--mut)}
 /* aba Sobre: aviso */
 #p-about .aviso{background:#fff7e6;border:1px solid #f3d39b;border-radius:7px;padding:4px 14px}
 #p-about .aviso p,#p-about .aviso li{color:#4a3b17}

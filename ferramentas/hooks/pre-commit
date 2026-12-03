@@ -1,0 +1,14 @@
+#!/bin/sh
+# Atualiza js/versao.js a cada commit: versão = MAIOR.MENOR.(nº de commits, contando este) e data de hoje.
+# Ativar uma vez por clone:  git config core.hooksPath ferramentas/hooks
+ARQ="js/versao.js"
+BASE=$(sed -n 's/.*base: "\([0-9]*\.[0-9]*\)".*/\1/p' "$ARQ" 2>/dev/null)
+[ -n "$BASE" ] || BASE="1.0"
+N=$(( $(git rev-list --count HEAD 2>/dev/null || echo 0) + 1 ))
+DATA=$(date +%Y-%m-%d)
+cat > "$ARQ" <<FIM
+// Gerado pelo gancho ferramentas/hooks/pre-commit a cada commit: não edite à mão
+// (para mudar MAIOR.MENOR, troque "base" aqui; o último número é o total de commits).
+const VERSAO = { base: "$BASE", numero: "$BASE.$N", data: "$DATA" };
+FIM
+git add "$ARQ"
