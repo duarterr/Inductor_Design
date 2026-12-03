@@ -56,10 +56,35 @@ function autosave() { clearTimeout(saveT); saveT = setTimeout(() => store.set("m
 // botão Novo: volta todas as entradas ao exemplo padrão e limpa os resultados
 function resetAll() {
   ["op", "wind", "tgt", "cons", "opt", "weights", "arrOff", "customArr", "info"].forEach((k) => (S[k] = clone(DEF_STATE[k])));
-  S.coreSel = new Set(DEF_STATE.coreSel.filter((n) => CORES.some((c) => c.n === n)));
+  S.coreSel = new Set(CORES.map((c) => c.n)); // todos, inclusive os acrescentados na aba Tabelas
   S.matSel = new Set(DEF_STATE.matSel);
   S.res = []; S.cur = null; S.compare = []; compareOpen = false; S.why = {}; S.semFio = "";
   renderInputs(); renderResults(); renderDetail(); autosave();
+}
+// botão Exemplos: menu com os projetos de EXEMPLOS (js/api/projeto.js); escolher um troca todas as entradas
+function menuExemplos(e) {
+  e.stopPropagation();
+  const ant = $(".menu-ex");
+  if (ant) { ant.remove(); return; }
+  const m = h("div", { class: "menu-ex" });
+  EXEMPLOS.forEach((ex) => {
+    const b = h("button", {}, ex.nome);
+    b.addEventListener("click", () => { m.remove(); carregaExemplo(ex); });
+    m.append(b);
+  });
+  e.currentTarget.parentElement.append(m);
+  const fecha = (ev) => { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener("click", fecha); } };
+  document.addEventListener("click", fecha);
+}
+function carregaExemplo(ex) {
+  const st = Projeto.normalizar(ex.o, DEF_STATE);
+  if (!st) return;
+  Object.assign(S, st);
+  S.coreSel = new Set(CORES.map((c) => c.n)); // todos os núcleos
+  S.info = { ...defInfo(), ...clone(DEF_STATE.info), ...(ex.o.info || {}) };
+  S.res = []; S.cur = null; S.compare = []; compareOpen = false; S.why = {}; S.semFio = "";
+  renderInputs(); renderResults(); renderDetail(); autosave();
+  status(_t("Exemplo \"{0}\" carregado.", [ex.nome]));
 }
 // botão Salvar: baixa as entradas como .json (nome = nome do projeto)
 function saveFile() {
@@ -886,7 +911,10 @@ function desenhaDetalhe() {
   if (R.pcs) {
     grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, _t("Corte da janela")), h("span", { class: "muted" }, _t(" — meia seção ampliada; à esquerda, o núcleo inteiro"))), h("div", { class: "imgc", html: drawSection(R) }), legendBox(R)));
     grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, _t("Esquema elétrico")), h("span", { class: "muted" }, _t(" — pinos opcionais, preenchidos em cada enrolamento"))), h("div", { class: "imgc", html: diagramSVG(R) })));
-    grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, _t("Perfil de MMF na comutação")), h("span", { class: "muted" }, _t(" — F(x)/(N1·I1); a área sob F² é a dispersão"))), h("div", { class: "mmfbox" }), windTable(R), coreTable(R)));
+    // um enrolamento só: não há comutação entre enrolamentos nem dispersão; o perfil mostra onde o campo
+    //  (e a perda por proximidade) é maior
+    const mmfTit = W.length > 1 ? [_t("Perfil de MMF na comutação"), _t(" — F(x)/(N1·I1); a área sob F² é a dispersão")] : [_t("Perfil de MMF"), _t(" — F(x)/(N1·I1); onde |F| é maior, maior a perda por proximidade")];
+    grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, mmfTit[0]), h("span", { class: "muted" }, mmfTit[1])), h("div", { class: "mmfbox" }), windTable(R), coreTable(R)));
     grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, _t("Ocupação na placa")), h("span", { class: "muted" }, _t(" — contorno do componente montado (núcleo + carretel), sem os pinos"))), h("div", { class: "fpbox imgc" })));
   }
   box.append(grid);

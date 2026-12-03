@@ -18,6 +18,7 @@ window.addEventListener("DOMContentLoaded", () => {
   applyTheme();
   applySnap(store.get("magd_state"));
   $("#bSave").addEventListener("click", saveFile);
+  $("#bEx").addEventListener("click", menuExemplos);
   $("#fOpen").addEventListener("change", (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ""; });
   $("#bNew").addEventListener("click", resetAll);
   // qualquer edição na coluna de entradas é salva automaticamente (com atraso, ver autosave)

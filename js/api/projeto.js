@@ -33,6 +33,24 @@ const DEF_STATE = {
   coreSel: CORES.map((c) => c.n), matSel: ["N87", "PC95"],
   info: { nome: _t("Exemplo – flyback 60 kHz, 400 µH"), projetista: "Equipe GEDRE", email: "gedre@gedre.ufsm.br", cliente: "exemplo", codigo: "EX-0001", rev: "A", obs: _t("Projeto de exemplo com os valores padrão. Troque as entradas pelas do seu projeto.") },
 };
+// exemplos do botão Exemplos: só o que muda em relação a DEF_STATE (o resto vem dele)
+const EXEMPLOS = [
+  { nome: _t("Indutor (1 enrolamento)"), o: {
+    op: { f: 100, L: 100, fluxo: "corrente" },
+    wind: [{ name: "L", N: 30, ipk: 2.5, irms: 2.02, forma: "tri", allow: { E: 1, L: 1 }, pIni: "1", pFim: "2" }],
+    info: { nome: _t("Exemplo – indutor buck 100 kHz, 100 µH"), obs: _t("Indutor de buck em CCM: 2 A médios com 1 A de ondulação (triangular). Troque as entradas pelas do seu projeto.") },
+  } },
+  // flyback: o de DEF_STATE, com TIW permitido no secundário (isolação sem margem no carretel)
+  { nome: _t("Flyback"), o: { wind: DEF_STATE.wind.map((w) => (w.name === "S" ? { ...w, allow: { E: 1, T: 1 } } : w)), info: DEF_STATE.info } },
+  { nome: _t("Transformador"), o: {
+    op: { f: 100, L: 0, fluxo: "tensao", V: 48, formaV: "quad2" },
+    wind: [
+      { name: "P", N: 16, ipk: 2.5, irms: 2.35, forma: "quad2", allow: { E: 1, L: 1 }, pIni: "1", pFim: "2" },
+      { name: "S", N: 4, ipk: 10, irms: 9.4, forma: "quad2", allow: { E: 1, L: 1 }, pIni: "6", pFim: "5" },
+    ],
+    info: { nome: _t("Exemplo – transformador de ponte completa 100 kHz, 48 V → 12 V"), obs: _t("Transformador de ponte completa, ±48 V no primário, relação 4:1, sem entreferro (L = 0). Troque as entradas pelas do seu projeto.") },
+  } },
+];
 // partes das entradas salvas no navegador e no arquivo .json (além de coreSel e matSel)
 const SAVE_KEYS = ["op", "wind", "tgt", "cons", "opt", "weights", "arrOff", "customArr", "info"];
 

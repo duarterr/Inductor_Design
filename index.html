@@ -37,6 +37,7 @@
           <label class="bs" data-i18n-title title="Abrir um projeto salvo (.json)"><span data-i18n>Abrir</span><input type="file" id="fOpen"
               accept=".json,application/json" hidden></label>
           <button class="bs" id="bSave" data-i18n data-i18n-title title="Salva em .json as entradas e os núcleos, materiais e fios acrescentados na aba Tabelas">Salvar</button>
+          <span class="ex-w"><button class="bs" id="bEx" data-i18n data-i18n-title title="Carrega um projeto de exemplo: indutor, flyback ou transformador">Exemplos</button></span>
           <div class="sp"></div>
           <button class="bp" id="bOpt" data-i18n>Calcular</button>
         </div>
@@ -67,7 +68,7 @@
 
     <h2>Projeto do zero, passo a passo</h2>
     <ol>
-      <li><b>Novo</b> (aba Projeto) volta às entradas de exemplo. Se for gerar o PDF, preencha o card
+      <li><b>Novo</b> (aba Projeto) volta às entradas de exemplo; <b>Exemplos</b> carrega um indutor, um flyback ou um transformador prontos para calcular. Se for gerar o PDF, preencha o card
         <b>Identificação do projeto</b> (nome, projetista, cliente) na coluna de entradas; ele não afeta o cálculo.</li>
       <li><b>Operação (pior caso)</b>: frequência de comutação, L vista do enrolamento 1, temperaturas do cobre e do
         núcleo e o número de harmônicos (15 basta na maioria dos casos). Use o ponto de operação mais exigente: menor
@@ -366,7 +367,7 @@ with sync_playwright() as p:
 
     <h2>A design from scratch, step by step</h2>
     <ol>
-      <li><b>New</b> (Design tab) goes back to the example inputs. If you will generate the PDF, fill in the
+      <li><b>New</b> (Design tab) goes back to the example inputs; <b>Examples</b> loads an inductor, a flyback or a transformer ready to calculate. If you will generate the PDF, fill in the
         <b>Design identification</b> card (name, designer, customer) in the input column; it does not affect the
         calculation.</li>
       <li><b>Operation (worst case)</b>: switching frequency, L seen from winding 1, copper and core temperatures and the

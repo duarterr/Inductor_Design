@@ -156,6 +156,7 @@ const DICAS = {
   "Editar este projeto": _t("Ajuste núcleo, material, arranjo, espiras e fios do projeto selecionado; tudo é recalculado na hora com as entradas atuais."),
   "Corte da janela": _t("À direita, meia seção da janela em escala, com as camadas de cada porção e as fitas; à esquerda, o núcleo inteiro com o entreferro."),
   "Esquema elétrico": _t("Enrolamentos com o ponto de início (mesmo sentido de bobinagem), as espiras e os pinos informados."),
+  "Perfil de MMF": _t("Força magnetomotriz ao longo da altura da janela, por ampère-espira do enrolamento. Onde |F| é maior, o campo nas camadas é maior e as perdas por proximidade também."),
   "Perfil de MMF na comutação": _t("Força magnetomotriz ao longo da altura da janela no instante da comutação, por ampère-espira do 1º enrolamento. A área sob F² dá a dispersão; onde |F| é maior, as perdas por proximidade são maiores."),
   "Ocupação na placa": _t("Contorno do componente montado: vista de cima (área ocupada na placa) e vista lateral (altura acima da placa), com cotas."),
   "Folha de bobinagem": _t("Instruções de bobinagem em texto, passo a passo, para copiar e entregar a quem vai montar."),
