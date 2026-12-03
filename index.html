@@ -77,7 +77,7 @@
         <i>pela tensão</i> para transformadores (forward, ponte, LLC, DAB, push-pull), informando V e a forma da tensão
         do enrolamento 1.</li>
       <li><b>Enrolamentos</b>: o 1º é a referência. Para cada um, nome, Ipk, Irms e forma da corrente; o botão
-        Visualizar mostra a curva deduzida. Com dois ou mais, as espiras valem só como relação (ex.: 36 : 10 : 2). Os
+        Visualizar mostra a curva deduzida. Com dois ou mais, as espiras valem só como relação e aceitam frações (ex.: 36 : 10 : 2,5); as do projeto saem inteiras. Os
         pinos são opcionais e vão para o relatório.</li>
       <li><b>Metas e limites</b>: B pico máx. (≈ 0,25–0,3 T em ferrite de potência, abaixo da saturação na temperatura
         de trabalho), J máx., ΔT máx., entreferro máx. e a dispersão alvo.</li>
@@ -384,7 +384,7 @@ with sync_playwright() as p:
         <i>from voltage</i> for transformers (forward, bridge, LLC, DAB, push-pull), giving V and the voltage waveform
         of winding 1.</li>
       <li><b>Windings</b>: the 1st is the reference. For each one, name, Ipk, Irms and current waveform; the Preview button
-        shows the deduced curve. With two or more, the turns only count as a ratio (e.g. 36 : 10 : 2). Pins are
+        shows the deduced curve. With two or more, the turns only count as a ratio and accept fractions (e.g. 36 : 10 : 2.5); those of the design come out as whole numbers. Pins are
         optional and go to the report.</li>
       <li><b>Targets and limits</b>: max. peak B (≈ 0.25–0.3 T for power ferrite, below saturation at the working
         temperature), max. J, max. ΔT, max. air gap and the leakage target.</li>

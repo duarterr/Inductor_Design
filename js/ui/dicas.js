@@ -40,7 +40,7 @@ const DICAS = {
 
   // enrolamentos
   "Nome": _t("Nome do enrolamento, usado nos arranjos de intercalação e no relatório."),
-  "Espiras": _t("Número de espiras: vale só como relação entre os enrolamentos (o cálculo acha as espiras)."),
+  "Espiras": _t("Número de espiras: vale só como relação entre os enrolamentos e aceita frações (ex.: 36 : 10 : 2,5). O cálculo acha as espiras, sempre inteiras, com a relação dentro da tolerância."),
   "Ipk": _t("Corrente de pico do enrolamento (A)."),
   "Irms": _t("Corrente eficaz do enrolamento (A). Com a forma escolhida ao lado, define a condução; use “Visualizar” para ver um período completo de fsw."),
   "esmaltado": _t("Permite fio esmaltado redondo (tabela fios.js), sozinho ou em paralelo."),

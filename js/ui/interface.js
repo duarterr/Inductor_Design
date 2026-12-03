@@ -190,7 +190,7 @@ function renderInputs() {
       // nome/espiras e Ipk/Irms em grade: rótulos e caixas alinhados em colunas; à direita, pinos e forma
       h("div", { class: "wgrid" },
         h("label", { class: "inl" }, _t("Nome")), h("span", { class: "wc" }, h("input", { type: "text", value: w.name, class: "nm", title: _t("nome (usado nos arranjos)"), oninput: (e) => { w.name = e.target.value.replace(/[\s/|,;·–-]/g, "") || "W" + i; }, onchange: renderInputs })),
-        offIf(h("label", { class: "inl" }, _t("Espiras")), soUm, ""), offIf(h("span", { class: "wc" }, num(w, "N", { step: 1 })), soUm, _t("Com um enrolamento só, o cálculo acha as espiras (este valor é ignorado).")),
+        offIf(h("label", { class: "inl" }, _t("Espiras")), soUm, ""), offIf(h("span", { class: "wc" }, num(w, "N")), soUm, _t("Com um enrolamento só, o cálculo acha as espiras (este valor é ignorado).")),
         h("span", { class: "wdir" },
           h("label", { class: "inl", title: _t("Pino de início (ponto) — opcional") }, _t("pinos "), h("input", { type: "text", class: "pin", value: w.pIni || "", placeholder: _t("início"), oninput: (e) => (w.pIni = e.target.value.trim()), onchange: () => S.cur && renderDetail() })),
           h("label", { class: "inl", title: _t("Pino de fim — opcional") }, "→ ", h("input", { type: "text", class: "pin", value: w.pFim || "", placeholder: "fim", oninput: (e) => (w.pFim = e.target.value.trim()), onchange: () => S.cur && renderDetail() }))),

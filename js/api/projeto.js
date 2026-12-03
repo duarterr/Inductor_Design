@@ -133,7 +133,8 @@ const Projeto = {
   contexto(S) {
     const op = { f: S.op.f * 1e3, L: (+S.op.L || 0) * 1e-6, T: +S.op.T, Tcore: +S.op.Tcore, fluxo: S.op.fluxo === "tensao" ? "tensao" : "corrente", V: +S.op.V || 0, formaV: S.op.formaV === "pulso" ? "pulso" : "quad2" };
     const NH = Math.max(1, Math.min(40, Math.round(S.op.NH || 15)));
-    const wind = S.wind.map((w) => ({ ...w, N: Math.max(1, Math.round(+w.N)), ipk: +w.ipk || 0, irms: +w.irms || 0 }));
+    // N informado vale só como relação (aceita frações, ex.: 36 : 10 : 2,5); as espiras do projeto saem inteiras
+    const wind = S.wind.map((w) => ({ ...w, N: +w.N > 0 ? +w.N : 1, ipk: +w.ipk || 0, irms: +w.irms || 0 }));
     comPapeis(wind);
     const spec = wind.map((w) => MODELOS.formaOnda.espectro(w, NH));
     const rho = MODELOS.cobre.resistividade(op.T);
