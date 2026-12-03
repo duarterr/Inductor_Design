@@ -91,6 +91,8 @@ function saveFile() {
   const name = (prompt_name() || "projeto_magnetico") + ".json";
   // leva junto os núcleos, materiais e fios acrescentados na aba Tabelas (o projeto pode usá-los)
   const o = { ...snapshot(), extras: extrasAtuais() };
+  // com um projeto selecionado, grava também o magnético dele: Abrir mostra exatamente esse projeto
+  if (S.cur && S.ctx && S.cur.d && S.cur.d.N.length === S.wind.length) o.magnetico = MagAPI.magneticoDe(S.cur, S.ctx);
   const blob = new Blob([JSON.stringify(o, null, 1)], { type: "application/json" });
   const a = h("a", { href: URL.createObjectURL(blob), download: name });
   document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -101,18 +103,48 @@ function prompt_name() { return ((S.info && S.info.nome) || "").trim().replace(/
 function openFile(file) {
   const r = new FileReader();
   r.onload = () => {
-    try {
-      const o = JSON.parse(r.result);
-      S.info = { ...defInfo(), ...semDoc(o.info || {}) };
-      if (o.extras) incorporaExtras(semDoc(o.extras));
-      if (!applySnap(o)) throw 0;
-      if (!S.info.nome) S.info.nome = file.name.replace(/\.json$/i, "");
-      S.res = []; S.cur = null; S.compare = []; compareOpen = false; S.why = {};
-      renderInputs(); renderResults(); renderDetail(); autosave();
-      status(_t("Projeto \"{0}\" aberto.", [file.name]));
-    } catch (e) { status(_t("Arquivo inválido.")); }
+    let o;
+    try { o = JSON.parse(String(r.result).replace(/^﻿/, "")); } catch (e) { status(_t("Arquivo inválido.")); return; }
+    carregaProjeto(o, { nome: file.name.replace(/\.json$/i, ""), arquivo: file.name });
   };
   r.readAsText(file);
+}
+// aplica um projeto (o .json do Salvar, ou entradas + magnetico vindos da API) na tela.
+//  Sem "magnetico": só as entradas, como sempre. Com "magnetico": avalia esse projeto pelo mesmo
+//  caminho de MagAPI.avaliar (sem busca) e o mostra como único resultado, selecionado.
+//  op.base: de onde vem o que faltar nas entradas (padrão: a tela atual; a API usa DEF_STATE)
+//  Devolve { ok, erro?, projeto? } (projeto = resumo da API) e escreve o resultado no status
+function carregaProjeto(o, op = {}) {
+  if (!o || typeof o !== "object") { status(_t("Arquivo inválido.")); return { ok: false, erro: _t("Arquivo inválido.") }; }
+  const st = Projeto.normalizar(o, op.base || S);
+  if (!st) { status(_t("Arquivo inválido.")); return { ok: false, erro: _t("entradas sem enrolamentos (wind)") }; }
+  if (o.extras) incorporaExtras(semDoc(o.extras));
+  // de novo, já com os núcleos, materiais e fios acrescentados (a seleção pode citá-los)
+  Object.assign(S, Projeto.normalizar(o, op.base || S));
+  S.info = { ...defInfo(), ...semDoc(o.info || {}) };
+  if (!S.info.nome && op.nome) S.info.nome = op.nome;
+  S.res = []; S.cur = null; S.compare = []; compareOpen = false; S.why = {}; S.nearMode = false; S.semFio = "";
+  const nome = op.arquivo || S.info.nome || "";
+  let r = { ok: true }, msg = op.arquivo ? _t("Projeto \"{0}\" aberto.", [op.arquivo]) : _t("Projeto carregado.");
+  if (o.magnetico) {
+    try {
+      const ctx = buildCtx();
+      const R = MODELOS.classificador.classificar([MagAPI.projeto(ctx, semDoc(o.magnetico))], ctx, true)[0];
+      // parou antes do cálculo completo (arranjo que não cabe, fio mais largo que o carretel)
+      if (!R || !R.ce || !R.pcs) throw new Error(R && R.reasons.length ? R.reasons.join("; ") : _t("o projeto não pôde ser montado"));
+      S.ctx = ctx; S.res = [R]; S.cur = R; S.why = {};
+      r.projeto = MagAPI.resumo(R, ctx);
+      const desc = R.core.n + " · " + R.mat.n + " · N " + R.d.N.join(" : ");
+      msg = R.ok ? _t("{0}: magnético {1} aberto, sem busca.", [nome, desc]) : _t("{0}: magnético {1} aberto, mas inviável: {2}", [nome, desc, R.reasons.join("; ")]);
+    } catch (e) {
+      r = { ok: false, erro: String((e && e.message) || e) };
+      msg = _t("{0}: entradas aplicadas, mas o magnético não pôde ser avaliado: {1}", [nome, r.erro]);
+    }
+  }
+  renderInputs(); renderResults(); renderDetail(); autosave();
+  status(msg);
+  if (!r.ok) $("#detail").prepend(h("div", { class: "bad" }, msg));
+  return r;
 }
 
 // ---------------- contexto para o motor (js/api/projeto.js)

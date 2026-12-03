@@ -9,18 +9,30 @@
 //      tempo_s, projetos: [resumo…] }>   varredura completa, como o botão Calcular
 //      opcoes.max: quantos projetos devolver, do melhor para o pior (padrão 20; 0 = todos)
 //  MagAPI.avaliar(entradas, magnetico) → { ok, projeto: resumo }   um projeto dado, sem busca
-//  MagAPI.catalogo(entradas?) → { ok, nucleos, materiais, fios, formas_corrente, formas_tensao, padrao }
-//      o que pode ser escolhido nas entradas (coreSel, matSel, opt.litzSel, opt.foils, forma…), com os
-//      dados de cada item; com entradas.extras, inclui os núcleos, materiais e fios acrescentados
 //      magnetico = { nucleo, material, N: [N1, N2…] (ou N1), arranjo: "P/2 S P/2", fios: [fio…] }
 //      fio = { tipo: "round", awg, npar } | { tipo: "tiw" | "litz", nome, npar } | { tipo: "foil", t_mm }
 //      O resumo de cada projeto traz o próprio "magnetico", que pode voltar em avaliar.
+//  MagAPI.catalogo(entradas?) → { ok, nucleos, materiais, fios, formas_corrente, formas_tensao, padrao }
+//      o que pode ser escolhido nas entradas (coreSel, matSel, opt.litzSel, opt.foils, forma…), com os
+//      dados de cada item; com entradas.extras, inclui os núcleos, materiais e fios acrescentados
 //
 //  Onde roda: na página publicada (https://duarterr.github.io/Inductor_Design/), no navegador de
 //  quem chama: window.MagAPI (console, Playwright) ou mensagens de outra janela/iframe:
-//  postMessage({ magapi: "otimizar" | "avaliar" | "catalogo", id, entradas, opcoes, magnetico }) e a resposta
-//  chega como { magapi_resposta: id, ...resultado }. Ao carregar dentro de um iframe (ou aberta por
-//  window.open), a página avisa quem a abriu com { magapi_pronto: versao }.
+//    postMessage({ magapi: "otimizar" | "avaliar" | "catalogo", id, entradas, opcoes, magnetico })
+//    → resposta { magapi_resposta: id, ...resultado }
+//  Ao carregar dentro de um iframe ou aberta por window.open, a página avisa quem a abriu com
+//  { magapi_pronto: versao } (versao ≥ 1, verdadeiro).
+//
+//  Carregar na tela (só de quem abriu a página: window.opener ou o iframe pai):
+//    postMessage({ magapi: "carregar", id, entradas, magnetico? })
+//    → aplica as entradas na tela, como o botão Abrir; com magnetico, avalia esse projeto (o mesmo
+//      cálculo de avaliar, sem busca) e o mostra como único resultado, selecionado, com o detalhe e o
+//      relatório de produção prontos. Resposta { magapi_resposta: id, ok, erro?, projeto? } (projeto
+//      = resumo; viavel e motivos dizem se atende os limites). Sem magnetico, só as entradas.
+//    Fluxo típico em outra página:
+//      const w = window.open(url + "#carregar");      // #carregar: a página mostra que espera o projeto
+//      addEventListener("message", (e) => { if (e.source === w && e.data.magapi_pronto)
+//        w.postMessage({ magapi: "carregar", id: 1, entradas, magnetico }, "*"); });
 // ===================================================================
 const MagAPI = {
   versao: 1,
@@ -87,8 +99,16 @@ const MagAPI = {
   // um projeto dado (núcleo, material, espiras, arranjo e fios), sem busca: perdas, ΔT, dispersão
   //  e se atende os limites (viavel, motivos). Nota só faz sentido entre vários: não vem aqui
   avaliar(entradas, mag) {
-    const ctx = this.contexto(entradas), W = ctx.wind.length;
-    if (!mag) throw new Error(_t("magnético ausente"));
+    const ctx = this.contexto(entradas);
+    const R = MODELOS.avaliador.avaliar(this.projeto(ctx, mag), ctx);
+    return { ok: true, projeto: this.resumo(R, ctx) };
+  },
+
+  // magnético da API → projeto do motor { ci, mi, N, arr, wires } no contexto ctx (lança erro com
+  //  mensagem se algo não existe ou não confere). Usado por avaliar e pelo Abrir/carregar da tela
+  projeto(ctx, mag) {
+    const W = ctx.wind.length;
+    if (!mag || typeof mag !== "object") throw new Error(_t("magnético ausente"));
     const ci = ctx.cores.findIndex((c) => c.n === mag.nucleo);
     if (ci < 0) throw new Error(_t("núcleo desconhecido: {0}", [mag.nucleo]));
     const mi = ctx.mats.findIndex((m) => m.n === mag.material);
@@ -99,8 +119,12 @@ const MagAPI = {
     if (!arr) throw new Error(_t("arranjo inválido: {0}", [mag.arranjo]));
     if (!Array.isArray(mag.fios) || mag.fios.length !== W) throw new Error(_t("dê um fio por enrolamento ({0})", [W]));
     const wires = mag.fios.map((f, i) => this.fio(f, ctx, i));
-    const R = MODELOS.avaliador.avaliar({ ci, mi, N, arr, wires }, ctx);
-    return { ok: true, projeto: this.resumo(R, ctx) };
+    return { ci, mi, N, arr, wires };
+  },
+  // projeto do motor → magnético da API (o inverso de projeto; vai no resumo e no .json do Salvar)
+  magneticoDe(R, ctx) {
+    const d = R.d || R;
+    return { nucleo: R.core.n, material: R.mat.n, N: d.N.slice(), arranjo: MODELOS.arranjos.rotulo(d.arr, ctx.wind), fios: d.wires.map((w) => this.descreveFio(w)) };
   },
 
   // descrição de fio da API → fio do motor
@@ -125,7 +149,7 @@ const MagAPI = {
     const d = R.d, W = ctx.wind.length, ce = R.ce;
     const comp = R.pcs ? MODELOS.comprimento.porEnrolamento(R, ctx.cons) : [];
     const num = (v, k = 6) => (isFinite(v) ? +(+v).toPrecision(k) : null);
-    const magnetico = { nucleo: R.core.n, material: R.mat.n, N: d.N.slice(), arranjo: MODELOS.arranjos.rotulo(d.arr, ctx.wind), fios: d.wires.map((w) => this.descreveFio(w)) };
+    const magnetico = this.magneticoDe(R, ctx);
     // parou antes do cálculo completo (arranjo inválido, fio mais largo que o carretel)
     if (!ce) return { magnetico, viavel: false, motivos: R.reasons.slice(), alertas: [] };
     return {
@@ -154,9 +178,14 @@ if (typeof window !== "undefined" && window.addEventListener) {
   window.MagAPI = MagAPI;
   window.addEventListener("message", async (e) => {
     const m = e.data;
-    if (!m || typeof m !== "object" || !(["otimizar", "avaliar", "catalogo"].includes(m.magapi))) return;
+    if (!m || typeof m !== "object" || !(["otimizar", "avaliar", "catalogo", "carregar"].includes(m.magapi))) return;
+    // carregar muda a tela (e as entradas salvas no navegador): só de quem abriu esta página
+    if (m.magapi === "carregar" && !(e.source && (e.source === window.opener || (window.parent !== window && e.source === window.parent)))) return;
     let r;
-    try { r = m.magapi === "catalogo" ? MagAPI.catalogo(m.entradas) : m.magapi === "avaliar" ? MagAPI.avaliar(m.entradas, m.magnetico) : await MagAPI.otimizar(m.entradas, m.opcoes || {}); }
+    try {
+      if (m.magapi === "carregar") r = typeof carregaProjeto === "function" ? carregaProjeto({ ...(m.entradas || {}), magnetico: m.magnetico !== undefined ? m.magnetico : m.entradas && m.entradas.magnetico }, { base: DEF_STATE }) : { ok: false, erro: _t("tela ainda não carregada") };
+      else r = m.magapi === "catalogo" ? MagAPI.catalogo(m.entradas) : m.magapi === "avaliar" ? MagAPI.avaliar(m.entradas, m.magnetico) : await MagAPI.otimizar(m.entradas, m.opcoes || {});
+    }
     catch (err) { r = { ok: false, erro: String((err && err.message) || err) }; }
     (e.source || window).postMessage({ magapi_resposta: m.id === undefined ? null : m.id, ...r }, e.origin && e.origin !== "null" ? e.origin : "*");
   });

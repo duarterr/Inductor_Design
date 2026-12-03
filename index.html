@@ -172,6 +172,18 @@
       <li><b>Comparar</b>: marque projetos na tabela e compare lado a lado.</li>
     </ul>
 
+    <h2>Abrir e salvar</h2>
+    <ul>
+      <li><b>Salvar</b> grava em .json as entradas, os núcleos, materiais e fios acrescentados na aba Tabelas e, se
+        houver um projeto selecionado, o <code>magnetico</code> dele (núcleo, material, espiras, arranjo e fios).</li>
+      <li><b>Abrir</b> aplica as entradas do arquivo. Se ele tiver <code>magnetico</code>, esse projeto é calculado
+        direto, sem busca, e aparece como único resultado, já selecionado, com o detalhe e o relatório de produção
+        prontos: é o mesmo projeto que foi salvo (ou escolhido em outra ferramenta pela API), não o 1º de uma busca
+        nova. Se o magnético não puder ser avaliado (núcleo ou fio que não existe, arranjo inválido), as entradas são
+        aplicadas e o motivo aparece no status e no detalhe; se for inviável, ele aparece com os motivos.</li>
+      <li>Um .json sem <code>magnetico</code> abre como antes: só as entradas, sem resultados.</li>
+    </ul>
+
     <h2>Tabelas</h2>
     <p>A aba Tabelas mostra núcleos, materiais e fios. Dá para acrescentar itens (ficam neste navegador e vão junto no
       .json do projeto) e exportar as tabelas como arquivos para <code>js/dados/</code>.</p>
@@ -302,6 +314,16 @@
         com os dados de cada um (Ae, le, Ve, b, h, placa, Bsat, µr…) e as seleções padrão. Os nomes são os que
         <code>coreSel</code>, <code>matSel</code>, <code>opt.litzSel</code>, <code>opt.foils</code> e
         <code>magnetico.fios</code> aceitam: filtre o catálogo e passe a seleção nas entradas antes de otimizar.</li>
+      <li><b>carregar</b> (mensagem, só de quem abriu a página): mostra um projeto na tela, como o Abrir.
+        <code>postMessage({ magapi: "carregar", id, entradas, magnetico })</code> aplica as entradas, calcula o
+        magnético sem busca e o deixa selecionado, pronto para o relatório; a resposta é
+        <code>{ magapi_resposta: id, ok, erro?, projeto? }</code>. Abra a página com <code>#carregar</code> no endereço
+        e espere o <code>magapi_pronto</code>:
+        <pre>const w = window.open("https://duarterr.github.io/Inductor_Design/#carregar");
+addEventListener("message", (e) => {
+  if (e.source === w &amp;&amp; e.data.magapi_pronto)
+    w.postMessage({ magapi: "carregar", id: 1, entradas, magnetico }, "*");
+});</pre></li>
       <li><b>Resultado</b>: cada projeto traz o próprio <code>magnetico</code> (pode voltar em avaliar),
         <code>viavel</code>, <code>motivos</code>, <code>alertas</code>, <code>nota</code>, <code>Bpk_T</code>,
         <code>entreferro_mm</code>, <code>Pcu_W</code>, <code>Pnucleo_W</code>, <code>Ptot_W</code>, <code>dT_C</code>,
@@ -480,6 +502,19 @@ with sync_playwright() as p:
       <li><b>Compare</b>: check designs in the table and compare them side by side.</li>
     </ul>
 
+    <h2>Open and save</h2>
+    <ul>
+      <li><b>Save</b> writes to a .json the inputs, the cores, materials and wires added in the Tables tab and, if a
+        design is selected, its <code>magnetico</code> (core, material, turns, arrangement and wires).</li>
+      <li><b>Open</b> applies the inputs in the file. If it has a <code>magnetico</code>, that design is calculated
+        directly, without a search, and shows up as the only result, already selected, with the detail and the
+        production report ready: it is the very design that was saved (or chosen in another tool through the API), not
+        the 1st of a new search. If the magnetic cannot be evaluated (a core or wire that does not exist, an invalid
+        arrangement), the inputs are applied and the reason shows in the status and in the detail; if it is infeasible,
+        it shows up with the reasons.</li>
+      <li>A .json without <code>magnetico</code> opens as before: only the inputs, no results.</li>
+    </ul>
+
     <h2>Tables</h2>
     <p>The Tables tab shows cores, materials and wires. You can add items (they stay in this browser and go along in
       the project .json) and export the tables as files for <code>js/dados/</code>.</p>
@@ -611,6 +646,16 @@ with sync_playwright() as p:
         data of each one (Ae, le, Ve, b, h, board footprint, Bsat, µr…) and the default selections. The names are the
         ones <code>coreSel</code>, <code>matSel</code>, <code>opt.litzSel</code>, <code>opt.foils</code> and
         <code>magnetico.fios</code> accept: filter the catalog and pass the selection in the inputs before optimizing.</li>
+      <li><b>carregar</b> (message, only from whoever opened the page): shows a design on the screen, like Open.
+        <code>postMessage({ magapi: "carregar", id, entradas, magnetico })</code> applies the inputs, calculates the
+        magnetic without a search and leaves it selected, ready for the report; the answer is
+        <code>{ magapi_resposta: id, ok, erro?, projeto? }</code>. Open the page with <code>#carregar</code> in the
+        address and wait for <code>magapi_pronto</code>:
+        <pre>const w = window.open("https://duarterr.github.io/Inductor_Design/#carregar");
+addEventListener("message", (e) => {
+  if (e.source === w &amp;&amp; e.data.magapi_pronto)
+    w.postMessage({ magapi: "carregar", id: 1, entradas: inputs, magnetico }, "*");
+});</pre></li>
       <li><b>Result</b>: each design carries its own <code>magnetico</code> (it can go back into avaliar),
         <code>viavel</code>, <code>motivos</code>, <code>alertas</code>, <code>nota</code>, <code>Bpk_T</code>,
         <code>entreferro_mm</code>, <code>Pcu_W</code>, <code>Pnucleo_W</code>, <code>Ptot_W</code>, <code>dT_C</code>,

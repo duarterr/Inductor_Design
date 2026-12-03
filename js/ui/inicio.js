@@ -33,4 +33,6 @@ window.addEventListener("DOMContentLoaded", () => {
     $("#versao").textContent = _t("Versão") + " " + VERSAO.numero + " · " + (isNaN(d) ? VERSAO.data : d.toLocaleDateString(I18N.locale(), { day: "numeric", month: "short", year: "numeric" }));
   }
   renderInputs(); renderResults();
+  // aberta por outra página com #carregar: espera a mensagem "carregar" (ver js/api/api.js)
+  if (location.hash === "#carregar") status(_t("Aguardando o projeto da janela que abriu esta página…"));
 });
