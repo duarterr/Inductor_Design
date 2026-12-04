@@ -78,6 +78,9 @@ class AvaliadorProjeto {
     });
     if (R.fp.estimado) R.flags.push(_t("área na placa estimada pelo Ve ({0} sem placa X/Y na tabela de núcleos)", [R.core.n]));
     if (R.fill > 0.95 && R.fill <= 1) R.flags.push(_t("ocupação {0}% da altura — pouca folga para abaulamento e fita", [(R.fill * 100).toFixed(0)]));
+    // projeto dado (avaliar, Abrir com magnético, edição à mão) com esmaltado fora da lista: só alerta
+    const lista = ctx.opt && Array.isArray(ctx.opt.awgs) && ctx.opt.awgs.length ? ctx.opt.awgs : null;
+    if (lista) d.wires.forEach((w, i) => { if (w.kind === "round" && !lista.includes(w.awg)) R.flags.push(_t("{0}: fio {1} fora da lista de AWGs disponíveis", [ctx.wind[i].name, w.label])); });
     if (ws.hasSec && !d.wires.some((w) => w.kind === "tiw") && C.margin <= 0) R.flags.push(_t("sem fio triplo isolado nem margem: confirme a isolação P–S exigida"));
     const dev = d.N.map((n, i) => (i === 0 ? 0 : (d.N[0] / n) / (ctx.wind[0].N / ctx.wind[i].N) - 1));
     R.ratioDev = dev;

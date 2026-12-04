@@ -22,7 +22,7 @@ A única dependência externa é a fonte IBM Plex (Google Fonts); sem internet, 
 - **Enrolamentos:** para cada enrolamento, Ipk e Irms; o cálculo assume uma aproximação triangular e deduz pulso/CCM pela razão entre eles. O botão “onda” mostra a curva assumida ao longo de um período completo de fsw, com eixo em µs. Ipk e Irms não identificam sozinhos a forma real nem o modo do conversor. Também podem ser informados os pinos de início e fim. Com dois ou mais enrolamentos, os N informados servem só como relação de espiras alvo; a ferramenta encontra as espiras. Para indutor de um enrolamento não é preciso informar N. Nos transformadores não há distinção entre secundário e auxiliar.
 - **Metas e limites:** B pico máximo, densidade de corrente máxima, ΔT máximo, dispersão alvo (pode ser exigida ou só penalizada) e entreferro máximo.
 - **Construção:** margem lateral, fitas (entre enrolamentos, por camada, externa), fator de empacotamento, abaulamento, isolação de folha, número de camadas e modelo de Fr.
-- **Otimização:** tolerâncias e faixas da busca. As espiras são sempre varridas, uma a uma, de N mínimo (Bmax) até o limite do entreferro máximo ou da janela cheia; tolerâncias das relações de espiras (principais e auxiliares), faixa de AWG, fios em paralelo, candidatos por enrolamento, espessuras de folha e pesos da nota (perdas, dispersão, fabricação, volume, área na placa).
+- **Otimização:** tolerâncias e faixas da busca. As espiras são sempre varridas, uma a uma, de N mínimo (Bmax) até o limite do entreferro máximo ou da janela cheia; tolerâncias das relações de espiras (principais e auxiliares), faixa de AWG e lista de AWGs disponíveis (ex.: `22-29, 34, 37`; vazia = toda a faixa), fios em paralelo, candidatos por enrolamento, espessuras de folha e pesos da nota (perdas, dispersão, fabricação, volume, área na placa).
 
 ## O que é calculado
 
@@ -63,7 +63,7 @@ Gerado no próprio navegador, sem bibliotecas. Traz os dados do projeto e do pro
 
 Outro programa pode usar o mesmo motor sem a tela: enviar as entradas e receber os resultados em JSON. Um otimizador de conversor, por exemplo, muda f, L e as correntes a cada passo e pede o melhor magnético (ou avalia um magnético já escolhido) para somar as perdas dele às do conversor.
 
-**Entradas:** o mesmo formato do `.json` do botão **Salvar** (ver `template_projeto.json`); o que faltar vem dos valores padrão da página. Para uma busca rápida dentro de um laço, restrinja `coreSel`, `matSel`, os arranjos (`arrOff`) e os candidatos por enrolamento (`opt.K`).
+**Entradas:** o mesmo formato do `.json` do botão **Salvar** (ver `template_projeto.json`); o que faltar vem dos valores padrão da página. `opt.awgs` é a lista de AWGs de esmaltado disponíveis, inteiros (ex.: `[22, 23, 24, 25, 26, 27, 28, 29, 34, 37]`; também aceita o texto `"22-29, 34, 37"`): vazia ou ausente = toda a faixa `awgMin`–`awgMax`, como antes; com lista, a busca usa só os AWGs dela que estão na tabela de fios e dentro de `awgMin`–`awgMax`. Litz, TIW (além da faixa de diâmetro) e folha não mudam. Em `avaliar`/`carregar`, um esmaltado fora da lista só gera um alerta. Para uma busca rápida dentro de um laço, restrinja `coreSel`, `matSel`, os arranjos (`arrOff`) e os candidatos por enrolamento (`opt.K`).
 
 **Duas operações:**
 

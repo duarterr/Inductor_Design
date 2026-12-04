@@ -4,6 +4,12 @@
 //
 //  Entradas: o mesmo formato do .json do botão Salvar (op, wind, tgt, cons, opt, weights, arrOff,
 //  customArr, coreSel, matSel e, opcional, extras); o que faltar vem dos valores padrão da página.
+//  opt.awgs: AWGs de esmaltado disponíveis, lista de inteiros (ex.: [22,23,24,25,26,27,28,29,34,37]; também
+//      aceita o texto "22-29, 34, 37"). Vazia ou ausente = toda a faixa opt.awgMin–opt.awgMax, como antes.
+//      Com lista, a busca usa só os AWGs da lista que estão na tabela de fios e dentro de awgMin–awgMax
+//      (interseção); o TIW fica entre os diâmetros do menor e do maior AWG que sobram. Litz e folha não
+//      mudam. Em avaliar/carregar (projeto dado), um esmaltado fora da lista só gera um alerta.
+//      Lista ilegível: erro "opt.awgs inválido".
 //
 //  MagAPI.otimizar(entradas, opcoes) → Promise<{ ok, viaveis, proximos, combinacoes, descartes,
 //      tempo_s, projetos: [resumo…] }>   varredura completa, como o botão Calcular

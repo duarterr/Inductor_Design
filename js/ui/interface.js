@@ -45,7 +45,8 @@ function snapshot() {
 // aplica um estado salvo (do navegador ou de um .json) sobre as entradas atuais,
 // completando com os valores padrão o que faltar e descartando núcleos/materiais/litz que não existem mais
 function applySnap(o) {
-  const st = Projeto.normalizar(o, S);
+  let st;
+  try { st = Projeto.normalizar(o, S); } catch (e) { return false; }
   if (!st) return false;
   Object.assign(S, st);
   return true;
@@ -116,7 +117,8 @@ function openFile(file) {
 //  Devolve { ok, erro?, projeto? } (projeto = resumo da API) e escreve o resultado no status
 function carregaProjeto(o, op = {}) {
   if (!o || typeof o !== "object") { status(_t("Arquivo inválido.")); return { ok: false, erro: _t("Arquivo inválido.") }; }
-  const st = Projeto.normalizar(o, op.base || S);
+  let st;
+  try { st = Projeto.normalizar(o, op.base || S); } catch (e) { status(String(e.message || e)); return { ok: false, erro: String(e.message || e) }; }
   if (!st) { status(_t("Arquivo inválido.")); return { ok: false, erro: _t("entradas sem enrolamentos (wind)") }; }
   if (o.extras) incorporaExtras(semDoc(o.extras));
   // de novo, já com os núcleos, materiais e fios acrescentados (a seleção pode citá-los)
@@ -158,6 +160,31 @@ function num(obj, key, opts = {}) {
     type: "number", step: opts.step || "any", value: obj[key], class: opts.cls || "", title: opts.title || "",
     oninput: (e) => { obj[key] = e.target.value === "" ? "" : +e.target.value; if (opts.on) opts.on(); }
   });
+}
+// "AWGs disponíveis": lista de esmaltados em estoque, com faixas e itens soltos ("22-29, 34, 37").
+//  Vazio = toda a faixa AWG mín.–máx. Embaixo, a lista que a busca vai usar de fato (ou o erro de leitura)
+function campoAWGs() {
+  const inp = h("input", {
+    type: "text", class: "awgs", value: formataAWGs(S.opt.awgs || []), placeholder: _t("vazio = toda a faixa AWG mín.–máx."),
+    oninput: (e) => { const r = lerAWGs(e.target.value); if (r.ok) S.opt.awgs = r.lista; mostraAWGs(r); },
+  });
+  const box = h("div", {},
+    h("label", { class: "fld awgf", title: _t("Só os esmaltados destes AWGs entram na busca (litz, TIW e folha não mudam). Faixas e itens soltos separados por vírgula, ex.: 22-29, 34, 37. Vale a parte da lista que está dentro de AWG mín.–máx. Vazio = toda a faixa.") }, h("span", { class: "fl" }, _t("AWGs disponíveis")), inp),
+    h("div", { class: "awg-info muted", id: "awgInfo" }));
+  setTimeout(() => mostraAWGs(lerAWGs(inp.value)), 0);
+  return box;
+}
+function mostraAWGs(r) {
+  const el = $("#awgInfo");
+  if (!el) return;
+  if (!r || r.ok === undefined) r = { ok: true, lista: S.opt.awgs || [] };
+  el.classList.toggle("bad", !r.ok);
+  if (!r.ok) { el.textContent = _t("Não consegui ler “{0}”: use números e faixas, ex.: 22-29, 34, 37", [r.erro]); return; }
+  if (!r.lista.length) { el.textContent = ""; return; }
+  const usa = MODELOS.fio.awgsPermitidos({ ...S.opt, awgMin: +S.opt.awgMin, awgMax: +S.opt.awgMax, awgs: r.lista });
+  const fora = r.lista.filter((a) => !usa.includes(a));
+  el.textContent = (usa.length ? _t("Usa AWG {0}", [formataAWGs(usa)]) : _t("Nenhum AWG da lista está na tabela de fios dentro de AWG mín.–máx.")) +
+    (fora.length && usa.length ? _t(" (fora da faixa ou da tabela: {0})", [formataAWGs(fora)]) : "");
 }
 // campo com rótulo, caixa e unidade; tip vira o tooltip
 function field(label, input, unit, tip) {
@@ -279,10 +306,11 @@ function renderInputs() {
       h("input", { type: "checkbox", checked: S.matSel.has(m.n), onchange: (e) => { e.target.checked ? S.matSel.add(m.n) : S.matSel.delete(m.n); e.target.parentNode.classList.toggle("on", e.target.checked); } }), m.n))),
     h("div", { class: "sub" }, _t("Esmaltados e TIW")),
     h("div", { class: "g2" },
-      field(_t("AWG mín."), num(S.opt, "awgMin", { step: 1 }), ""),
-      field(_t("AWG máx."), num(S.opt, "awgMax", { step: 1 }), ""),
-      field(_t("Paralelo máx."), num(S.opt, "npMax", { step: 1 }), ""),
+      field(_t("AWG mín."), num(S.opt, "awgMin", { step: 1, on: mostraAWGs }), ""),
+      field(_t("AWG máx."), num(S.opt, "awgMax", { step: 1, on: mostraAWGs }), ""),
     ),
+    campoAWGs(),
+    h("div", { class: "g2 g2-seg" }, field(_t("Paralelo máx."), num(S.opt, "npMax", { step: 1 }), "")),
     h("div", { class: "sub" }, _t("Litz comerciais "), ...todosNenhum(() => (S.opt.litzSel = WIRES.litz.map((r) => r.nome)), () => (S.opt.litzSel = []))),
     h("div", { class: "chips" }, ...WIRES.litz.map((r) => h("label", { class: "chip" + (S.opt.litzSel.includes(r.nome) ? " on" : ""), title: _t("{0} fios AWG{1}, Ø {2} mm — {3}", [r.n, r.awg, fx(r.dout * 1e3, 2), r.src]) },
       h("input", { type: "checkbox", checked: S.opt.litzSel.includes(r.nome), onchange: (e) => { const a = S.opt.litzSel.filter((x) => x !== r.nome); if (e.target.checked) a.push(r.nome); S.opt.litzSel = a; e.target.parentNode.classList.toggle("on", e.target.checked); autosave(); } }), r.nome))),

@@ -27,7 +27,7 @@ const DEF_STATE = {
   tgt: { Bmax: 0.28, J: 6, dT: 50, Llk: 1, LlkReq: false, gapMax: 2.5 },
   cons: { margin: 0, ntape: 1, ttape: 0.05, nout: 1, til: 0, kpack: 0.95, bulge: 1.0, fill: "even", tfoil: 0.05, tiw: 0.2, mode: "porcao" },
   // AWG: toda a faixa da tabela de fios
-  opt: { tolS: 2, tolA: 8, awgMin: AWG_TAB.length ? Math.min(...AWG_TAB) : 14, awgMax: AWG_TAB.length ? Math.max(...AWG_TAB) : 42, npMax: 10, K: 10, litzSel: LITZ_PADRAO.slice(), foils: FOIL_PADRAO.slice() },
+  opt: { tolS: 2, tolA: 8, awgMin: AWG_TAB.length ? Math.min(...AWG_TAB) : 14, awgMax: AWG_TAB.length ? Math.max(...AWG_TAB) : 42, awgs: [], npMax: 10, K: 10, litzSel: LITZ_PADRAO.slice(), foils: FOIL_PADRAO.slice() },
   weights: { P: 1, L: 0.3, M: 0.2, V: 0.4, A: 0.3 },
   arrOff: {}, customArr: "",
   coreSel: CORES.map((c) => c.n), matSel: ["N87", "PC95"],
@@ -73,15 +73,57 @@ function comPapeis(list) {
   return list;
 }
 
+// lista de AWGs disponíveis em texto: faixas e itens soltos ("22-29, 34, 37"; vírgula, ponto e vírgula
+//  ou espaço separam). → { ok, lista: [inteiros em ordem, sem repetir] } ou { ok: false, erro: trecho ilegível }
+function lerAWGs(txt) {
+  const lista = new Set();
+  for (const t of String(txt ?? "").replace(/\s*[-–]\s*/g, "-").split(/[,;\s]+/).filter(Boolean)) {
+    const m = t.match(/^(\d{1,2})(?:[-–](\d{1,2}))?$/);
+    if (!m) return { ok: false, erro: t };
+    let a = +m[1], b = m[2] === undefined ? a : +m[2];
+    if (a > b) [a, b] = [b, a];
+    for (let k = a; k <= b; k++) lista.add(k);
+  }
+  return { ok: true, lista: [...lista].sort((x, y) => x - y) };
+}
+// lista de AWGs → texto curto com faixas ("22-29, 34, 37")
+function formataAWGs(lista) {
+  const a = [...new Set((lista || []).map(Number))].sort((x, y) => x - y), out = [];
+  for (let i = 0; i < a.length; i++) {
+    let j = i;
+    while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++;
+    out.push(j > i + 1 ? a[i] + "-" + a[j] : j === i + 1 ? a[i] + ", " + a[j] : String(a[i]));
+    i = j;
+  }
+  return out.join(", ");
+}
+// opt.awgs como chega (lista de inteiros, ou texto "22-29, 34, 37") → lista de inteiros; lança erro se não der
+function listaAWGs(v) {
+  if (v === undefined || v === null || v === "") return [];
+  if (typeof v === "string") { const r = lerAWGs(v); if (!r.ok) throw new Error(_t("opt.awgs inválido: “{0}”", [r.erro])); return r.lista; }
+  if (!Array.isArray(v) || v.some((x) => !Number.isInteger(+x) || +x < 0 || +x > 99 || x === "" || x === null)) throw new Error(_t("opt.awgs inválido: use uma lista de inteiros, ex.: [22, 23, 24, 34, 37]"));
+  return [...new Set(v.map(Number))].sort((x, y) => x - y);
+}
+
 // mensagem quando algum enrolamento não tem fio permitido que atenda J ("" se todos têm)
 function fioImpossivel(ctx) {
   const msgs = [];
+  let pelaLista = false;
   ctx.wind.forEach((wd) => {
     if (!wd.irms || MODELOS.fio.candidatos(wd, wd.irms, ctx).length) return;
     const O = ctx.opt, C = ctx.cons, need = (wd.irms / ctx.tgt.J);
+    // a culpa é da lista de AWGs disponíveis se, sem ela, haveria fio: diz isso, em vez do descarte genérico
+    if (O.awgs && O.awgs.length && MODELOS.fio.candidatos(wd, wd.irms, { ...ctx, opt: { ...O, awgs: [] } }).length) {
+      const ok = MODELOS.fio.awgsPermitidos(O);
+      msgs.push(ok.length
+        ? _t("{0}: nenhum AWG da lista de AWGs disponíveis ({1}) atende J máx. {2} A/mm² (Irms {3} A) com até {4} fios em paralelo.", [wd.name, formataAWGs(ok), fx(ctx.tgt.J, 1), fx(wd.irms, 2), O.npMax])
+        : _t("{0}: nenhum AWG da lista de AWGs disponíveis ({1}) está na tabela de fios dentro da faixa AWG {2}–{3}.", [wd.name, formataAWGs(O.awgs), O.awgMin, O.awgMax]));
+      pelaLista = true;
+      return;
+    }
     let best = null;
     const cand = [];
-    if (wd.allow.E) WIRES.round.forEach((r) => { if (r.awg >= O.awgMin && r.awg <= O.awgMax) cand.push(MODELOS.fio.criar("round", { awg: r.awg, npar: O.npMax }, C)); });
+    if (wd.allow.E) MODELOS.fio.awgsPermitidos(O).forEach((awg) => cand.push(MODELOS.fio.criar("round", { awg, npar: O.npMax }, C)));
     if (wd.allow.L) WIRES.litz.forEach((r) => { if ((O.litzSel || []).includes(r.nome)) cand.push(MODELOS.fio.criar("litz", { nome: r.nome, npar: 2 }, C)); });
     if (wd.allow.T) WIRES.tiw.forEach((r) => cand.push(MODELOS.fio.criar("tiw", { nome: r.nome, npar: O.npMax }, C)));
     cand.forEach((w) => { if (!best || w.Acu > best.Acu) best = w; });
@@ -89,7 +131,8 @@ function fioImpossivel(ctx) {
       (best ? _t("({0}) tem {1} mm²", [best.label, fx(best.Acu * 1e6, 2)]) : _t("não existe (nenhum tipo de fio marcado)")) + ".");
   });
   return msgs.length ? _t("Nenhum fio permitido atende a densidade de corrente. ") + msgs.join(" ") +
-    _t(" Em Otimização, diminua “AWG mín.” ou aumente “Paralelo máx.”; ou habilite litz/folha no enrolamento; ou aumente J máx.") : "";
+    (pelaLista ? _t(" Acrescente AWGs mais grossos em “AWGs disponíveis”, aumente “Paralelo máx.” ou J máx., ou habilite litz/folha no enrolamento.")
+      : _t(" Em Otimização, diminua “AWG mín.” ou aumente “Paralelo máx.”; ou habilite litz/folha no enrolamento; ou aumente J máx.")) : "";
 }
 
 const Projeto = {
@@ -121,6 +164,9 @@ const Projeto = {
     st.matSel = new Set((o.matSel || [...base.matSel]).filter((n) => MATS.some((m) => m.n === n)));
     if (!st.coreSel.size) st.coreSel = new Set(CORES.map((c) => c.n));
     if (!st.matSel.size) st.matSel = new Set(MATS.slice(0, 2).map((m) => m.n));
+    // lista de AWGs disponíveis: arquivo (ou entradas da API) sem o campo = toda a faixa, como antes;
+    //  não herda a lista da tela. Lista ilegível: erro com mensagem
+    st.opt.awgs = o.opt && o.opt.awgs !== undefined ? listaAWGs(o.opt.awgs) : [];
     if (!Array.isArray(st.opt.litzSel)) st.opt.litzSel = LITZ_PADRAO.slice();
     st.opt.litzSel = st.opt.litzSel.filter((n) => WIRES.litz.some((r) => r.nome === n));
     if (typeof st.opt.foils === "string") st.opt.foils = st.opt.foils.split(/[,;\s]+/).map((t) => parseFloat(t.replace(",", "."))).filter((v) => v > 0);
@@ -145,7 +191,7 @@ const Projeto = {
     const ctx = {
       cores: CORES, mats: MATS, wind, op, spec, rho, delta1: MODELOS.cobre.profundidadePelicular(rho, op.f), cons,
       tgt: { ...S.tgt, LlkReq: !!S.tgt.LlkReq },
-      opt: { tolS: +o.tolS, tolA: +o.tolA, awgMin: +o.awgMin, awgMax: +o.awgMax, npMax: Math.max(1, +o.npMax), K: Math.max(2, +o.K), litzSel: (o.litzSel || []).slice(), foils },
+      opt: { tolS: +o.tolS, tolA: +o.tolA, awgMin: +o.awgMin, awgMax: +o.awgMax, awgs: (o.awgs || []).map(Number), npMax: Math.max(1, +o.npMax), K: Math.max(2, +o.K), litzSel: (o.litzSel || []).slice(), foils },
       weights: S.weights,
     };
     ctx.mag = MODELOS.formaOnda.referenciaMagnetica(wind, spec, op);

@@ -134,7 +134,7 @@ function montaRelatorio(R) {
     [_t("Dispersão estimada"), isFinite(R.Llk) ? _t("{0} µH ({1}% de L)", [fx(R.Llk * 1e6, 2), fx(R.LlkPct, 2)]) : "—"],
     [_t("Altura ocupada"), _t("{0} de {1} mm ({2}%)", [fx(R.build * 1e3, 2), fx(core.h, 2), fx(R.fill * 100, 0)])],
     [_t("Ocupação (X × Y × Z)"), _t("{0} × {1} × {2} mm, {3} cm²{4}", [fx(R.fp.x, 1), fx(R.fp.y, 1), fx(R.fp.z, 1), fx(R.Afp / 100, 1), R.fp.estimado || R.fp.zEstimado ? " (estimada)" : ""])],
-  ]);
+  ].concat(ctx.opt.awgs && ctx.opt.awgs.length ? [[_t("AWGs disponíveis (busca)"), formataAWGs(ctx.opt.awgs)]] : []));
 
   h2(_t("2. Corte da janela"));
   need(75);

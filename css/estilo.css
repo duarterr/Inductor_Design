@@ -196,6 +196,13 @@ textarea{width:100%;margin-top:6px;font-family:"IBM Plex Mono",monospace;font-si
 .menu-ex button:hover{background:var(--sel)}
 /* aba Sobre: versão e data, no fim */
 #p-about .versao{margin-top:22px;font-size:12px;color:var(--mut)}
+/* AWGs disponíveis: caixa de texto larga e a lista interpretada embaixo */
+.awgf{margin-top:6px} .g2-seg{margin-top:6px} /* mesmo vão das linhas da grade .g2 de cima */
+.awgf input.awgs{flex:1 1 auto;min-width:0;width:auto}
+/* rótulo da mesma largura dos rótulos das duas colunas (.g2: coluna − caixa 62 − unidade 32 − 2 vãos de 6),
+   para a caixa começar alinhada com as caixas numéricas de cima */
+.awgf>.fl{flex:0 0 calc(50% - 6px - 106px)}
+.awg-info{font-size:11.5px;margin:2px 0 0}.awg-info:empty{display:none}.awg-info.bad{color:#b91c1c}
 /* aba Sobre: aviso */
 #p-about .aviso{background:#fff7e6;border:1px solid #f3d39b;border-radius:7px;padding:4px 14px}
 #p-about .aviso p,#p-about .aviso li{color:#4a3b17}
@@ -277,6 +284,7 @@ header select.lang{background:var(--brand2);color:#f3f6fb;border:1px solid var(-
   .tabs{overflow-x:auto;flex-wrap:nowrap;padding-left:8px;padding-right:8px;scrollbar-width:none}
   .tabs button{white-space:nowrap;padding:8px 10px}
   .g2{grid-template-columns:1fr}
+  .awgf>.fl{flex:0 0 calc(100% - 106px)}
   .wgrid{grid-template-columns:max-content 1fr max-content 1fr}
   .wgrid .wdir{grid-column:1/-1;justify-self:start}
   .wgrid>label:nth-child(5n+3){margin-left:0}

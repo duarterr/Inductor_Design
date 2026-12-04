@@ -63,13 +63,23 @@ class ConstrutorFio {
     return w;
   }
 
+  // AWGs de esmaltado que a busca pode usar: os da tabela de fios dentro da faixa AWG mín.–máx. e, se
+  //  houver lista de AWGs disponíveis (opt.awgs, não vazia), só os que também estão nela (interseção)
+  awgsPermitidos(O) {
+    const lista = Array.isArray(O.awgs) && O.awgs.length ? new Set(O.awgs.map(Number)) : null;
+    return WIRES.round.map((r) => r.awg).filter((a) => isFinite(a) && a >= O.awgMin && a <= O.awgMax && (!lista || lista.has(a)));
+  }
   // fios que o otimizador pode usar num enrolamento (atendem J; folha sempre entra)
   candidatos(wd, Irms, ctx) {
     const O = ctx.opt, C = ctx.cons, list = [], Areq = Irms / (ctx.tgt.J * 1e6);
     const add = (w) => { if (w.kind === "foil" || w.Acu >= Areq * 0.9995) list.push(w); };
-    const dmin = this.diametroAWG(O.awgMax) * 0.98, dmax = this.diametroAWG(O.awgMin) * 1.02;
+    const awgs = this.awgsPermitidos(O), awgOk = new Set(awgs), temLista = Array.isArray(O.awgs) && O.awgs.length > 0;
+    // TIW: na faixa de diâmetro do esmaltado permitido. Com lista, vai do menor ao maior AWG que sobra
+    //  dela (a lista não abre buracos no TIW, que não tem AWG); sem lista, AWG mín.–máx. como antes
+    const aMin = temLista && awgs.length ? Math.min(...awgs) : O.awgMin, aMax = temLista && awgs.length ? Math.max(...awgs) : O.awgMax;
+    const dmin = this.diametroAWG(aMax) * 0.98, dmax = this.diametroAWG(aMin) * 1.02;
     for (let np = 1; np <= O.npMax; np++) {
-      if (wd.allow.E) WIRES.round.forEach((r) => { if (r.awg >= O.awgMin && r.awg <= O.awgMax) add(this.criar("round", { awg: r.awg, npar: np }, C)); });
+      if (wd.allow.E) WIRES.round.forEach((r) => { if (awgOk.has(r.awg)) add(this.criar("round", { awg: r.awg, npar: np }, C)); });
       if (wd.allow.T) WIRES.tiw.forEach((r) => { if (r.d >= dmin && r.d <= dmax) add(this.criar("tiw", { nome: r.nome, npar: np }, C)); });
     }
     if (wd.allow.L) WIRES.litz.forEach((r) => { if ((O.litzSel || []).includes(r.nome)) for (let np = 1; np <= 2; np++) add(this.criar("litz", { nome: r.nome, npar: np }, C)); });
