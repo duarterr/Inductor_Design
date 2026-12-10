@@ -12,3 +12,5 @@ cat > "$ARQ" <<FIM
 const VERSAO = { base: "$BASE", numero: "$BASE.$N", data: "$DATA" };
 FIM
 git add "$ARQ"
+# histórico de versões (js/changelog.js): só avisa se falta a entrada desta versão
+grep -q "v: \"$BASE.$N\"" js/changelog.js 2>/dev/null || echo "aviso: js/changelog.js sem a entrada da versão $BASE.$N (aba Sobre)" >&2

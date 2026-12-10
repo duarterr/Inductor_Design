@@ -149,6 +149,7 @@ const DICAS = {
   "Esmaltados e TIW": _t("Fios redondos da tabela fios.js dentro da faixa de AWG, combinados lado a lado até o paralelo máximo. Só entram nos enrolamentos com o tipo marcado."),
   "Litz comerciais (tabela fios.js)": _t("Cordões litz que o otimizador pode usar (até 2 em paralelo), só nos enrolamentos com \"litz\" marcado."),
   "Arranjos": _t("Ordens de intercalação testadas, do carretel para fora. P/2 = metade das espiras de P naquela porção. Desmarque as que não quiser testar."),
+  "Incluir arranjos ligados nos pinos do carretel (P/2*, P‖2)": _t("Além dos arranjos de fio contínuo, testa as mesmas divisões em série com as partes cortadas e ligadas nos pinos do carretel (P/2*: mesmo resultado elétrico, montagem mais fácil) e os sanduíches de ramos em paralelo ligados no mesmo par de pinos (P‖2 S P‖2: cada ramo tem N espiras e leva metade da corrente)."),
 
   // títulos dos cards de resultado e detalhe
   "Perdas × dispersão": _t("Cada ponto é um projeto viável: perda total × dispersão (sem secundário, × volume do núcleo). A cor é a família do núcleo; clique num ponto para abrir o projeto."),
@@ -203,7 +204,7 @@ function _dicaChip(el) {
       ? _t("curvas de datasheet {0}–{1} kHz, {2}–{3} mT a {4} °C{5}; a 100 kHz/200 mT: Pv {6} kW/m³, α {7}, β {8}", [fx(r.fmin, 0), fx(r.fmax, 0), fx(r.Bmin, 0), fx(r.Bmax, 0), fx(r.tref, 0), r.corrT ? " + Pv×T" : "", fx(r.Pv100, 0), fx(r.alfa, 2), fx(r.beta, 2)])
       : _t("Steinmetz de 1 ponto: Pv100 {0} kW/m³, α {1}, β {2}", [fx(m.P100, 0), fx(m.a, 2), fx(m.bt, 2)]));
   }
-  if (n.includes("·")) return _t("Arranjo do carretel para fora. P/2 = metade das espiras de P nessa porção. Desmarque para não testar.");
+  if (n.includes("·")) return _t("Arranjo do carretel para fora. P/2 = metade das espiras de P nessa porção; * = partes cortadas e ligadas nos pinos; ‖2 = um de 2 ramos em paralelo. Desmarque para não testar.");
   return "";
 }
 // percorre a página e põe o tooltip (title) em cada controle que ainda não tem um

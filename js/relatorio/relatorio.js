@@ -172,6 +172,9 @@ function montaRelatorio(R) {
     return r;
   }), { size: 7.8, dotCol: 1 });
   para(_t("Comece cada enrolamento pelo início (ponto • no esquema; pino de início, se informado) e mantenha o mesmo sentido de bobinagem em todos os passos. Partes do mesmo enrolamento ficam em série, no mesmo sentido: podem ser feitas com um único pedaço contínuo (some os comprimentos) ou terminadas em pinos e ligadas na placa. Fios em paralelo (n×) são enrolados juntos, lado a lado, sem cruzar. “Espaçadas”: camada incompleta, com as espiras distribuídas por toda a largura."), { size: 8, color: "#2e3a4f" });
+  const ex = pinosExtras(R);
+  if (ex.length) para(_t("PINOS EXTRAS (série cortada): cada parte termina num pino livre do carretel, onde começa a parte seguinte, no mesmo sentido.") + " " + ex.map((e) => e.txt).join("; ") + ".", { size: 8, color: "#2e3a4f" });
+  if (R.toks.some((t) => t.p > 1)) para(_t("Ramos em paralelo: mesmas espiras e mesmo sentido, todos do pino de início ao pino de fim do enrolamento."), { size: 8, color: "#2e3a4f" });
 
   h2(_t("6. Materiais"));
   const mats = new Map();

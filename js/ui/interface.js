@@ -248,7 +248,7 @@ function renderInputs() {
     tb.append(h("div", { class: "wbox", style: `border-left-color:${COLORS[i % COLORS.length]}` },
       // nome/espiras e Ipk/Irms em grade: rótulos e caixas alinhados em colunas; à direita, pinos e forma
       h("div", { class: "wgrid" },
-        h("label", { class: "inl" }, _t("Nome")), h("span", { class: "wc" }, h("input", { type: "text", value: w.name, class: "nm", title: _t("nome (usado nos arranjos)"), oninput: (e) => { w.name = e.target.value.replace(/[\s/|,;·–-]/g, "") || "W" + i; }, onchange: renderInputs })),
+        h("label", { class: "inl" }, _t("Nome")), h("span", { class: "wc" }, h("input", { type: "text", value: w.name, class: "nm", title: _t("nome (usado nos arranjos)"), oninput: (e) => { w.name = e.target.value.replace(/[\s/|,;·–*‖-]/g, "") || "W" + i; }, onchange: renderInputs })),
         offIf(h("label", { class: "inl" }, _t("Espiras")), soUm, ""), offIf(h("span", { class: "wc" }, num(w, "N")), soUm, _t("Com um enrolamento só, o cálculo acha as espiras (este valor é ignorado).")),
         h("span", { class: "wdir" },
           h("label", { class: "inl", title: _t("Pino de início (ponto) — opcional") }, _t("pinos "), h("input", { type: "text", class: "pin", value: w.pIni || "", placeholder: _t("início"), oninput: (e) => (w.pIni = e.target.value.trim()), onchange: () => S.cur && renderDetail() })),
@@ -319,13 +319,14 @@ function renderInputs() {
     h("div", { class: "chips" }, ...WIRES.foil.map((r) => { const t = r.d * 1e3, on = S.opt.foils.some((x) => Math.abs(x - t) < 1e-6); return h("label", { class: "chip" + (on ? " on" : ""), title: _t("Espessura de cobre; isolamento entre voltas definido na construção") }, h("input", { type: "checkbox", checked: on, onchange: (e) => { S.opt.foils = S.opt.foils.filter((x) => Math.abs(x - t) >= 1e-6); if (e.target.checked) S.opt.foils.push(t); e.target.parentNode.classList.toggle("on", e.target.checked); autosave(); } }), r.nome); })),
   ));
   // otimização
-  const autoL = MODELOS.arranjos.automaticos(comPapeis(S.wind.map((w) => ({ ...w }))));
+  const autoL = MODELOS.arranjos.automaticos(comPapeis(S.wind.map((w) => ({ ...w }))), !!S.opt.ligExt);
   box.append(section(_t("Otimização"), true,
     h("div", { class: "g2" },
       offIf(field(_t("Tol. N principais"), num(S.opt, "tolS"), "%", _t("Desvio máximo da relação de espiras N1/N dos enrolamentos principais (de potência: 10% ou mais dos ampère-espiras do 1º)")), soUm, SO_UM),
       offIf(field(_t("Tol. N auxiliares"), num(S.opt, "tolA"), "%", _t("Desvio máximo da relação de espiras N1/N dos enrolamentos auxiliares (menos de 10% dos ampère-espiras do 1º, como alimentação e sensoriamento). Com poucas espiras, o arredondamento pede mais folga.")), soUm, SO_UM),
       field(_t("Candidatos/enr."), num(S.opt, "K", { step: 1 }), "", _t("Fios mantidos por enrolamento após a poda de Pareto (perda × altura)"))),
     h("div", { class: "sub" }, _t("Arranjos")),
+    chk(S.opt, "ligExt", _t("Incluir arranjos ligados nos pinos do carretel (P/2*, P‖2)"), () => { autosave(); renderInputs(); }),
     h("div", { class: "chips" }, ...autoL.map((a) => h("label", { class: "chip" + (S.arrOff[a.label] ? "" : " on") },
       h("input", { type: "checkbox", checked: !S.arrOff[a.label], onchange: (e) => { S.arrOff[a.label] = !e.target.checked; e.target.parentNode.classList.toggle("on", e.target.checked); } }), a.label))),
     h("textarea", { rows: 2, title: _t("Arranjos extras a testar, um por linha, do carretel para fora. Use os nomes dos enrolamentos; P/2 = metade das espiras de P na porção."), placeholder: _t("Arranjos próprios, um por linha, do carretel para fora. Ex.: P/2 S Aux P/2"), oninput: (e) => (S.customArr = e.target.value) }, S.customArr),
@@ -987,13 +988,27 @@ function desenhaDetalhe() {
 }
 // ---------------- esquema elétrico: indutor / transformador com pontos, espiras, L e pinos
 function pinos(i) { const w = S.wind[i] || {}; return { ini: (w.pIni || "").trim(), fim: (w.pFim || "").trim() }; }
+// série cortada (P/2*): pinos livres extras do carretel para ligar as partes de cada enrolamento.
+//  Devolve [{ w, pinos: ["P*1", …], esp: [espiras acumuladas até cada junção] }] e o texto de cada um
+function pinosExtras(R) {
+  const W = S.ctx.wind, out = [];
+  W.forEach((wd, w) => {
+    const idx = R.toks.map((t, i) => (t.w === w ? i : -1)).filter((i) => i >= 0);
+    if (idx.length < 2 || !R.toks[idx[0]].x) return;
+    let cum = 0;
+    const esp = idx.slice(0, -1).map((i) => (cum += R.toks[i].T));
+    const pinos = esp.map((_, j) => `${wd.name}*${j + 1}`);
+    out.push({ w, pinos, esp, txt: _t("{0}: {1} pino(s) livre(s) extra(s) no carretel ({2}) para ligar em série as {3} partes cortadas", [wd.name, pinos.length, pinos.join(", "), idx.length]) });
+  });
+  return out;
+}
 // esquema elétrico: o 1º enrolamento à esquerda, os demais à direita, com pontos de início, espiras e pinos
 function diagramSVG(R) {
   const ctx = S.ctx, W = ctx.wind, N = R.d.N, nW = W.length;
   const Wd = 560, top = 34, hp = nW > 1 ? Math.max(110, Math.min(220, 70 * (nW - 1) + 22 * (nW - 2))) : 110;
   const right = W.slice(1).map((w, k) => k + 1);
   const hs = nW > 1 ? (hp - 22 * (right.length - 1)) / right.length : 0;
-  const H = top + hp + 34;
+  const nEx = pinosExtras(R).length, H = top + hp + 34 + (nEx ? 18 : 0);
   const xL = nW > 1 ? 210 : 250, xR = 350, xc1 = nW > 1 ? 272 : 290, xc2 = xc1 + 8;
   let s = `<svg class="diag" viewBox="0 0 ${Wd} ${H}" xmlns="http://www.w3.org/2000/svg">`;
   const coil = (x, y0, y1, dir, col) => {
@@ -1006,14 +1021,29 @@ function diagramSVG(R) {
     if (lab) t += `<text class="dpin" x="${anchor === "end" ? x - 8 : x + 8}" y="${y + 4}" text-anchor="${anchor}">${esc(_t("pino {0}", [lab]))}</text>`;
     return t;
   };
+  const extras = pinosExtras(R);
   const wind = (i, x, y0, y1, dir, xt) => {
     const col = COLORS[i % COLORS.length], p = pinos(i);
     let t = coil(x, y0, y1, dir, col);
+    // série cortada: cada junção entre partes sai num pino livre extra (derivação na bobina)
+    const ex = extras.find((e) => e.w === i);
+    if (ex) ex.esp.forEach((n, j) => {
+      const y = y0 + ((y1 - y0) * n) / N[i];
+      t += `<line x1="${x}" y1="${y}" x2="${xt}" y2="${y}" stroke="#1c2127" stroke-width="1.2" stroke-dasharray="4 3"/>` + term(xt, y, ex.pinos[j], xt < x ? "end" : "start");
+    });
     t += `<line x1="${x}" y1="${y0}" x2="${xt}" y2="${y0}" stroke="#1c2127" stroke-width="1.4"/><line x1="${x}" y1="${y1}" x2="${xt}" y2="${y1}" stroke="#1c2127" stroke-width="1.4"/>`;
     const anc = xt < x ? "end" : "start";
     t += term(xt, y0, p.ini, anc) + term(xt, y1, p.fim, anc);
     if (nW > 1) t += `<circle cx="${x - dir * 12}" cy="${y0 + 8}" r="3.4" fill="#1c2127"/>`;
     const lx = x + (dir > 0 ? -1 : 1) * 30, la = dir > 0 ? "end" : "start";
+    if (ex) {
+      // com derivações: nome e espiras numa linha só, no maior trecho entre elas (fora das linhas)
+      const ys = [y0, ...ex.esp.map((n) => y0 + ((y1 - y0) * n) / N[i]), y1];
+      let k = 0;
+      for (let j = 1; j < ys.length - 1; j++) if (ys[j + 1] - ys[j] > ys[k + 1] - ys[k]) k = j;
+      t += `<text class="dt1" x="${lx}" y="${(ys[k] + ys[k + 1]) / 2 + 5}" text-anchor="${la}" fill="${col}">${esc(W[i].name)} · ${_t("{0} esp.", [N[i]])}</text>`;
+      return t;
+    }
     const ym = (y0 + y1) / 2;
     t += `<text class="dt1" x="${lx}" y="${ym - 4}" text-anchor="${la}" fill="${col}">${esc(W[i].name)}</text><text class="dt2" x="${lx}" y="${ym + 12}" text-anchor="${la}">${_t("{0} esp.", [N[i]])}</text>`;
     return t;
@@ -1024,6 +1054,7 @@ function diagramSVG(R) {
   right.forEach((i, k) => { const y0 = top + k * (hs + 22); s += wind(i, xR, y0, y0 + hs, -1, 470); });
   s += `<text class="dt2" x="${(xc1 + xc2) / 2}" y="${top + hp + 26}" text-anchor="middle">${esc(R.core.n)} · ${esc(R.mat.n)} · L(${esc(W[0].name)}) = ${fx((MODELOS.nucleo.semEntreferro(ctx) ? R.ce.gap.AL * R.d.N[0] * R.d.N[0] * 1e-9 : ctx.op.L) * 1e6, 1)} µH${R.ce.gap ? ` · AL ${fx(R.ce.gap.AL, 0)} ${_t("nH/esp²")}` : ""}</text>`;
   if (nW > 1) s += `<text class="dpin" x="${(xc1 + xc2) / 2}" y="${top - 16}" text-anchor="middle">${_t("• = início do enrolamento (mesmo sentido)")}</text>`;
+  if (nEx) s += `<text class="dpin" x="${Wd / 2}" y="${top + hp + 46}" text-anchor="middle">${esc(_t("Pinos livres extras (tracejado): {0} — fim de uma parte e início da seguinte", [extras.map((e) => e.pinos.join(", ")).join("; ")]))}</text>`;
   s += "</svg>";
   return s;
 }
@@ -1033,7 +1064,7 @@ function legendBox(R) {
   return h("div", { class: "leg" }, R.toks.map((t, i) => {
     const pc = R.pcs[i];
     return h("div", {}, h("span", { class: "dot", style: `background:${COLORS[t.w % COLORS.length]}` }),
-      h("b", {}, `${i + 1}. ${W[t.w].name}${t.k > 1 ? "/" + t.k : ""}`), _t(" {0} esp. · {1} · {2} camada(s) [{3}], máx. {4}/camada", [t.T, pc.wire.label, pc.layers.length, pc.layers.join("+"), pc.tpl]));
+      h("b", {}, `${i + 1}. ${MODELOS.arranjos.rotuloPorcao(t, W)}`), _t(" {0} esp. · {1} · {2} camada(s) [{3}], máx. {4}/camada", [t.T, pc.wire.label, pc.layers.length, pc.layers.join("+"), pc.tpl]));
   }));
 }
 // tabela por enrolamento: espiras, fio, corrente, J, Rcc, Fr e perda no cobre
@@ -1084,8 +1115,9 @@ function drawSection(R) {
   const za = Wa + 2 * yz, zr_ = legC + Wr + legO;
   const sZ = Math.min(zW / za, (VHmax - 50) / zr_);
   // altura do SVG = maior das duas vistas (com legenda); cada vista centrada verticalmente nela
-  const hT = fullW * sT + 18, hZ = zr_ * sZ + 22, VH = Math.ceil(Math.max(hT, hZ) + 16);
-  const ox = 10 + (200 - fullH * sT) / 2, oy = (VH - hT) / 2;
+  const ex = pinosExtras(R), hEx = ex.length * 14;
+  const hT = fullW * sT + 18, hZ = zr_ * sZ + 22, VH = Math.ceil(Math.max(hT, hZ) + 16) + hEx;
+  const ox = 10 + (200 - fullH * sT) / 2, oy = (VH - hEx - hT) / 2;
   let s = `<svg viewBox="0 0 ${VW} ${VH}" class="sect" xmlns="http://www.w3.org/2000/svg">
   <defs><pattern id="hat" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#7a7f87" stroke-width="1.2"/></pattern>
   <pattern id="mg" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="4" stroke="#9fb2cc" stroke-width="1"/></pattern></defs>`;
@@ -1105,7 +1137,7 @@ function drawSection(R) {
   const [lx, ly] = T(fullW, fullH / 2);
   s += `<text x="${lx}" y="${ly + 14}" text-anchor="middle" class="ax">${esc(core.n)}${lg > 0 ? " · gap " + fx(lg, 2) + " mm" : ""}</text>`;
   // --- meia seção ampliada, deitada: eixo axial na horizontal, radial na vertical (perna central embaixo)
-  const zox = zx0 + (zW - za * sZ) / 2, zoy = (VH - hZ) / 2;
+  const zox = zx0 + (zW - za * sZ) / 2, zoy = (VH - hEx - hZ) / 2;
   const Z = (ax, rd) => [zox + ax * sZ, zoy + (zr_ - rd) * sZ];
   const zr = (ax, rd, da, dr, cls, extra = "") => { const [a, c] = Z(ax, rd + dr); return `<rect x="${a.toFixed(2)}" y="${c.toFixed(2)}" width="${Math.max(0.3, da * sZ).toFixed(2)}" height="${Math.max(0.3, dr * sZ).toFixed(2)}" class="${cls}" ${extra}/>`; };
   s += zr(0, 0, za, zr_, "core");
@@ -1142,6 +1174,7 @@ function drawSection(R) {
   const outT = C.nout * C.ttape * 1e3;
   if (outT > 0) s += zr(Y0, X0 + R.build * 1e3 - outT, b, outT, "tape");
   { const [a, c] = Z(za / 2, 0); s += `<text x="${a}" y="${c + 16}" text-anchor="middle" class="ax">${_t("largura útil {0} mm · altura útil {1} mm (tracejado) · ocupada {2} mm · perna central embaixo", [fx(b, 1), fx(hh, 2), fx(R.build * 1e3, 2)])}</text>`; }
+  ex.forEach((e, k) => { s += `<text x="${VW / 2}" y="${VH - hEx + 10 + 14 * k}" text-anchor="middle" class="ax">${esc(e.txt)}</text>`; });
   s += "</svg>";
   return s;
 }
@@ -1269,10 +1302,13 @@ function editor(R, embedded) {
 }
 
 // pinos de um passo: início no 1º passo do enrolamento, fim no último
+//  ramo em paralelo (P‖2): todos os ramos nos mesmos pinos de início e fim do enrolamento;
+//  série cortada (P/2*): a parte j termina num pino livre "P*j", onde começa a parte j+1
 function pinosPasso(R, i) {
   const t = R.toks[i], idx = R.toks.map((x, j) => (x.w === t.w ? j : -1)).filter((j) => j >= 0);
-  const p = pinos(t.w), first = idx[0] === i, last = idx[idx.length - 1] === i;
-  const a = first && p.ini ? p.ini : "", b = last && p.fim ? p.fim : "";
+  const p = pinos(t.w), j = idx.indexOf(i), first = t.p > 1 || j === 0, last = t.p > 1 || j === idx.length - 1;
+  const livre = (n) => `${S.ctx.wind[t.w].name}*${n}`;
+  const a = first ? p.ini : t.x ? livre(j) : "", b = last ? p.fim : t.x ? livre(j + 1) : "";
   const txt = [a ? _t("início no pino {0}", [a]) : "", b ? _t("fim no pino {0}", [b]) : ""].filter(Boolean).join(", ");
   return { a, b, txt, cell: a || b ? `${a || "…"} – ${b || "…"}` : "" };
 }
@@ -1364,15 +1400,23 @@ function sheet(R) {
   L.push("");
   R.toks.forEach((t, i) => {
     const pc = R.pcs[i], w = W[t.w];
-    const how = pc.wire.npar > 1 ? _t(" ({0} fios juntos{1})", [pc.wire.npar, pc.wire.npar === 2 ? ", bifilar" : ""]) : "";
+    const how = (pc.wire.npar > 1 ? _t(" ({0} fios juntos{1})", [pc.wire.npar, pc.wire.npar === 2 ? ", bifilar" : ""]) : "");
     const pp = pinosPasso(R, i);
-    L.push(_t("{0}) {1}{2}: {3} esp. de {4}{5} em {6} camada(s) [{7}]{8}{9}.", [i + 1, w.name, t.k > 1 ? _t(" (parte {0}/{1})", [R.toks.slice(0, i + 1).filter((x) => x.w === t.w).length, R.toks.filter((x) => x.w === t.w).length]) : "", t.T, pc.wire.label, how, pc.layers.length, pc.layers.join(" + "), C.fill === "even" && pc.layers.some((x) => x < pc.tpl) ? _t(", espiras distribuídas na largura") : "", pp.txt ? "; " + pp.txt : ""]));
+    const j = R.toks.slice(0, i + 1).filter((x) => x.w === t.w).length, n = R.toks.filter((x) => x.w === t.w).length;
+    L.push(_t("{0}) {1}{2}: {3} esp. de {4}{5} em {6} camada(s) [{7}]{8}{9}.", [i + 1, w.name, t.p > 1 ? _t(" (ramo {0}/{1} em paralelo)", [j, n]) : t.x ? _t(" (parte {0}/{1}, cortada)", [j, n]) : t.k > 1 ? _t(" (parte {0}/{1})", [j, n]) : "", t.T, pc.wire.label, how, pc.layers.length, pc.layers.join(" + "), C.fill === "even" && pc.layers.some((x) => x < pc.tpl) ? _t(", espiras distribuídas na largura") : "", pp.txt ? "; " + pp.txt : ""]));
     if (i < R.toks.length - 1 && C.ntape > 0) L.push(_t("   fita: {0}× {1} mm", [C.ntape, fx(C.ttape * 1e3, 2)]));
   });
   if (C.nout > 0) L.push(_t("Acabamento: {0}× fita {1} mm.", [C.nout, fx(C.ttape * 1e3, 2)]));
   L.push("");
   L.push(_t("Estimativas: Pcu {0} W, Pnúcleo {1} W, ΔT ≈ {2} °C, dispersão {3}, Bpk {4} T.", [fx(R.Pcu, 2), fx(R.Pcore, 2), fx(R.dT, 0), isFinite(R.Llk) ? fx(R.Llk * 1e6, 2) + " µH (" + fx(R.LlkPct, 2) + "%)" : "—", fx(R.ce.Bpk, 3)]));
-  L.push(_t("Partes do mesmo enrolamento ligadas em série, no mesmo sentido; conferir as polaridades no esquema."));
+  const serie = R.toks.some((t) => !(t.p > 1) && R.toks.filter((x) => x.w === t.w).length > 1);
+  if (serie || !R.toks.some((t) => t.p > 1)) L.push(_t("Partes do mesmo enrolamento ligadas em série, no mesmo sentido; conferir as polaridades no esquema."));
+  const ex = pinosExtras(R);
+  if (ex.length) {
+    L.push(_t("PINOS EXTRAS (série cortada): cada parte termina num pino livre do carretel, onde começa a parte seguinte, no mesmo sentido."));
+    ex.forEach((e) => L.push("   " + e.txt + "."));
+  }
+  if (R.toks.some((t) => t.p > 1)) L.push(_t("Ramos em paralelo: mesmas espiras e mesmo sentido, todos do pino de início ao pino de fim do enrolamento."));
   const txt = L.join("\n");
   const pre = h("pre", { class: "sheet" }, txt);
   return h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, _t("Folha de bobinagem")),

@@ -27,7 +27,7 @@ const DEF_STATE = {
   tgt: { Bmax: 0.28, J: 6, dT: 50, Llk: 1, LlkReq: false, gapMax: 2.5 },
   cons: { margin: 0, ntape: 1, ttape: 0.05, nout: 1, til: 0, kpack: 0.95, bulge: 1.0, fill: "even", tfoil: 0.05, tiw: 0.2, mode: "porcao" },
   // AWG: toda a faixa da tabela de fios
-  opt: { tolS: 2, tolA: 8, awgMin: AWG_TAB.length ? Math.min(...AWG_TAB) : 14, awgMax: AWG_TAB.length ? Math.max(...AWG_TAB) : 42, awgs: [], npMax: 10, K: 10, litzSel: LITZ_PADRAO.slice(), foils: FOIL_PADRAO.slice() },
+  opt: { tolS: 2, tolA: 8, awgMin: AWG_TAB.length ? Math.min(...AWG_TAB) : 14, awgMax: AWG_TAB.length ? Math.max(...AWG_TAB) : 42, awgs: [], npMax: 10, ligExt: true, K: 10, litzSel: LITZ_PADRAO.slice(), foils: FOIL_PADRAO.slice() },
   weights: { P: 1, L: 0.3, M: 0.2, V: 0.4, A: 0.3 },
   arrOff: {}, customArr: "",
   coreSel: CORES.map((c) => c.n), matSel: ["N87", "PC95"],
@@ -191,12 +191,12 @@ const Projeto = {
     const ctx = {
       cores: CORES, mats: MATS, wind, op, spec, rho, delta1: MODELOS.cobre.profundidadePelicular(rho, op.f), cons,
       tgt: { ...S.tgt, LlkReq: !!S.tgt.LlkReq },
-      opt: { tolS: +o.tolS, tolA: +o.tolA, awgMin: +o.awgMin, awgMax: +o.awgMax, awgs: (o.awgs || []).map(Number), npMax: Math.max(1, +o.npMax), K: Math.max(2, +o.K), litzSel: (o.litzSel || []).slice(), foils },
+      opt: { tolS: +o.tolS, tolA: +o.tolA, awgMin: +o.awgMin, awgMax: +o.awgMax, awgs: (o.awgs || []).map(Number), npMax: Math.max(1, +o.npMax), ligExt: !!o.ligExt, K: Math.max(2, +o.K), litzSel: (o.litzSel || []).slice(), foils },
       weights: S.weights,
     };
     ctx.mag = MODELOS.formaOnda.referenciaMagnetica(wind, spec, op);
     ctx.atrasos = MODELOS.formaOnda.atrasosAlternados(wind, spec, op);
-    const auto = MODELOS.arranjos.automaticos(wind).filter((a) => !S.arrOff[a.label]);
+    const auto = MODELOS.arranjos.automaticos(wind, !!o.ligExt).filter((a) => !S.arrOff[a.label]);
     const custom = (S.customArr || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const a = MODELOS.arranjos.interpretar(l, wind); return a ? { arr: a, label: MODELOS.arranjos.rotulo(a, wind) } : null; }).filter(Boolean);
     ctx.arrs = [...auto, ...custom];
     ctx.selCores = CORES.map((c, i) => (S.coreSel.has(c.n) ? i : -1)).filter((i) => i >= 0);

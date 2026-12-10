@@ -146,7 +146,13 @@
         secundário); litz são cordões de fios finos trançados; folha é uma fita de cobre da largura do carretel, uma
         espira por camada.</li>
       <li><b>Arranjo, porção e camada</b>: o arranjo é a ordem dos enrolamentos do carretel para fora; P/2 é uma porção
-        com metade das espiras de P. Cada porção tem uma ou mais camadas de espiras.</li>
+        com metade das espiras de P. Cada porção tem uma ou mais camadas de espiras. Por padrão as partes de um
+        enrolamento são um fio contínuo e os paralelos são fios enrolados juntos. Com <b>Incluir arranjos ligados nos
+        pinos do carretel</b> (Otimização, ligada por padrão), a busca testa também P/2* (as mesmas partes, cortadas: cada uma termina num
+        pino livre onde começa a seguinte; mesmo resultado elétrico, montagem mais fácil) e P‖2 (ramos em paralelo:
+        P‖2 · S · P‖2 são dois enrolamentos de N espiras, cada um com metade da corrente, ligados no mesmo par de pinos).
+        O cálculo supõe a corrente dividida por igual entre os ramos; um alerta avisa quando os ramos são vizinhos ou
+        quando a divisão pela Rcc passaria do J máx. Nos arranjos próprios, escreva P/2* ou P‖2 (ou P//2).</li>
       <li><b>Ocupação</b>: altura ocupada pelos enrolamentos e fitas sobre a altura útil do carretel (h). Acima de 100%
         não cabe; acima de 95% sobra pouca folga.</li>
       <li><b>Dispersão (Llk)</b>: indutância do campo que não acopla os enrolamentos. No flyback, a energia dela vai
@@ -203,7 +209,8 @@
       viáveis, então a nota é adimensional e <b>maior é melhor</b>; um projeto que fosse o melhor em tudo teria nota
       igual a 1 (a nota vai de 0 a 1). A lista sai ordenada pela nota e o 1º é o escolhido.</p>
     <p><b>Fabricação (F)</b>: índice empírico, 0 = trivial. Soma +0,4 por fio extra em paralelo, +0,8 litz, +1,2 folha,
-      +0,3 TIW (por enrolamento); +0,15 por porção extra de intercalação; +0,2 por porção que termina em camada parcial
+      +0,3 TIW (por enrolamento); +0,15 por porção extra de intercalação com fio contínuo, +0,05 se cortada e ligada nos
+      pinos (P/2*), +0,1 por ramo extra em paralelo nos pinos (P‖2); +0,2 por porção que termina em camada parcial
       (&lt; 60%); +0,05 por camada; +0,5 por mm de entreferro acima de 1,5 mm; +0,3 se a janela passa de 95%. Na tabela,
       o tooltip de cada célula mostra as parcelas.</p>
     <h3>Correntes</h3>
@@ -475,7 +482,13 @@ with sync_playwright() as p:
         from secondary); litz is a bundle of fine twisted strands; foil is a copper strip as wide as the bobbin, one
         turn per layer.</li>
       <li><b>Arrangement, portion and layer</b>: the arrangement is the order of the windings from the bobbin outwards;
-        P/2 is a portion with half of P's turns. Each portion has one or more layers of turns.</li>
+        P/2 is a portion with half of P's turns. Each portion has one or more layers of turns. By default the parts of a
+        winding are one continuous wire and parallels are wires wound together. With <b>Include arrangements joined at
+        the bobbin pins</b> (Optimization, on by default), the search also tests P/2* (the same parts, cut: each one ends on a free pin
+        where the next starts; same electrical result, easier assembly) and P‖2 (parallel branches: P‖2 · S · P‖2 are two
+        windings of N turns, each carrying half the current, joined at the same pair of pins). The calculation assumes the
+        current splits evenly between the branches; an alert warns when the branches are neighbors or when the split by
+        DC resistance would exceed the max. J. In your own arrangements, write P/2* or P‖2 (or P//2).</li>
       <li><b>Fill</b>: height used by windings and tapes over the usable bobbin height (h). Above 100% it does not fit;
         above 95% there is little margin left.</li>
       <li><b>Leakage (Llk)</b>: inductance of the field that does not couple the windings. In a flyback its energy goes
@@ -534,7 +547,8 @@ with sync_playwright() as p:
       value among the feasible designs, so the score is dimensionless and <b>higher is better</b>; a design that was the
       best in everything would score 1 (the score goes from 0 to 1). The list is sorted by score and the 1st is the chosen one.</p>
     <p><b>Manufacturing (F)</b>: empirical index, 0 = trivial. Adds +0.4 per extra wire in parallel, +0.8 litz, +1.2 foil,
-      +0.3 TIW (per winding); +0.15 per extra interleaving portion; +0.2 per portion ending in a partial layer
+      +0.3 TIW (per winding); +0.15 per extra interleaving portion with continuous wire, +0.05 if cut and joined at the
+      pins (P/2*), +0.1 per extra parallel branch at the pins (P‖2); +0.2 per portion ending in a partial layer
       (&lt; 60%); +0.05 per layer; +0.5 per mm of air gap above 1.5 mm; +0.3 if the window is over 95%. In the table,
       the tooltip of each cell shows the shares.</p>
     <h3>Currents</h3>
@@ -811,10 +825,13 @@ with sync_playwright() as p:
       <li>ANTHROPIC. <b>Claude</b>: assistente de inteligência artificial (Claude Code). [<i>S. l.</i>]: Anthropic,
         2026. Disponível em: https://claude.ai. Acesso em: 2 dez. 2026.</li>
     </ol>
+    <h2 data-i18n>Histórico de versões</h2>
+    <ul class="changelog" id="changelog"></ul>
     <p class="versao" id="versao"></p>
   </section>
   <!-- dados: tabelas editáveis e leitura delas -->
   <script src="js/versao.js"></script>
+  <script src="js/changelog.js"></script>
   <script src="js/i18n/i18n.js"></script>
   <script src="js/i18n/en.js"></script>
   <script src="js/dados/nucleos.js"></script>

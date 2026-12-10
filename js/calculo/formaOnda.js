@@ -152,4 +152,14 @@ class EstimadorFormaOnda {
     const hasSec = sum > 0 && ctx.wind.some((w) => w.role === "S");
     return { sp, s, hasSec };
   }
+  // correntes de uma porção quando o enrolamento é dividido em p ramos em paralelo (p[w], 1 = não
+  //  dividido): cada ramo leva 1/p da corrente (divisão igual, válida com ramos simétricos).
+  //  Devolve { sp: espectro do ramo, s: MMF por espira do ramo, fr: fração 1/p } por enrolamento
+  correntesRamo(ws, p) {
+    return {
+      sp: ws.sp.map((sp, w) => (p[w] > 1 ? this.escalar(sp, 1 / p[w]) : sp)),
+      s: ws.s.map((s, w) => s / p[w]),
+      fr: p.map((x) => 1 / x),
+    };
+  }
 }

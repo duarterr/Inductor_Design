@@ -41,10 +41,16 @@ class Otimizador {
         const ws = MODELOS.formaOnda.correntesPara(ctx, N);
         const okMats = this.materiaisViaveis(ctx, core, N1, reg);
         if (!okMats) continue;
+        // série cortada (P/2*) e contínua (P/2) têm o mesmo resultado elétrico: calcula uma vez e copia
+        const feitos = new Map();
         for (const A of ctx.arrs) {
           if (shouldCancel()) return { list: [], why: reg.why, groups, near: [], cancelled: true };
           groups++;
-          this.avaliarArranjo(ctx, ci, core, N, ws, A, opts0, okMats, beff, hav, reg).forEach((r) => out.push(r));
+          const chave = MODELOS.arranjos.chaveEletrica(A.arr), ja = feitos.get(chave);
+          if (ja) { ja.forEach((r) => out.push({ ...r, arr: A.arr })); continue; }
+          const res = this.avaliarArranjo(ctx, ci, core, N, ws, A, opts0, okMats, beff, hav, reg);
+          feitos.set(chave, res);
+          res.forEach((r) => out.push(r));
           const v = cederVez(); if (v) await v;
         }
       }
@@ -112,7 +118,8 @@ class Otimizador {
 
   // por enrolamento: avalia os fios candidatos e poda (Pareto perda × altura)
   //  devolve cand[w] = [{ wire, pcs:{índice da porção: porção}, loss, bld }] ou null
-  candidatosFio(ctx, core, toks, Fst, ws, opts0, beff, hav, reg) {
+  //  wr = correntes por porção (ws com o espectro e a MMF por espira de um ramo: ver correntesRamo)
+  candidatosFio(ctx, core, toks, Fst, ws, opts0, beff, hav, reg, wr) {
     const W = ctx.wind.length, O = ctx.opt, C = ctx.cons, T = ctx.tgt;
     const cand = [];
     const Ofora = ctx.atrasos ? MODELOS.bobinagem.espirasFora(toks, W) : null;
@@ -120,17 +127,17 @@ class Otimizador {
       const ti = [];
       toks.forEach((t, i) => { if (t.w === w) ti.push(i); });
       const L = [];
-      const Jmax = T.J * 1.0005, hmax = hav / C.bulge, Areq = ws.sp[w].Irms / (T.J * 1e6);
+      const Jmax = T.J * 1.0005, hmax = hav / C.bulge, Areq = wr.sp[w].Irms / (T.J * 1e6);
       for (const wire of opts0[w]) {
         // J não depende da porção (exceto na folha): mesmo critério de fio.candidatos, antes de calcular
         if (wire.kind !== "foil" && wire.Acu < Areq * 0.9995) continue;
         let loss = 0, bld = 0, ok = true;
         const pcs = {};
         for (const i of ti) {
-          const pc = this.porcaoRapida(wire, toks[i].T, beff, Fst[i], ws.s[w], ws.sp[w], C, ctx, w);
+          const pc = this.porcaoRapida(wire, toks[i].T, beff, Fst[i], wr.s[w], wr.sp[w], C, ctx, w);
           if (!pc) { ok = false; break; }
-          if (Ofora) pc.cLoss = this.perdaAlternadaRapida(wire, toks[i].T, pc, beff, Ofora[i], w, ws, ctx);
-          if (ws.sp[w].Irms / pc.Acu / 1e6 > Jmax) { ok = false; break; }
+          if (Ofora) pc.cLoss = this.perdaAlternadaRapida(wire, toks[i].T, pc, beff, Ofora[i], w, ws, ctx, wr.fr[w]);
+          if (wr.sp[w].Irms / pc.Acu / 1e6 > Jmax) { ok = false; break; }
           pcs[i] = pc; loss += pc.cLoss * core.MLT * 1e-3; bld += pc.build;
           if (bld >= hmax) { ok = false; break; } // já não cabe na altura
         }
@@ -195,7 +202,7 @@ class Otimizador {
 
   // perda alternada de uma porção: os coeficientes da forma quadrática (perdasCobre.coefCampo)
   //  dependem só de (fio, espiras) e ficam no cache do núcleo; o resto é uma conta curta por caso
-  perdaAlternadaRapida(wire, T, pc, beff, Oi, w, ws, ctx) {
+  perdaAlternadaRapida(wire, T, pc, beff, Oi, w, ws, ctx, fr = 1) {
     let c = this._pcCache && this._pcCache.get(wire), cf = null;
     if (c) {
       if (!c.coef) c.coef = new Map();
@@ -203,7 +210,7 @@ class Otimizador {
       if (!c.gAll) c.gAll = new Map();
       if (!cf) { cf = MODELOS.perdasCobre.coefCampo(wire, pc.layers, pc.Acu, beff, ws.sp[w].re.length - 1, ctx.rho, ctx.delta1, c.gAll); c.coef.set(T, cf); }
     }
-    return MODELOS.bobinagem.perdaAlternada(wire, pc.layers, pc.Acu, beff, Oi, w, ws, ctx, cf);
+    return MODELOS.bobinagem.perdaAlternada(wire, pc.layers, pc.Acu, beff, Oi, w, ws, ctx, cf, fr);
   }
 
   // itens que nenhum outro domina (menor ou igual em todos os critérios e menor em algum)
@@ -239,10 +246,11 @@ class Otimizador {
     const toks = MODELOS.arranjos.dividirEspiras(A.arr, N);
     if (!toks) { reg.bump("arranjo"); return []; }
     // Fb na entrada de cada porção (independe do fio)
+    const wr = MODELOS.formaOnda.correntesRamo(ws, MODELOS.arranjos.ramos(A.arr, W));
     const Fst = [];
     let Fb = 0;
-    toks.forEach((t) => { Fst.push(Fb); Fb += t.T * ws.s[t.w]; });
-    const cand = this.candidatosFio(ctx, core, toks, Fst, ws, opts0, beff, hav, reg);
+    toks.forEach((t) => { Fst.push(Fb); Fb += t.T * wr.s[t.w]; });
+    const cand = this.candidatosFio(ctx, core, toks, Fst, ws, opts0, beff, hav, reg, wr);
     if (!cand) return [];
     // combinações
     const local = [];

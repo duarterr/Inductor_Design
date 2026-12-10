@@ -59,10 +59,11 @@ class Bobinagem {
   }
 
   // condução alternada: espiras de cada enrolamento nas porções mais externas que cada porção
-  //  (O[i][k]); valem para qualquer fio, só dependem do arranjo e das espiras
+  //  (O[i][k]); valem para qualquer fio, só dependem do arranjo e das espiras. Um ramo em paralelo
+  //  leva 1/p da corrente do enrolamento: conta T/p espiras efetivas
   espirasFora(toks, W) {
     const O = new Array(toks.length), acc = new Array(W).fill(0);
-    for (let i = toks.length - 1; i >= 0; i--) { O[i] = acc.slice(); acc[toks[i].w] += toks[i].T; }
+    for (let i = toks.length - 1; i >= 0; i--) { O[i] = acc.slice(); acc[toks[i].w] += toks[i].T / (toks[i].p || 1); }
     return O;
   }
   // fasores das correntes na base de tempo comum (condução alternada), guardados em ws.
@@ -86,17 +87,18 @@ class Bobinagem {
     return ws._fas;
   }
   // perdas (W/m de MLT) de uma porção do enrolamento w com condução alternada; Oi = espiras de cada
-  //  enrolamento fora desta porção; cf = coeficientes de perdasCobre.coefCampo (calcula se faltar)
-  perdaAlternada(wire, layers, Acu, beff, Oi, w, ws, ctx, cf) {
+  //  enrolamento fora desta porção; cf = coeficientes de perdasCobre.coefCampo (calcula se faltar);
+  //  fr = fração da corrente do enrolamento nesta porção (1/p num ramo em paralelo)
+  perdaAlternada(wire, layers, Acu, beff, Oi, w, ws, ctx, cf, fr = 1) {
     const F = this.fasores(ws, ctx), NH = F[w].re.length - 1, W = F.length;
     if (!cf) cf = MODELOS.perdasCobre.coefCampo(wire, layers, Acu, beff, NH, ctx.rho, ctx.delta1);
     // forma quadrática de perdasCobre.perdaCampo, com o campo externo E' = Σ_k Oi[k]·F_k montado direto
-    const Y = F[w], Idc = ws.sp[w].Idc;
+    const Y = F[w], Idc = ws.sp[w].Idc * fr;
     let p = cf.Rdc * Idc * Idc;
     for (let n = 1; n <= NH; n++) {
       let er = 0, ei = 0;
       for (let k = 0; k < W; k++) { const o = Oi[k]; if (o) { er += o * F[k].re[n]; ei += o * F[k].im[n]; } }
-      const yr = Y.re[n], yi = Y.im[n];
+      const yr = Y.re[n] * fr, yi = Y.im[n] * fr;
       p += cf.Sa[n] * (er * er + ei * ei) + cf.Sb[n] * (er * yr + ei * yi) + cf.Sc[n] * (yr * yr + yi * yi);
     }
     return p;

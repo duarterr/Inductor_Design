@@ -196,6 +196,7 @@ textarea{width:100%;margin-top:6px;font-family:"IBM Plex Mono",monospace;font-si
 .menu-ex button:hover{background:var(--sel)}
 /* aba Sobre: versão e data, no fim */
 #p-about .versao{margin-top:22px;font-size:12px;color:var(--mut)}
+#p-about .changelog{font-size:13px;padding-left:18px} #p-about .changelog li{margin:3px 0}
 /* AWGs disponíveis: caixa de texto larga e a lista interpretada embaixo */
 .awgf{margin-top:6px} .g2-seg{margin-top:6px} /* mesmo vão das linhas da grade .g2 de cima */
 .awgf input.awgs{flex:1 1 auto;min-width:0;width:auto}

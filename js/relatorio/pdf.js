@@ -243,5 +243,7 @@ function partName(R, i) {
   const t = R.toks[i], W = S.ctx.wind;
   const n = R.toks.filter((x) => x.w === t.w).length;
   if (n < 2) return W[t.w].name;
-  return _t("{0} (parte {1}/{2})", [W[t.w].name, R.toks.slice(0, i + 1).filter((x) => x.w === t.w).length, n]);
+  const j = R.toks.slice(0, i + 1).filter((x) => x.w === t.w).length;
+  if (t.p > 1) return _t("{0} (ramo {1}/{2} em paralelo)", [W[t.w].name, j, n]);
+  return t.x ? _t("{0} (parte {1}/{2}, cortada)", [W[t.w].name, j, n]) : _t("{0} (parte {1}/{2})", [W[t.w].name, j, n]);
 }
