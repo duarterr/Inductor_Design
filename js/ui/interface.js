@@ -134,6 +134,7 @@ function carregaProjeto(o, op = {}) {
       const R = MODELOS.classificador.classificar([MagAPI.projeto(ctx, semDoc(o.magnetico))], ctx, true)[0];
       // parou antes do cálculo completo (arranjo que não cabe, fio mais largo que o carretel)
       if (!R || !R.ce || !R.pcs) throw new Error(R && R.reasons.length ? R.reasons.join("; ") : _t("o projeto não pôde ser montado"));
+      if (ctx.opt.m2d) MODELOS.modelo2d.aplicar(R, ctx);
       S.ctx = ctx; S.res = [R]; S.cur = R; S.why = {};
       r.projeto = MagAPI.resumo(R, ctx);
       const desc = R.core.n + " · " + R.mat.n + " · N " + R.d.N.join(" : ");
@@ -224,6 +225,8 @@ const todosNenhum = (todos, nenhum) => [
 // desenha a coluna de entradas inteira a partir do estado S (chamado quando algo estrutural muda,
 // como acrescentar ou remover um enrolamento)
 function renderInputs() {
+  // projetos e estado salvos antes de opt.modelo trazem opt.m2d (true/false)
+  S.opt.modelo = modeloBusca(S.opt); delete S.opt.m2d;
   const box = $("#inputs");
   box.innerHTML = "";
   const soUm = S.wind.length < 2;
@@ -235,6 +238,7 @@ function renderInputs() {
       field(_t("L (enr. 1)"), num(S.op, "L"), "µH", S.op.fluxo === "tensao" ? _t("Indutância magnetizante vista do enrolamento 1. 0 = núcleo sem entreferro.") : _t("Indutância magnetizante vista do enrolamento 1")),
       field(_t("T cobre"), num(S.op, "T", { on: updWave }), "°C"),
       field(_t("T núcleo"), num(S.op, "Tcore", { on: updWave }), "°C", _t("Temperatura do núcleo usada nas perdas (separada da do cobre); só corrige materiais com curva Pv×T de datasheet.")),
+      field(_t("T ambiente"), num(S.op, "Tamb"), "°C", _t("Ar em volta do componente, para a rede térmica do modelo 2D (convecção natural e radiação). O ΔT é contado a partir dela.")),
       field(_t("Harmônicos"), num(S.op, "NH", { step: 1 }), "nº"),
       field(_t("Fluxo"), sel(S.op, "fluxo", { corrente: _t("pela corrente"), tensao: _t("pela tensão") }, renderInputs), "",
         _t("Fluxo no núcleo. Pela corrente do enr. 1: indutor, flyback, indutor ressonante (B = L·i/(N·Ae)). Pela tensão do enr. 1: transformador — forward, ponte, LLC, DAB, push-pull (ΔB = volts·segundo/(N·Ae)).")),
@@ -294,6 +298,7 @@ function renderInputs() {
       field(_t("Camadas"), sel(S.cons, "fill", { even: _t("espiras distribuídas"), full: _t("cheias + parcial") }), ""),
       offIf(field(_t("Modelo de Fr"), sel(S.cons, "mode", { porcao: _t("Dowell por porção"), bal: _t("1D com equilíbrio de A·esp") }), ""), S.op.fluxo !== "tensao" && S.wind.length > 1,
         _t("Fluxo pela corrente com 2+ enrolamentos (flyback, indutor acoplado): os enrolamentos conduzem alternadamente e as perdas usam o campo de todos eles em cada camada.")))));
+
   // núcleos, materiais e fios que o otimizador pode usar
   box.append(section(_t("Núcleos, materiais e fios"), true,
     h("div", { class: "sub" }, _t("Núcleos "),
@@ -324,7 +329,9 @@ function renderInputs() {
     h("div", { class: "g2" },
       offIf(field(_t("Tol. N principais"), num(S.opt, "tolS"), "%", _t("Desvio máximo da relação de espiras N1/N dos enrolamentos principais (de potência: 10% ou mais dos ampère-espiras do 1º)")), soUm, SO_UM),
       offIf(field(_t("Tol. N auxiliares"), num(S.opt, "tolA"), "%", _t("Desvio máximo da relação de espiras N1/N dos enrolamentos auxiliares (menos de 10% dos ampère-espiras do 1º, como alimentação e sensoriamento). Com poucas espiras, o arredondamento pede mais folga.")), soUm, SO_UM),
-      field(_t("Candidatos/enr."), num(S.opt, "K", { step: 1 }), "", _t("Fios mantidos por enrolamento após a poda de Pareto (perda × altura)"))),
+      field(_t("Candidatos/enr."), num(S.opt, "K", { step: 1 }), "", _t("Fios mantidos por enrolamento após a poda de Pareto (perda × altura)")),
+      field(_t("Modelo"), sel(S.opt, "modelo", { "1d": _t("Somente 1D"), "1d2d": _t("1D + refino 2D"), "2d": _t("Somente 2D (lento)") }, () => { autosave(); renderInputs(); }), "", _t("Somente 1D: perdas, ΔT, dispersão e entreferro pelos modelos 1D (rápido). 1D + refino 2D: a busca usa o 1D e os melhores (Projetos no 2D) são reavaliados com o modelo de campo 2D e a rede térmica e reordenados por eles. Somente 2D: todos os projetos guardados da busca são reavaliados com o 2D (0,05 a 0,2 s cada; milhares de projetos levam minutos).")),
+      offIf(field(_t("Projetos no 2D"), num(S.opt, "n2d", { step: 10 }), "", _t("Quantos dos melhores projetos da busca são reavaliados com o modelo de campo 2D (Fr e perdas no cobre, dispersão, entreferro e temperatura) e reordenados por ele. A busca usa o Modelo de Fr 1D (Construção); cada projeto no 2D leva de 0,05 a 0,2 s.")), S.opt.modelo !== "1d2d", _t("Só no modelo “1D + refino 2D”"))),
     h("div", { class: "sub" }, _t("Arranjos")),
     chk(S.opt, "ligExt", _t("Incluir arranjos ligados nos pinos do carretel (P/2*, P‖2)"), () => { autosave(); renderInputs(); }),
     h("div", { class: "chips" }, ...autoL.map((a) => h("label", { class: "chip" + (S.arrOff[a.label] ? "" : " on") },
@@ -472,10 +479,21 @@ async function runOpt() {
     // fronteira de Pareto, para que nenhum ponto dela suma do gráfico por ter nota baixa
     const todos = MODELOS.classificador.classificar(list, ctx);
     S.res = limitarResultados(todos, ctx);
+    // contados antes do refino: com até MAX_RES, S.res é o próprio todos e o refino tira dele os que saem
+    const nTodos = todos.length, nGuard = S.res.length;
+    // os melhores pelo 1D são reavaliados com o modelo de campo 2D e reordenados por ele
+    let ref = null;
+    const K = ctx.opt.m2d ? Math.min(ctx.opt.n2d || 0, S.res.length) : 0, todos2d = ctx.opt.modelo === "2d";
+    if (K > 0) {
+      ref = await MODELOS.modelo2d.refinar(S.res, ctx, K, (i, n) => status(_t("Refinando com o modelo 2D… {0} de {1}", [i, n]), i / n), () => optCancelRequested);
+      if (ref.cancelado) { status(_t("Cálculo cancelado.")); return; }
+    }
     S.compare = []; compareOpen = false;
     S.why = r.why; S.ctx = ctx; S.nearMode = false;
     const dt = (performance.now() - t0) / 1000;
-    status(_t("{0} projetos viáveis{1} ({2} combinações núcleo × espiras × arranjo) em {3} s.", [todos.length, todos.length > S.res.length ? _t(" (guardados {0}: os de maior nota e a fronteira de Pareto)", [S.res.length]) : "", r.groups, fx(dt, 1)]), null);
+    const nv = nTodos - (ref ? ref.fora : 0);
+    status(_t("{0} projetos viáveis{1} ({2} combinações núcleo × espiras × arranjo) em {3} s.", [nv, nTodos > nGuard ? _t(" (guardados {0}: os de maior nota, os melhores de cada núcleo × material e a fronteira de Pareto)", [S.res.length]) : "", r.groups, fx(dt, 1)])
+      + (ref ? " " + (todos2d ? _t("Todos os {0} reavaliados com o modelo 2D{1}.", [ref.n + ref.fora, ref.fora ? _t("; {0} deixaram de atender os limites e saíram", [ref.fora]) : ""]) : _t("Os {0} primeiros reavaliados com o modelo 2D{1}.", [ref.n + ref.fora, ref.fora ? _t("; {0} deixaram de atender os limites e saíram", [ref.fora]) : ""])) : ""), null);
     if (!S.res.length && r.near && r.near.length) {
       S.res = MODELOS.classificador.classificar(r.near, ctx, true).sort((a, b) => a.dT - b.dT).slice(0, 60);
       S.nearMode = true;
@@ -513,8 +531,8 @@ function status(t, fr) {
 // ---------------- resultados
 const COLS = [
   ["#", null], [_t("Núcleo"), (r) => r.core.n], [_t("Mat."), (r) => r.mat.n], [_t("Espiras"), (r) => r.d.N[0]], [_t("Arranjo"), null], [_t("Fios"), null],
-  ["Bpk T", (r) => r.ce.Bpk], [_t("lg mm"), (r) => r.ce.gap.lg], ["Pcu W", (r) => r.Pcu], [_t("Pnúc W"), (r) => r.Pcore], ["Ptot W", (r) => r.Ptot],
-  ["ΔT °C", (r) => r.dT], ["Llk µH", (r) => r.Llk], [_t("Ocup."), (r) => r.fill], [_t("Placa cm²"), (r) => r.Afp], [_t("Fabr."), (r) => r.manuf], [_t("Nota"), (r) => -r.score],
+  ["Bpk T", (r) => r.ce.Bpk], [_t("lg mm"), (r) => MODELOS.avaliador.entreferro(r)], ["Pcu W", (r) => r.Pcu], [_t("Pnúc W"), (r) => r.Pcore], ["Ptot W", (r) => r.Ptot],
+  ["ΔT °C", (r) => r.dT], ["Llk µH", (r) => r.Llk], [_t("Ocup."), (r) => r.fill], [_t("Placa cm²"), (r) => r.Afp], [_t("Fabr."), (r) => r.manuf], [_t("Nota"), ordemNota],
 ];
 // textos dos tooltips da nota e dos pesos da classificação
 const TIP_NOTA = _t("Nota = 1 / custo, de 0 a 1. Custo = soma ponderada de 5 critérios, cada um dividido pelo melhor valor entre os projetos viáveis, com os pesos (0 a 1) normalizados para somar 1:\n") +
@@ -546,12 +564,15 @@ function notaTip(r) {
     _t("  perdas {0} · dispersão {1} · fabricação {2} · volume {3} · placa {4}", [fx(p.P, 2), fx(p.L, 2), fx(p.M, 2), fx(p.V, 2), fx(p.A || 0, 2)]);
 }
 // resultados filtrados pelo texto de busca e ordenados pela coluna escolhida
+// ordem pela nota, como Classificador.ordenar: os reavaliados pelo 2D (R.v1d) antes dos só 1D
+//  (nota entre 0 e 1: somar 1 nos do 2D os põe todos à frente)
+function ordemNota(r) { return -(r.score + (r.v1d ? 1 : 0)); }
 function sortedRes() {
   let L = S.res;
   if (S.soFronteira && S.front) L = L.filter((r) => S.front.has(r));
   if (S.filter) { const f = S.filter.toLowerCase(); L = L.filter((r) => (r.core.n + " " + r.mat.n + " " + MODELOS.arranjos.rotulo(r.d.arr, S.ctx.wind) + " " + r.d.wires.map((w) => w.label).join(" ")).toLowerCase().includes(f)); }
   const col = COLS.find((c) => c[0] === S.sortKey);
-  const fn = col && col[1] ? col[1] : (r) => -r.score;
+  const fn = col && col[1] ? col[1] : ordemNota;
   return [...L].sort((a, b) => { const x = fn(a), y = fn(b); return (typeof x === "string" ? x.localeCompare(y) : (isFinite(x) ? x : 1e9) - (isFinite(y) ? y : 1e9)) * S.sortDir; });
 }
 // motivos de descarte do otimizador (chaves de reg.bump em otimizador.js) em texto legível
@@ -628,7 +649,7 @@ function renderTable() {
       h("td", {}, i + 1), h("td", {}, h("span", { class: "fam", style: `background:${FAMC[r.core.fam] || "#555"}` }), r.core.n), h("td", {}, r.mat.n),
       h("td", { class: "mono" }, r.d.N.join(":")), h("td", { class: "arr" }, MODELOS.arranjos.rotulo(r.d.arr, W)),
       h("td", { class: "wires" }, r.d.wires.map((w, k) => (W[k].role === "A" ? null : h("span", { style: `color:${COLORS[k % COLORS.length]}` }, w.label))).filter(Boolean).reduce((a, x) => (a.length ? [...a, " · ", x] : [x]), [])),
-      h("td", { class: "mono" }, fx(r.ce.Bpk, 3)), h("td", { class: "mono" }, fx(r.ce.gap.lg * 1e3, 2)),
+      h("td", { class: "mono" }, fx(r.ce.Bpk, 3)), h("td", { class: "mono", title: r.v1d ? _t("entreferro do modelo 2D (1D: {0} mm)", [fx(r.v1d.lg * 1e3, 2)]) : "" }, fx(MODELOS.avaliador.entreferro(r) * 1e3, 2) + (r.v1d ? "²ᴰ" : "")),
       h("td", { class: "mono" }, fx(r.Pcu, 2)), h("td", { class: "mono" }, fx(r.Pcore, 2)), h("td", { class: "mono b" }, fx(r.Ptot, 2)),
       h("td", { class: "mono" }, fx(r.dT, 0)), h("td", { class: "mono" }, isFinite(r.Llk) ? fx(r.Llk * 1e6, 2) : "—"),
       h("td", { class: "mono" }, fx(r.fill * 100, 0) + "%"), h("td", { class: "mono", title: `${fx(r.fp.x, 1)} × ${fx(r.fp.y, 1)} mm${r.fp.estimado ? _t(" (estimado pelo Ve)") : ""}` }, fx(r.Afp / 100, 1) + (r.fp.estimado ? "*" : "")), h("td", { class: "mono", title: `F = ${fx(r.manuf, 2)}\n` + ((r.manufWhy || []).join("\n") || _t("sem penalidades")) }, fx(r.manuf, 1)), h("td", { class: "mono", title: notaTip(r) }, fx(r.score, 3))));
@@ -656,7 +677,7 @@ function linhasProjeto() {
     [_t("Núcleo"), (r) => r.core.n], [_t("Material"), (r) => r.mat.n], [_t("Espiras"), (r) => r.d.N.join(" : ")],
     [_t("Arranjo"), (r) => MODELOS.arranjos.rotulo(r.d.arr, S.ctx.wind)],
     [_t("Fios"), (r) => r.d.wires.map((w) => w.label).join(" · ")],
-    ["Bpk", (r) => `${fx(r.ce.Bpk, 3)} T`], [_t("Entreferro"), (r) => `${fx(r.ce.gap.lg * 1e3, 2)} mm`],
+    ["Bpk", (r) => `${fx(r.ce.Bpk, 3)} T`], [_t("Entreferro"), (r) => `${fx(MODELOS.avaliador.entreferro(r) * 1e3, 2)} mm`],
     [_t("Perda no cobre"), (r) => `${fx(r.Pcu, 2)} W`], [_t("Perda no núcleo"), (r) => `${fx(r.Pcore, 2)} W`],
     [_t("Perda total"), (r) => `${fx(r.Ptot, 2)} W`], [_t("Elevação de temperatura"), (r) => `${fx(r.dT, 0)} °C`],
     [_t("Dispersão"), fmtLlk], [_t("Ocupação da janela"), (r) => `${fx(r.fill * 100, 0)}%`],
@@ -693,13 +714,15 @@ function renderComparison() {
 const volOcupado = (r) => (r.fp ? r.fp.volume : r.Ve) / 1000;
 // limite de projetos guardados após a classificação (gráfico e tabela leves)
 const MAX_RES = 6000;
-// R já vem ordenado pela nota: os MAX_RES primeiros + os da fronteira de Pareto (perdas × dispersão ×
-// volume com 2+ enrolamentos; perdas × Ve com um só, como no gráfico), na ordem da nota
+// R já vem ordenado pela nota: os MAX_RES primeiros, os 20 melhores de cada núcleo × material (nenhum
+// some da lista nem do refino 2D) e os da fronteira de Pareto (perdas × dispersão × volume com 2+
+// enrolamentos; perdas × Ve com um só, como no gráfico), na ordem da nota
 function limitarResultados(R, ctx) {
   if (R.length <= MAX_RES) return R;
   const acop = ctx.wind.length >= 2 && R.some((r) => isFinite(r.Llk));
   const fr = fronteiraPareto(acop ? [R.map((r) => r.Ptot), R.map((r) => r.Llk), R.map(volOcupado)] : [R.map((r) => r.Ptot), R.map((r) => r.Ve)]);
-  return R.filter((r, i) => i < MAX_RES || fr[i]);
+  const g = MODELOS.classificador.guardados(R, MAX_RES);
+  return R.filter((r, i) => g[i] || fr[i]);
 }
 // fronteira de Pareto (todos os objetivos a minimizar). obj = [valores do objetivo 1, do 2, ...],
 // um valor por projeto; devolve 1 para os projetos que nenhum outro domina (melhor ou igual em
@@ -977,6 +1000,7 @@ function desenhaDetalhe() {
     const mmfTit = W.length > 1 ? [_t("Perfil de MMF na comutação"), _t(" — F(x)/(N1·I1); a área sob F² é a dispersão")] : [_t("Perfil de MMF"), _t(" — F(x)/(N1·I1); onde |F| é maior, maior a perda por proximidade")];
     grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, mmfTit[0]), h("span", { class: "muted" }, mmfTit[1])), h("div", { class: "mmfbox" }), windTable(R), coreTable(R)));
     grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, _t("Ocupação na placa")), h("span", { class: "muted" }, _t(" — contorno do componente montado (núcleo + carretel), sem os pinos"))), h("div", { class: "fpbox imgc" })));
+    grid.append(h("div", { class: "card full" }, h("div", { class: "ch" }, h("b", {}, _t("Modelo de campo 2D")), h("span", { class: "muted" }, _t(" — entreferro, indutâncias e perdas no cobre com o campo 2D na janela"))), h("div", { class: "m2dbox" }, h("p", { class: "muted" }, _t("calculando…")))));
   }
   box.append(grid);
   const mb = grid.querySelector(".mmfbox");
@@ -985,6 +1009,113 @@ function desenhaDetalhe() {
   if (fb) fb.innerHTML = footprintSVG(R, fb.clientWidth);
   if (!inTable) grid.before(h("div", { class: "card" }, detalhesProjeto(R)), editor(R, false));
   if (R.pcs) box.append(cardDesenhos(R.core), sheet(R));
+  // modelo 2D: dezenas a centenas de ms; preenche depois de desenhar (fica guardado em R.m2d)
+  const m2 = grid.querySelector(".m2dbox");
+  if (m2) setTimeout(() => { if (S.cur === R && m2.isConnected) { m2.innerHTML = ""; m2.append(...modelo2dCard(R)); } }, 0);
+}
+// card do modelo de campo 2D (modelo2d.js) do projeto R: compara com os modelos 1D da varredura.
+//  Seções: entreferro, matriz de indutâncias e circuitos T, perdas no cobre e temperaturas, cada uma com
+//  uma linha de ajuda que diz o que é cada número
+function modelo2dCard(R) {
+  const ctx = S.ctx, W = ctx.wind, N = R.d.N;
+  let m;
+  try { m = MODELOS.modelo2d.calcular(R, ctx); } catch (e) { return [h("p", { class: "bad" }, _t("Modelo 2D falhou: {0}", [e.message]))]; }
+  if (!m) return [h("p", { class: "muted" }, _t("sem enrolamentos para o modelo 2D"))];
+  const v1 = R.v1d || R;
+  const uH = (v) => fx(v * 1e6, 2), pct = (a, b) => (b > 0 ? (a / b - 1) * 100 : NaN);
+  // diferença do valor 1D em relação ao 2D, com sinal
+  const d1 = (a, b) => { const v = pct(a, b); return isFinite(v) ? `${v >= 0 ? "+" : ""}${fx(v, 0)}%` : "—"; };
+  // linha rótulo / valor, com ajuda opcional embaixo do rótulo
+  const kv = (rows) => h("table", { class: "mt kv2 m2kv" }, h("tbody", {}, rows.map(([a, b, aj]) => h("tr", {}, h("td", {}, a, aj ? h("div", { class: "aj" }, aj) : null), h("td", { class: "mono" }, b)))));
+  const sec = (tit, sub, ...cont) => h("div", { class: "m2s" }, h("h4", {}, tit, sub ? h("span", { class: "muted" }, " — " + sub) : null), ...cont.filter(Boolean));
+  const col1 = [], col2 = [];
+
+  // ---- entreferro e indutância própria
+  const r1 = [[_t("Geometria da janela"), m.geo.estimada ? _t("estimada pelo carretel ({0} fora da tabela de geometria)", [R.core.n]) : _t("núcleo {0} (medidas IEC do datasheet)", [R.core.n]), _t("medidas usadas para montar a janela no campo 2D")]];
+  if (m.lg > 0) {
+    r1.push([_t("Entreferro (2D)"), fx(m.lg * 1e3, 3) + " mm", _t("comprimento que dá L = {0} µH no campo 2D; é o que vai na folha de enrolamento", [fx(ctx.op.L * 1e6, 1)])]);
+    r1.push([_t("Entreferro (1D)"), _t("{0} mm ({1})", [fx(m.lgEmp * 1e3, 3), d1(m.lgEmp, m.lg)]), _t("fórmula com espraiamento usada na busca")]);
+    r1.push([_t("L com o entreferro 1D"), _t("{0} µH ({1} do alvo)", [uH(m.L11emp), d1(m.L11emp, ctx.op.L)]), _t("o que o 2D prevê se o núcleo for cortado com o entreferro da busca")]);
+  }
+  col1.push(sec(_t("Entreferro"), null, kv(r1)));
+
+  // ---- matriz de indutâncias: L na diagonal, M e k fora dela
+  if (W.length > 1) {
+    const cab = (w, i) => h("th", {}, w.name, h("span", { class: "muted" }, ` (${N[i]} ${_t("esp.")})`));
+    const cel = (i, j) => {
+      if (i === j) return h("td", { class: "mono dia" }, "L " + uH(m.L[i][i]));
+      const k = m.L[i][j] / Math.sqrt(m.L[i][i] * m.L[j][j]);
+      return h("td", { class: "mono" }, "M " + uH(m.L[i][j]), h("div", { class: "aj" }, "k " + fx(k, 4)));
+    };
+    const mat = h("table", { class: "mt m2mat" }, h("thead", {}, h("tr", {}, h("th", {}, "µH"), ...W.map(cab))),
+      h("tbody", {}, W.map((w, i) => h("tr", {}, h("th", {}, w.name), ...W.map((_, j) => cel(i, j))))));
+    const r2 = [];
+    if (isFinite(m.Llk)) r2.push([_t("Dispersão vista de {0}", [W[0].name]), _t("{0} µH (1D: {1} µH, {2})", [uH(m.Llk), uH(v1.Llk), d1(v1.Llk, m.Llk)]), _t("todos os secundários em curto, com as correntes da carga (a do modelo 1D)")]);
+    col2.push(sec(_t("Matriz de indutâncias"), _t("campo 2D com o entreferro 2D"), mat,
+      h("p", { class: "aj" }, _t("Diagonal: indutância própria L de cada enrolamento, com os outros em aberto. Fora da diagonal: indutância mútua M entre os dois e coeficiente de acoplamento k = M/√(Li·Lj); 1 − k mede a fração do fluxo que não enlaça o outro enrolamento.")),
+      r2.length ? kv(r2) : null));
+    // ---- circuitos T referidos ao 1º enrolamento
+    (m.T || []).forEach((t) => {
+      const wj = W[t.j], n = N[0] / N[t.j];
+      col2.push(sec(_t("Circuito T {0}–{1} (referido a {0})", [W[0].name, wj.name]), null,
+        h("div", { class: "imgc", html: circuitoTSVG(W[0].name, wj.name, t, N[0], N[t.j]) }),
+        kv([
+          [_t("Lm"), uH(t.Lm) + " µH", _t("magnetização vista de {0}: n·M, com n = N{0}/N{1} = {2}", [W[0].name, wj.name, fx(n, 3)])],
+          [_t("Lσ{0}", [W[0].name]), uH(t.Lk1) + " µH", _t("dispersão do lado de {0}: L{0} − Lm", [W[0].name])],
+          [_t("Lσ{0}'", [wj.name]), uH(t.Lk2) + " µH", _t("dispersão do lado de {0}, referida a {1}: n²·L{0} − Lm", [wj.name, W[0].name])],
+          [_t("Lcc ({0} em curto)", [wj.name]), uH(t.Lsc) + " µH", _t("o que se mede em {0} com só {1} em curto: L{0} − M²/L{1}", [W[0].name, wj.name])],
+        ])));
+    });
+    // dispersão negativa num dos circuitos: uma nota só, depois de todos
+    const neg = (m.T || []).find((t) => t.Lk1 < 0 || t.Lk2 < 0);
+    if (neg) col2.push(h("p", { class: "aj" }, _t("Dispersão negativa: a divisão entre Lσ{0} e Lσ{1}' depende da relação n escolhida (aqui a de espiras) e sai negativa quando um enrolamento enlaça mais fluxo por espira que o outro (camadas mais externas, ou espiras muito diferentes). Não é erro; o que se mede é a dispersão em curto (Lcc), que é sempre positiva.", [W[0].name, W[neg.j].name])));
+  }
+
+  // ---- perdas no cobre
+  const tp = h("table", { class: "mt m2tab" }, h("thead", {}, h("tr", {}, h("th", {}, _t("Enrolamento")), h("th", {}, _t("2D (W)")), h("th", {}, _t("1D (W)")), h("th", {}, _t("1D vs 2D")))),
+    h("tbody", {}, [...W.map((w, i) => h("tr", {}, h("td", {}, w.name + (m.folha[i] ? _t(" (folha: fica o 1D)") : "")), h("td", { class: "mono" }, fx(m.Pw[i], 3)), h("td", { class: "mono" }, fx(v1.Pw[i], 3)), h("td", { class: "mono" }, d1(v1.Pw[i], m.Pw[i])))),
+      h("tr", { class: "tot" }, h("td", {}, _t("Total")), h("td", { class: "mono" }, fx(m.Pcu, 3)), h("td", { class: "mono" }, fx(v1.Pcu, 3)), h("td", { class: "mono" }, d1(v1.Pcu, m.Pcu)))]));
+  col1.push(sec(_t("Perdas no cobre"), null, tp, h("p", { class: "aj" }, _t("2D: efeito pelicular de Bessel e proximidade pelo campo 2D médio em cada condutor (no litz, também o campo do próprio feixe). 1D: o Modelo de Fr da busca (Construção). A última coluna diz quanto o 1D difere do 2D."))));
+
+  // ---- temperaturas pela rede térmica
+  const t = m.term;
+  if (t) {
+    const nome = (i) => (i === 0 ? _t("núcleo (corpo)") : i === 1 ? _t("perna central") : t.nomes[i]);
+    const r4 = [
+      [_t("Temperatura máxima"), _t("{0} °C em {1}", [fx(t.Tmax, 1), nome(t.imax)]) + (t.ok ? "" : _t(" · não convergiu")), _t("nó mais quente da rede")],
+      [_t("Elevação ΔT"), _t("{0} °C (1D: {1} °C)", [fx(t.dT, 1), fx(v1.dT, 1)]), _t("sobre o ambiente de {0} °C; o 1D é Rth(Ve)·Ptot", [fx(t.Tamb, 0)])],
+    ];
+    if (t.nucEstimado) r4.push([_t("Superfícies do núcleo"), _t("estimadas pelo Ve"), _t("núcleo fora da tabela de geometria")]);
+    const linhas = t.T.map((T, i) => h("tr", { class: i === t.imax ? "quente" : "" }, h("td", {}, nome(i)), h("td", { class: "mono" }, fx(t.Q[i], 3)), h("td", { class: "mono" }, fx(T, 1)), h("td", { class: "mono" }, fx(T - t.Tamb, 1))));
+    const tt = h("table", { class: "mt m2tab" }, h("thead", {}, h("tr", {}, h("th", {}, _t("Nó")), h("th", {}, _t("Perda (W)")), h("th", {}, "T (°C)"), h("th", {}, "ΔT (°C)"))), h("tbody", {}, linhas));
+    col1.push(sec(_t("Temperaturas"), _t("rede térmica"), kv(r4), tt,
+      h("p", { class: "aj" }, _t("Rede de Ewald (2026) como no framework de J. R. Neusser: um nó para o corpo do núcleo, um para a perna central e um por camada, cada um com a sua perda (a do núcleo dividida pelo volume). Condução entre camadas e pelo carretel; convecção natural e radiação nas superfícies. As perdas usam T cobre e T núcleo das entradas, sem realimentar a temperatura calculada. Ver Ajuda > Modelos e premissas."))));
+  }
+  const nota = h("p", { class: "muted small" }, _t("Campo de Roth na janela com o entreferro como folha de corrente (Neusser et al., 2026), composto em trechos retos e curvos dentro e fora da janela (Schlesinger et al., 2023). Entre parênteses e na coluna 1D, os modelos 1D da busca; o 2D usa o entreferro que ele próprio calcula."));
+  return [col2.length ? h("div", { class: "m2g" }, h("div", {}, ...col1), h("div", {}, ...col2)) : h("div", {}, ...col1), nota];
+}
+// circuito T referido ao 1º enrolamento: Lσ1 em série, Lm em derivação, Lσ2' em série e transformador ideal n:1
+function circuitoTSVG(n1, n2, t, N1, N2) {
+  const v = (x) => fx(x * 1e6, 2) + " µH", e = esc;
+  const caixa = (x, y, w, hh, neg) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="2" fill="${neg ? "#fbe3e1" : "#e6edf7"}" stroke="currentColor" stroke-width="1.3"/>`;
+  const yT = 34, yB = 124;
+  let s = `<svg class="tcirc" viewBox="0 0 560 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, sans-serif" font-size="12"><g stroke="currentColor" stroke-width="1.3" fill="none">`;
+  s += `<path d="M24 ${yT}H70M150 ${yT}H250M330 ${yT}H392V${yT + 14}M24 ${yB}H392V${yB - 14}M200 ${yT}V58M200 98V${yB}M428 ${yT + 14}V${yT}H492M428 ${yB - 14}V${yB}H492"/>`;
+  s += `<path d="M406 ${yT + 12}V${yB - 12}M414 ${yT + 12}V${yB - 12}"/></g>`;
+  s += caixa(70, yT - 8, 80, 16, t.Lk1 < 0) + caixa(250, yT - 8, 80, 16, t.Lk2 < 0) + caixa(192, 58, 16, 40, false);
+  // enrolamentos do transformador ideal
+  const bob = (x, dir) => { let p = ""; for (let k = 0; k < 4; k++) { const yc = yT + 14 + 9.5 + 19 * k; p += `M${x} ${yc - 9.5}a9.5 9.5 0 0 ${dir} 0 19`; } return `<path d="${p}" fill="none" stroke="currentColor" stroke-width="1.3"/>`; };
+  s += bob(392, 1) + bob(428, 0);
+  s += `<circle cx="384" cy="${yT + 20}" r="2.6" fill="currentColor"/><circle cx="436" cy="${yT + 20}" r="2.6" fill="currentColor"/>`;
+  [[24, yT], [24, yB], [492, yT], [492, yB]].forEach(([x, y]) => (s += `<circle cx="${x}" cy="${y}" r="3.4" fill="#fff" stroke="currentColor" stroke-width="1.3"/>`));
+  s += `<g fill="currentColor" text-anchor="middle">`;
+  s += `<text x="110" y="${yT - 14}">Lσ${e(n1)}</text><text x="110" y="${yT + 24}" class="mono" font-size="11">${v(t.Lk1)}</text>`;
+  s += `<text x="290" y="${yT - 14}">Lσ${e(n2)}'</text><text x="290" y="${yT + 24}" class="mono" font-size="11">${v(t.Lk2)}</text>`;
+  s += `<text x="214" y="76" text-anchor="start">Lm</text><text x="214" y="91" text-anchor="start" class="mono" font-size="11">${v(t.Lm)}</text>`;
+  s += `<text x="410" y="${yT - 14}">${N1} : ${N2}</text>`;
+  s += `<text x="16" y="${(yT + yB) / 2 + 4}" text-anchor="end">${e(n1)}</text><text x="504" y="${(yT + yB) / 2 + 4}" text-anchor="start">${e(n2)}</text>`;
+  s += `<text x="410" y="${yB + 20}" font-size="11">${esc(_t("ideal"))}</text></g></svg>`;
+  return s;
 }
 // ---------------- esquema elétrico: indutor / transformador com pontos, espiras, L e pinos
 function pinos(i) { const w = S.wind[i] || {}; return { ini: (w.pIni || "").trim(), fim: (w.pFim || "").trim() }; }
@@ -1088,6 +1219,7 @@ function coreTable(R) {
     [_t("Bsat do material (quente)"), fx(R.mat.Bsat, 2) + " T"], [_t("Modelo de perdas"), c.lossModel],
     [_t("Perda volumétrica"), fx(c.Pv / 1e3, 0) + _t(" kW/m³")],
     [_t("Entreferro sem / com espraiamento"), fx(c.gap.lg0 * 1e3, 2) + " / " + fx(c.gap.lg * 1e3, 2) + " mm"], [_t("Fator de espraiamento"), fx(c.gap.F, 3)],
+    ...(R.v1d && R.lg > 0 ? [[_t("Entreferro pelo modelo 2D"), fx(R.lg * 1e3, 3) + " mm"]] : []),
     [_t("Profundidade pelicular δ"), fx(ctx.delta1 * 1e3, 3) + " mm"],
     [_t("Espira junto ao carretel"), (() => {
       const Cm = MODELOS.comprimento, g = Cm.tubo(R.core), M0 = Cm.espiraInterna(R.core) * 1e3;
@@ -1100,7 +1232,7 @@ function coreTable(R) {
 // ---------------- desenho
 function drawSection(R) {
   const C = S.ctx.cons, core = R.core;
-  const b = core.b, hh = core.h, lg = R.ce.gap.ok ? R.ce.gap.lg * 1e3 : 0;
+  const b = core.b, hh = core.h, lg = R.ce.gap.ok ? MODELOS.avaliador.entreferro(R) * 1e3 : 0;
   const tw = 0.6, tf = 0.8, clr = 0.5;
   const Wr = hh + tw + clr, Wa = b + 2 * tf;
   const cl = Math.max(2.5, core.shape === "round" ? Math.sqrt((4 * core.Ae) / Math.PI) / 2 : Math.sqrt(core.Ae) / 2);
@@ -1274,7 +1406,7 @@ function footprintSVG(R, Wc) {
 // ---------------- editor manual
 function editor(R, embedded) {
   const ctx = S.ctx, d = R.d, W = ctx.wind;
-  const upd = () => { S.cur = MODELOS.avaliador.avaliar({ ...d, wires: d.wires.slice(), N: d.N.slice() }, ctx); S.cur._edited = true; renderDetail(); };
+  const upd = () => { S.cur = MODELOS.avaliador.avaliar({ ...d, wires: d.wires.slice(), N: d.N.slice() }, ctx); if (ctx.opt.m2d && S.cur.pcs) MODELOS.modelo2d.aplicar(S.cur, ctx); S.cur._edited = true; renderDetail(); };
   const coreS = h("select", { onchange: (e) => { d.ci = +e.target.value; upd(); } }, CORES.map((c, i) => h("option", { value: i, selected: i === d.ci }, c.n)));
   const matS = h("select", { onchange: (e) => { d.mi = +e.target.value; upd(); } }, MATS.map((m, i) => h("option", { value: i, selected: i === d.mi }, m.n)));
   const arrI = h("input", { type: "text", class: "wide", value: MODELOS.arranjos.rotulo(d.arr, W), onchange: (e) => { const a = MODELOS.arranjos.interpretar(e.target.value, W); if (a) { d.arr = a; upd(); } else e.target.classList.add("err"); } });
@@ -1395,6 +1527,7 @@ function sheet(R) {
   const L = [];
   L.push(_t("FOLHA DE BOBINAGEM — {0} ({1})", [R.core.n, R.mat.n]));
   if (MODELOS.nucleo.semEntreferro(ctx)) L.push(_t("Núcleo sem entreferro: AL ≈ {0} nH/esp² (µr do material), L(enr. {1}) ≈ {2} µH.", [fx(R.ce.gap.AL, 0), W[0].name, fx(R.ce.gap.AL * R.d.N[0] * R.d.N[0] * 1e-3, 0)]));
+  else if (R.v1d) L.push(_t("L(enr. {0}) = {1} µH → AL ≈ {2} nH/esp²; entreferro estimado {3} mm na perna central pelo modelo de campo 2D (1D com espraiamento: {4} mm; sem espraiamento: {5} mm). Ajustar medindo L a 10 kHz.", [W[0].name, fx(ctx.op.L * 1e6, 1), fx(R.ce.gap.AL, 0), fx(R.lg * 1e3, 2), fx(R.ce.gap.lg * 1e3, 2), fx(R.ce.gap.lg0 * 1e3, 2)]));
   else L.push(_t("L(enr. {0}) = {1} µH → AL ≈ {2} nH/esp²; entreferro estimado {3} mm na perna central (sem espraiamento: {4} mm). Ajustar medindo L a 10 kHz.", [W[0].name, fx(ctx.op.L * 1e6, 1), fx(R.ce.gap.AL, 0), fx(R.ce.gap.lg * 1e3, 2), fx(R.ce.gap.lg0 * 1e3, 2)]));
   L.push(_t("Espiras {0}. Carretel: largura útil {1} mm, margem {2} mm/lado, altura útil {3} mm.", [W.map((w, i) => w.name + " " + R.d.N[i]).join(", "), fx(R.core.b, 1), fx(C.margin * 1e3, 1), fx(R.core.h, 2)]));
   L.push("");

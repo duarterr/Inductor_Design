@@ -17,8 +17,16 @@ const FOIL_PADRAO = WIRES.foil.map((r) => r.d * 1e3);
 // da API): um exemplo pronto para calcular — flyback 60 kHz, 400 µH, primário e secundário 1:1 e
 // auxiliar de alimentação — com uma busca ampla
 const AWG_TAB = WIRES.round.map((r) => r.awg).filter((a) => isFinite(a));
+// modelo da busca (opt.modelo): "1d" = só os modelos 1D; "1d2d" = busca 1D e os opt.n2d melhores
+//  reavaliados com o modelo 2D; "2d" = todos os projetos guardados da busca reavaliados com o 2D.
+//  Arquivos antigos trazem opt.m2d (true/false) no lugar: false vira "1d", salvo modelo explícito "2d"
+function modeloBusca(o) {
+  const m = o.modelo;
+  if ((o.m2d === false || o.m2d === "false") && m !== "2d" && m !== "1d") return "1d";
+  return m === "1d" || m === "2d" ? m : "1d2d";
+}
 const DEF_STATE = {
-  op: { f: 60, L: 400, T: 100, Tcore: 90, NH: 15, fluxo: "corrente", V: 400, formaV: "quad2" },
+  op: { f: 60, L: 400, T: 100, Tcore: 90, Tamb: 25, NH: 15, fluxo: "corrente", V: 400, formaV: "quad2" },
   wind: [
     { name: "P", N: 40, ipk: 3, irms: 0.75, forma: "serra", allow: { E: 1 }, pIni: "1", pFim: "2" },
     { name: "S", N: 40, ipk: 3, irms: 1.5, forma: "serra", allow: { E: 1 }, pIni: "6", pFim: "5" },
@@ -27,7 +35,7 @@ const DEF_STATE = {
   tgt: { Bmax: 0.28, J: 6, dT: 50, Llk: 1, LlkReq: false, gapMax: 2.5 },
   cons: { margin: 0, ntape: 1, ttape: 0.05, nout: 1, til: 0, kpack: 0.95, bulge: 1.0, fill: "even", tfoil: 0.05, tiw: 0.2, mode: "porcao" },
   // AWG: toda a faixa da tabela de fios
-  opt: { tolS: 2, tolA: 8, awgMin: AWG_TAB.length ? Math.min(...AWG_TAB) : 14, awgMax: AWG_TAB.length ? Math.max(...AWG_TAB) : 42, awgs: [], npMax: 10, ligExt: true, K: 10, litzSel: LITZ_PADRAO.slice(), foils: FOIL_PADRAO.slice() },
+  opt: { tolS: 2, tolA: 8, awgMin: AWG_TAB.length ? Math.min(...AWG_TAB) : 14, awgMax: AWG_TAB.length ? Math.max(...AWG_TAB) : 42, awgs: [], npMax: 10, ligExt: true, K: 10, modelo: "1d2d", n2d: 50, litzSel: LITZ_PADRAO.slice(), foils: FOIL_PADRAO.slice() },
   weights: { P: 1, L: 0.3, M: 0.2, V: 0.4, A: 0.3 },
   arrOff: {}, customArr: "",
   coreSel: CORES.map((c) => c.n), matSel: ["N87", "PC95"],
@@ -177,7 +185,7 @@ const Projeto = {
 
   // contexto para o motor (unidades SI, papéis, espectros, arranjos, seleção) a partir do estado
   contexto(S) {
-    const op = { f: S.op.f * 1e3, L: (+S.op.L || 0) * 1e-6, T: +S.op.T, Tcore: +S.op.Tcore, fluxo: S.op.fluxo === "tensao" ? "tensao" : "corrente", V: +S.op.V || 0, formaV: S.op.formaV === "pulso" ? "pulso" : "quad2" };
+    const op = { f: S.op.f * 1e3, L: (+S.op.L || 0) * 1e-6, T: +S.op.T, Tcore: +S.op.Tcore, Tamb: isFinite(+S.op.Tamb) && S.op.Tamb !== "" ? +S.op.Tamb : 25, fluxo: S.op.fluxo === "tensao" ? "tensao" : "corrente", V: +S.op.V || 0, formaV: S.op.formaV === "pulso" ? "pulso" : "quad2" };
     const NH = Math.max(1, Math.min(40, Math.round(S.op.NH || 15)));
     // N informado vale só como relação (aceita frações, ex.: 36 : 10 : 2,5); as espiras do projeto saem inteiras
     const wind = S.wind.map((w) => ({ ...w, N: +w.N > 0 ? +w.N : 1, ipk: +w.ipk || 0, irms: +w.irms || 0 }));
@@ -191,7 +199,7 @@ const Projeto = {
     const ctx = {
       cores: CORES, mats: MATS, wind, op, spec, rho, delta1: MODELOS.cobre.profundidadePelicular(rho, op.f), cons,
       tgt: { ...S.tgt, LlkReq: !!S.tgt.LlkReq },
-      opt: { tolS: +o.tolS, tolA: +o.tolA, awgMin: +o.awgMin, awgMax: +o.awgMax, awgs: (o.awgs || []).map(Number), npMax: Math.max(1, +o.npMax), ligExt: !!o.ligExt, K: Math.max(2, +o.K), litzSel: (o.litzSel || []).slice(), foils },
+      opt: { tolS: +o.tolS, tolA: +o.tolA, awgMin: +o.awgMin, awgMax: +o.awgMax, awgs: (o.awgs || []).map(Number), npMax: Math.max(1, +o.npMax), ligExt: !!o.ligExt, K: Math.max(2, +o.K), modelo: modeloBusca(o), m2d: modeloBusca(o) !== "1d", n2d: modeloBusca(o) === "2d" ? Infinity : Math.max(0, Math.floor(+o.n2d) || 0), litzSel: (o.litzSel || []).slice(), foils },
       weights: S.weights,
     };
     ctx.mag = MODELOS.formaOnda.referenciaMagnetica(wind, spec, op);

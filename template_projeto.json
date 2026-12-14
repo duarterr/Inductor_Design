@@ -23,6 +23,7 @@
     "L": 400,
     "T": 100,
     "Tcore": 90,
+    "Tamb": 25,
     "NH": 15,
     "fluxo": "corrente",
     "V": 400,
@@ -32,6 +33,7 @@
       "L": "Indutância magnetizante vista do enrolamento 1, em µH. É ela que define o entreferro. Com fluxo = \"tensao\", 0 = núcleo sem entreferro (transformador comum); use um valor > 0 só quando a Lm for especificada (ex.: LLC).",
       "T": "Temperatura do cobre, em °C (resistividade e profundidade pelicular). Típico: 100.",
       "Tcore": "Temperatura do núcleo, em °C, usada nas perdas dos materiais com curva Pv×T. Típico: 90–100.",
+      "Tamb": "Temperatura do ar em volta do componente, em °C (padrão 25). Usada pela rede térmica do modelo 2D; o ΔT dos projetos reavaliados é a elevação do nó mais quente sobre ela.",
       "NH": "Número de harmônicos da corrente no cálculo de Dowell (1–40). Típico: 15; mais para formas com bordas abruptas (quadrada, dente de serra).",
       "fluxo": "\"corrente\": o fluxo segue a corrente do enrolamento 1, B = L·i/(N·Ae) (indutor, flyback, indutor acoplado, indutor ressonante). \"tensao\": o fluxo vem da tensão aplicada no enrolamento 1, ΔB = volts·segundo/(N·Ae) (transformador). Com \"corrente\" e 2+ enrolamentos, o cobre usa condução alternada (flyback).",
       "V": "Só com fluxo = \"tensao\": tensão de pico aplicada no enrolamento 1, em V (na ponte completa = Vin; meia ponte = Vin/2; forward = Vin).",
@@ -138,6 +140,8 @@
     "npMax": 10,
     "ligExt": true,
     "K": 10,
+    "modelo": "1d2d",
+    "n2d": 50,
     "litzSel": ["16/38", "25/38", "40/38", "64/38", "100/38", "162/38", "260/38"],
     "foils": [0.05, 0.08, 0.1, 0.15, 0.2],
     "_doc": {
@@ -149,6 +153,8 @@
       "npMax": "Máximo de fios em paralelo por espira (esmaltado/TIW).",
       "ligExt": "true (padrão) = além dos arranjos de fio contínuo, testa as partes cortadas e ligadas nos pinos do carretel (P/2*) e os sanduíches de ramos em paralelo no mesmo par de pinos (P‖2 S P‖2, S‖2 P S‖2); false = só fio contínuo e fios juntos.",
       "K": "Candidatos de fio mantidos por enrolamento após a poda (≥ 2). Mais = busca mais ampla e mais lenta.",
+      "modelo": "Modelo da busca: \"1d\" = só os modelos 1D (rápido); \"1d2d\" (padrão) = busca 1D e os n2d melhores reavaliados com o modelo de campo 2D e a rede térmica e reordenados por eles; \"2d\" = todos os projetos guardados da busca reavaliados com o 2D (minutos). Arquivos antigos com m2d: false valem como \"1d\".",
+      "n2d": "Com modelo \"1d2d\": quantos dos melhores projetos da busca são reavaliados com o modelo de campo 2D (perdas no cobre, dispersão, entreferro e temperatura) e reordenados por ele (padrão 50; 0 = desliga). Cada um leva de 0,05 a 0,2 s.",
       "litzSel": "Nomes dos fios litz que o otimizador pode testar (de _catalogo.fios.litz). Valem para enrolamentos com allow.L = 1.",
       "foils": "Espessuras de folha de cobre permitidas, em mm (de _catalogo.fios.folha). Valem para enrolamentos com allow.F = 1."
     }

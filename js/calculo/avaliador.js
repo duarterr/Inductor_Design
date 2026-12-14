@@ -60,12 +60,15 @@ class AvaliadorProjeto {
     return R;
   }
 
+  // entreferro do projeto (m): o do modelo 2D se R foi reavaliado com ele (R.lg), senão o empírico
+  entreferro(R) { return R.lg !== undefined ? R.lg : R.ce.gap.lg; }
+
   // motivos de inviabilidade (R.ok = false)
   restricoes(R, ctx) {
     const T = ctx.tgt, ce = R.ce, core = R.core;
     if (ce.Bpk > T.Bmax * 1.0005) { R.ok = false; R.reasons.push(`Bpk ${ce.Bpk.toFixed(3)} T > ${T.Bmax} T`); }
     if (!ce.gap.ok) { R.ok = false; R.reasons.push(_t("L exige AL acima do núcleo sem entreferro")); }
-    else if (ce.gap.lg > T.gapMax * 1e-3) { R.ok = false; R.reasons.push(_t("entreferro {0} mm > {1} mm", [(ce.gap.lg * 1e3).toFixed(2), T.gapMax])); }
+    else if (this.entreferro(R) > T.gapMax * 1e-3) { R.ok = false; R.reasons.push(_t("entreferro {0} mm > {1} mm", [(this.entreferro(R) * 1e3).toFixed(2), T.gapMax])); }
     if (R.fill > 1.0001) { R.ok = false; R.reasons.push(_t("não cabe: altura {0} de {1} mm", [(R.st.build * 1e3).toFixed(2), core.h])); }
     R.J.forEach((j, i) => { if (j > T.J * 1.0005) { R.ok = false; R.reasons.push(`${ctx.wind[i].name}: J = ${j.toFixed(1)} A/mm²`); } });
     if (R.dT > T.dT) { R.ok = false; R.reasons.push(`ΔT ≈ ${R.dT.toFixed(0)} °C > ${T.dT} °C`); }
@@ -76,7 +79,7 @@ class AvaliadorProjeto {
   alertas(R, ctx) {
     const T = ctx.tgt, C = ctx.cons, ce = R.ce, ws = R.ws, d = R.d;
     if (ws.hasSec && R.LlkPct > T.Llk) R.flags.push(_t("dispersão {0}% acima do alvo ({1}%)", [R.LlkPct.toFixed(2), T.Llk]));
-    if (ce.gap.ok && ce.gap.lg > 1.5e-3) R.flags.push(_t("entreferro > 1,5 mm: espraiamento aquece as camadas próximas — afaste a 1ª camada ou distribua o entreferro"));
+    if (ce.gap.ok && this.entreferro(R) > 1.5e-3) R.flags.push(_t("entreferro > 1,5 mm: espraiamento aquece as camadas próximas — afaste a 1ª camada ou distribua o entreferro"));
     R.pcs.forEach((pc, i) => {
       const w = ctx.wind[R.toks[i].w];
       if (pc.layers.length > 1 && C.fill === "full" && pc.layers[pc.layers.length - 1] < 0.6 * pc.tpl) R.flags.push(_t("{0}: última camada parcial ({1}/{2}) — espaçar as espiras", [w.name, pc.layers[pc.layers.length - 1], pc.tpl]));

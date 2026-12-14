@@ -38,7 +38,12 @@ class Tabelas {
       n: String(r.nome ?? r.n ?? "").trim(), src: r.fonte ?? r.src ?? "", Bsat: n(r.Bsat), mu: n(r.mur ?? r.mu), obs: r.obs || "", nota: r.nota || "",
       P100: n(st.Pv100 ?? r.P100), a: n(st.alfa ?? r.a), bt: n(st.beta ?? r.bt),
     };
-    if (c && Tabelas.curvasValidas(c.pv)) m.curvas = { tref: n(c.tref) || 100, pv: c.pv.map((p) => p.map(Number)), temp: (c.temp || []).map((p) => p.map(Number)) };
+    if (c && Tabelas.curvasValidas(c.pv)) {
+      m.curvas = { tref: n(c.tref) || 100, pv: c.pv.map((p) => p.map(Number)), temp: (c.temp || []).map((p) => p.map(Number)) };
+      // medidas por temperatura (MagNet): [[T, pv], …]; quando há, o cálculo usa estas no lugar de pv + temp
+      const pvT = Array.isArray(c.pvT) ? c.pvT.filter((t) => Array.isArray(t) && Number.isFinite(+t[0]) && Tabelas.curvasValidas(t[1])) : [];
+      if (pvT.length) m.curvas.pvT = pvT.map((t) => [+t[0], t[1].map((p) => p.map(Number))]);
+    }
     return m.n && (m.curvas || (m.P100 > 0 && m.a > 0 && m.bt > 0)) ? m : null;
   }
   // pontos [f, B, Pv] com pelo menos 2 frequências de pelo menos 2 valores de B cada

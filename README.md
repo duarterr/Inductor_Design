@@ -29,7 +29,9 @@ A única dependência externa é a fonte IBM Plex (Google Fonts); sem internet, 
 - **Correntes:** forma de onda triangular deduzida de Ipk e Irms (pulso DCM/BCM ou ondulação CCM) e espectro por série de Fourier.
 - **Cobre:** Dowell camada a camada em cada harmônico (por porção ou 1D com equilíbrio de ampère-espiras), com tratamento de litz e folha e resistividade corrigida pela temperatura.
 - **Dispersão:** modelo 1D pela energia do campo entre camadas.
-- **Núcleo:** Bpk; perdas pela iGSE. Materiais com curvas Pv×B de datasheet (no banco `materiais.js`) usam a perda interpolada das curvas (α e β locais) com correção de temperatura pela curva Pv×T; os demais usam o Steinmetz de um ponto. Entreferro com espraiamento e elevação de temperatura aproximada. T do núcleo e T do cobre são entradas separadas.
+- **Modelo de campo 2D (projeto selecionado):** campo de Roth na janela com o entreferro como folha de corrente (Neusser et al., 2026) e composição quase-3D (Schlesinger et al., 2023): entreferro para a L alvo, matriz de indutâncias, circuitos T e dispersão; perdas no cobre por Bessel com o campo 2D em cada condutor (Meng e Biela), incluindo o espraiamento do entreferro. Validado contra os exemplos do framework de modelagem de magnéticos de J. R. Neusser (matriz L dentro de 0,2%, perdas em litz dentro de 1%). Campo *Modelo* em Otimização (`opt.modelo`): *Somente 1D* (`"1d"`); *1D + refino 2D* (`"1d2d"`, padrão), em que depois da busca 1D os melhores são reavaliados (quantos: `opt.n2d`, padrão 50, uns 5 s); *Somente 2D* (`"2d"`), em que todos os projetos guardados da busca são reavaliados (minutos). Os candidatos sempre saem da busca 1D. Nos reavaliados, perdas no cobre, ΔT, dispersão e entreferro passam a ser os do 2D, os limites são conferidos de novo e esses projetos ficam no topo, reordenados pela nota 2D; a tabela marca o entreferro 2D com ²ᴰ e a folha de bobinagem o usa. Também no card do detalhe e em `avaliar(…, { modelo2d: true })`.
+- **Rede térmica (projetos com o modelo 2D):** rede de resistências térmicas da tese de Ewald (ETH Zürich, 2026, cap. 7), como no framework de J. R. Neusser: nós no corpo do núcleo, na perna central e em cada camada, com as perdas 2D por camada; condução entre camadas e pelo carretel, convecção natural e radiação nas superfícies; ambiente pela entrada *T ambiente* (`op.Tamb`, padrão 25 °C). Reproduz as temperaturas do framework em seis casos com diferença de 0 a 0,3 K (`ferramentas/validar_termico.html`).
+- **Núcleo:** Bpk; perdas pela iGSE. Materiais com curvas Pv×B de datasheet (no banco `materiais.js`) usam a perda interpolada das curvas (α e β locais) com correção de temperatura pela curva Pv×T; os demais usam o Steinmetz de um ponto. Os materiais `N87 MagNet`, `3C94 MagNet` e `78 MagNet` usam as medidas da base aberta MagNet a 25–90 °C, interpoladas na temperatura do núcleo. Entreferro com espraiamento e elevação de temperatura aproximada. T do núcleo e T do cobre são entradas separadas.
 - **Classificação:** nota ponderada adimensional de 0 a 1, maior é melhor, com pesos de 0 a 1 normalizados para somar 1: perdas, dispersão, fabricação, volume do componente montado e área ocupada na placa.
 
 Os modelos, premissas e limites conhecidos estão descritos em detalhe na aba **Ajuda** da própria ferramenta (seção Modelos e premissas).
@@ -42,6 +44,7 @@ As tabelas ficam em arquivos separados na pasta `js/dados/`. Núcleos e fios sã
 |---|---|
 | `nucleos.js` | Conjuntos núcleo + carretel: Ae, le, Ve, lN (MLT), largura b e altura h úteis do carretel, formato da perna, contorno na placa (placa X × Y) , altura Z acima da placa e medidas externas do tubo do carretel (tubo A × B). Dados de datasheet TDK e Ouge; b, h e o contorno lidos dos desenhos dos núcleos e carretéis. |
 | `materiais.js` | Banco de ferrites, um registro por material com tudo o que o cálculo usa: fabricante, Bsat, µr, origem dos dados e as curvas do datasheet (pontos f, B, Pv das curvas Pv×B, temperatura delas e curva Pv×T). Material sem curvas leva o Steinmetz de um ponto (Pv100, α, β). |
+| `geometria.js` | Janela e perna central dos núcleos (medidas IEC C, D, E, F, F2, G dos datasheets TDK) e, para a rede térmica, largura e altura externas (A, B), áreas lateral e de topo (Sv, St) e fração da superfície do enrolamento coberta pelo núcleo (cov), como no framework de modelagem de magnéticos de J. R. Neusser. Usada só pelo modelo de campo 2D. |
 | `fios.js` | Fios comerciais: esmaltado (paralelado à mão), TIW e litz. Quais o otimizador usa se escolhe no app, no card "Núcleos, materiais e fios" (faixa de AWG, paralelo e litz). |
 
 `datasheets/` guarda os datasheets usados para preencher as tabelas. `img/nucleos/` tem os desenhos do núcleo e do carretel recortados desses PDFs, mostrados no detalhe do projeto; para gerar de novo (depois de acrescentar um núcleo e o PDF dele), rode `python ferramentas/imagens_datasheets.py` na raiz (precisa de PyMuPDF e Pillow).
@@ -68,7 +71,7 @@ Outro programa pode usar o mesmo motor sem a tela: enviar as entradas e receber 
 **Duas operações:**
 
 - `otimizar(entradas, { max })`: varredura completa, como o botão Calcular. Devolve `{ ok, viaveis, proximos, combinacoes, descartes, tempo_s, projetos }`, com os `max` melhores projetos (padrão 20; 0 = todos). Sem projeto viável, devolve os mais próximos (que só violam ΔT ou a dispersão exigida) com `proximos: true`.
-- `avaliar(entradas, magnetico)`: um projeto dado, sem busca (milissegundos). `magnetico = { nucleo, material, N: [N1, N2, …], arranjo: "P/2 S P/2", fios: [...] }`, com cada fio `{ tipo: "round", awg, npar }`, `{ tipo: "tiw" | "litz", nome, npar }` ou `{ tipo: "foil", t_mm }`. Devolve `{ ok, projeto }`; `projeto.viavel` e `projeto.motivos` dizem se atende os limites.
+- `avaliar(entradas, magnetico)`: um projeto dado, sem busca (milissegundos). `magnetico = { nucleo, material, N: [N1, N2, …], arranjo: "P/2 S P/2", fios: [...] }`, com cada fio `{ tipo: "round", awg, npar }`, `{ tipo: "tiw" | "litz", nome, npar }` ou `{ tipo: "foil", t_mm }`. Devolve `{ ok, projeto }`; `projeto.viavel` e `projeto.motivos` dizem se atende os limites. Com `avaliar(entradas, magnetico, { modelo2d: true })`, o projeto traz também `modelo2d` (modelo de campo 2D: entreferro para a L alvo, matriz de indutâncias, circuitos T, dispersão e perdas no cobre por enrolamento; dezenas a centenas de ms).
 - `catalogo()`: núcleos, materiais, fios (esmaltados, TIW, litz, folhas) e formas de onda disponíveis, com os dados de cada um (Ae, le, Ve, b, h, placa, Bsat, µr, se o material tem curvas de datasheet…) e as seleções padrão. Os nomes são os que `coreSel`, `matSel`, `opt.litzSel`, `opt.foils` e `magnetico.fios` aceitam: filtre o catálogo e passe a seleção nas entradas antes de otimizar. Com `entradas.extras`, inclui os itens acrescentados.
 - `carregar` (só por mensagem, e só de quem abriu a página: `window.opener` ou o iframe pai): `postMessage({ magapi: "carregar", id, entradas, magnetico })` mostra o projeto na tela, como o **Abrir**: aplica as entradas, calcula o magnético sem busca e o deixa selecionado, com o detalhe e o relatório de produção prontos. Resposta `{ magapi_resposta: id, ok, erro?, projeto? }`. Abra a página com `#carregar` (`window.open(url + "#carregar")`), espere `{ magapi_pronto }` e envie a mensagem.
 
@@ -119,6 +122,7 @@ js/dados/                 fontes de dados
   nucleos.js                tabela de núcleos + carretéis
   materiais.js              banco de materiais de ferrite (dados e curvas de perda)
   fios.js                   tabela de fios
+  geometria.js              janela, perna central e superfícies dos núcleos (modelo de campo 2D e rede térmica)
   tabelas.js                leitura das tabelas e dos itens acrescentados na aba Tabelas
 js/calculo/               cálculo: uma classe por modelo (ver abaixo)
 js/api/                   sem tela, usados pela interface e pela API
@@ -135,7 +139,7 @@ js/relatorio/             relatório de produção
   relatorio.js              montagem do relatório
   pdf.js                    gerador de PDF próprio
 img/nucleos/              desenhos do núcleo e do carretel (recortados dos datasheets)
-ferramentas/              imagens_datasheets.py: gera img/nucleos a partir de datasheets/; i18n_conferir.py: confere as traduções; hooks/pre-commit: atualiza js/versao.js (versão e data na aba Sobre) a cada commit
+ferramentas/              imagens_datasheets.py: gera img/nucleos a partir de datasheets/; i18n_conferir.py: confere as traduções; validar_modelo2d.html: compara o modelo de campo 2D e os materiais MagNet com os exemplos do framework de J. R. Neusser (abra no navegador); validar_termico.html: compara a rede térmica com solve_thermal do mesmo framework em seis casos; hooks/pre-commit: atualiza js/versao.js (versão e data na aba Sobre) a cada commit
 ```
 
 ### Módulos de cálculo (`js/calculo/`)
@@ -162,18 +166,30 @@ Cada parte do cálculo é uma classe num arquivo próprio (a leitura das tabelas
 | `avaliador.js` | `AvaliadorProjeto` (`avaliador`) | projeto completo, restrições e alertas |
 | `otimizador.js` | `Otimizador` (`otimizador`) | varredura núcleo × espiras × arranjo × fio e poda de Pareto |
 | `classificacao.js` | `Classificador` (`classificador`) | nota ponderada e ordenação |
+| `campo2d.js` | `Campo2D` (`campo2d`) | campo 2D de Roth na janela, entreferro como folha de corrente, composição quase-3D, matriz de indutâncias e perdas no cobre 2D |
+| `redeTermica.js` | `RedeTermica` (`redeTermica`) | rede térmica de Ewald (2026): convecção natural, radiação, condução entre camadas e pelo carretel; temperaturas por nó |
+| `modelo2d.js` | `Modelo2D` (`modelo2d`) | aplica o campo 2D e a rede térmica a um projeto e reclassifica os melhores da busca (geometria da janela de `js/dados/geometria.js`, blocos por camada, fasores das correntes) |
 
 ## Limitações
 
 - Um ponto de operação por vez: use o pior caso de perdas e coloque como Ipk do enrolamento 1 o pico que deve respeitar o Bmax.
-- Não modela perdas por espraiamento do entreferro nas camadas próximas (só alerta acima de 1,5 mm).
+- A busca não modela perdas por espraiamento do entreferro nas camadas próximas (só alerta acima de 1,5 mm); o modelo de campo 2D as inclui nos melhores reclassificados e no projeto selecionado; em *1D + refino 2D*, um projeto que o 1D deixou abaixo dos `opt.n2d` primeiros não é reavaliado, e em todos os modos os candidatos saem da busca 1D. Em núcleos fora de `js/dados/geometria.js` (RM, ATQ, acrescentados), a janela do modelo 2D é estimada pelo carretel.
 - Não verifica normas de isolação e distâncias de escoamento; isso fica a cargo das entradas de margem, fita e TIW.
-- A elevação de temperatura é uma estimativa por convecção natural, útil só para comparar projetos.
+- A elevação de temperatura da busca é uma estimativa empírica pelo Ve, útil só para comparar projetos; nos reclassificados com o modelo 2D vem da rede térmica.
+- Modelo 2D e rede térmica, a investigar (lista completa na Ajuda, *Limitações a investigar*):
+  - fio maciço (esmaltado) e TIW: o framework de referência só aceita litz, então não há caso de validação; o desconto do campo próprio nas perdas 2D e a condutividade térmica da camada pela fração de cobre são extensões desta ferramenta;
+  - folha: perdas pelo Dowell 1D e condutividade térmica sem validação;
+  - núcleos sem medidas IEC (RM, ATQ, E30, E36, E42, E55/28/25, E70, acrescentados): janela pelo carretel e superfícies pelo Ve;
+  - sem acoplamento eletrotérmico: as perdas usam T cobre e T núcleo das entradas;
+  - sem ponto quente dentro da camada; núcleo isolado no ar parado (sem placa, gabinete nem ventilação);
+  - polarização CC nas perdas do núcleo sem modelo; um só entreferro, no centro da perna central.
 - Confira b e h do carretel que você vai usar e corrija `js/dados/nucleos.js` se necessário.
 
 ## Autoria e referências
 
 Ferramenta desenvolvida pelo Prof. Renan Duarte para o GEDRE – Inteligência em Iluminação (UFSM). Os modelos e as referências usadas (dissertação de mestrado de João Renato Camara Amado, UFSM, 2025, para a dispersão; Carsten; Keogh e Cohen; Dowell; iGSE e Steinmetz; McLyman; Hurley e Wölfle; ASTM B258; IEC 60028; datasheets TDK) estão listados na aba **Sobre**.
+
+**Créditos:** o modelo de campo 2D, a rede térmica, as medidas e superfícies dos núcleos em `js/dados/geometria.js` e os exemplos de validação seguem o framework de modelagem de magnéticos de Joshua Rauber Neusser (NEUSSER, Joshua Rauber. **Framework de modelagem de magnéticos** (power_magnetics). Versão 0.6.0. [S. l.]: Joshua Rauber Neusser, 2026. Software. Licença BSD 3-Clause), que implementa os modelos de Neusser et al. (2026), Schlesinger, Ewald e Biela (2023), Meng e Biela (2023, 2025) e da tese de EWALD, Thomas Gabriel. **A unified analytical multi-physics modelling framework for gapped inductors**. 2026. Tese (Doutorado em Ciências) – ETH Zürich, Zurique, 2026. DOI: 10.3929/ethz-c-000797423. A reconstrução em JavaScript foi feita a partir dos artigos e conferida contra as saídas do framework.
 
 **Aviso:** ferramenta experimental, ainda em testes e validação. Confira todo projeto antes de usá-lo. Perdas, elevação de temperatura e dispersão vêm de modelos simplificados e servem de referência para comparar núcleos, materiais, fios e arranjos entre si; os valores absolutos muito provavelmente não vão coincidir com o comportamento em bancada.
 

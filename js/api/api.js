@@ -10,11 +10,22 @@
 //      (interseção); o TIW fica entre os diâmetros do menor e do maior AWG que sobram. Litz e folha não
 //      mudam. Em avaliar/carregar (projeto dado), um esmaltado fora da lista só gera um alerta.
 //      Lista ilegível: erro "opt.awgs inválido".
+//  opt.modelo ("1d" | "1d2d" padrão | "2d") e opt.n2d (padrão 50): em "1d2d", depois da busca 1D os n2d
+//      melhores são reavaliados (em "2d", todos, até os 6000 de maior nota mais os 20 melhores de cada núcleo × material; em "1d", nenhum; opt.m2d false antigo = "1d")
+//      com o modelo de campo 2D (Pcu, dispersão, entreferro, ΔT) e reordenados por ele; os que deixam de
+//      atender os limites saem. Em avaliar/carregar, o projeto dado também sai com os valores 2D.
+//      No resumo: modelo ("2D" ou "1D") e valores_1d (entreferro, Pcu, Ptot, ΔT, Llk do 1D). "1d"
+//      false = só os modelos 1D, como antes.
 //
 //  MagAPI.otimizar(entradas, opcoes) → Promise<{ ok, viaveis, proximos, combinacoes, descartes,
-//      tempo_s, projetos: [resumo…] }>   varredura completa, como o botão Calcular
+//      modelo2d: { reavaliados, sairam } | null, tempo_s, projetos: [resumo…] }>   varredura completa,
+//      como o botão Calcular
 //      opcoes.max: quantos projetos devolver, do melhor para o pior (padrão 20; 0 = todos)
-//  MagAPI.avaliar(entradas, magnetico) → { ok, projeto: resumo }   um projeto dado, sem busca
+//  MagAPI.avaliar(entradas, magnetico, opcoes?) → { ok, projeto: resumo }   um projeto dado, sem busca
+//      opcoes.modelo2d: true acrescenta projeto.modelo2d (modelo de campo 2D, dezenas a centenas de ms):
+//      { geometria_estimada, entreferro_mm, entreferro_1d_mm, L_com_entreferro_1d_uH, L_uH (matriz),
+//        Llk_uH (secundários em curto), circuitos_T: [{ enrolamento, Lm_uH, Lsigma1_uH, Lsigma2_ref_uH }],
+//        Pcu_W, Pcu_enrolamentos_W }
 //      magnetico = { nucleo, material, N: [N1, N2…] (ou N1), arranjo: "P/2 S P/2", fios: [fio…] }
 //      fio = { tipo: "round", awg, npar } | { tipo: "tiw" | "litz", nome, npar } | { tipo: "foil", t_mm }
 //      O resumo de cada projeto traz o próprio "magnetico", que pode voltar em avaliar.
@@ -94,9 +105,20 @@ const MagAPI = {
     const C = MODELOS.classificador;
     let lista = C.classificar(r.list, ctx), proximos = false;
     if (!lista.length && r.near && r.near.length) { lista = C.classificar(r.near, ctx, true).sort((a, b) => a.dT - b.dT); proximos = true; }
+    // opt.m2d: os opt.n2d melhores reavaliados com o modelo de campo 2D e reordenados por ele
+    let ref = null;
+    //  ("2d": os 6000 de maior nota e os 20 melhores de cada núcleo × material, como a tela guarda)
+    let K2 = ctx.opt.n2d;
+    if (ctx.opt.modelo === "2d") {
+      const g = C.guardados(lista, 6000);
+      lista = [...lista.filter((r, i) => g[i]), ...lista.filter((r, i) => !g[i])];
+      K2 = g.reduce((s, v) => s + v, 0);
+    }
+    if (!proximos && ctx.opt.m2d && K2 > 0) ref = await MODELOS.modelo2d.refinar(lista, ctx, K2);
     const max = opcoes.max === undefined ? 20 : +opcoes.max;
     return {
       ok: true, viaveis: proximos ? 0 : lista.length, proximos, combinacoes: r.groups, descartes: r.why,
+      modelo2d: ref ? { reavaliados: ref.n, sairam: ref.fora } : null,
       tempo_s: (Date.now() - t0) / 1000,
       projetos: (max > 0 ? lista.slice(0, max) : lista).map((R) => this.resumo(R, ctx)),
     };
@@ -104,10 +126,28 @@ const MagAPI = {
 
   // um projeto dado (núcleo, material, espiras, arranjo e fios), sem busca: perdas, ΔT, dispersão
   //  e se atende os limites (viavel, motivos). Nota só faz sentido entre vários: não vem aqui
-  avaliar(entradas, mag) {
+  avaliar(entradas, mag, opcoes) {
     const ctx = this.contexto(entradas);
     const R = MODELOS.avaliador.avaliar(this.projeto(ctx, mag), ctx);
-    return { ok: true, projeto: this.resumo(R, ctx) };
+    if (ctx.opt.m2d && R.pcs) MODELOS.modelo2d.aplicar(R, ctx);
+    const projeto = this.resumo(R, ctx);
+    if (opcoes && opcoes.modelo2d && R.pcs) projeto.modelo2d = this.resumo2d(R, ctx);
+    return { ok: true, projeto };
+  },
+  // modelo de campo 2D do projeto R → JSON (unidades no nome de cada campo)
+  resumo2d(R, ctx) {
+    const m = MODELOS.modelo2d.calcular(R, ctx), num = (v, k = 6) => (isFinite(v) ? +(+v).toPrecision(k) : null);
+    if (!m) return null;
+    const uH = (v) => num(v * 1e6);
+    return {
+      geometria_estimada: m.geo.estimada,
+      entreferro_mm: m.lg > 0 ? num(m.lg * 1e3, 4) : null, entreferro_1d_mm: m.lgEmp > 0 ? num(m.lgEmp * 1e3, 4) : null,
+      L_com_entreferro_1d_uH: m.L11emp ? uH(m.L11emp) : null,
+      L_uH: m.L.map((r) => r.map(uH)),
+      Llk_uH: isFinite(m.Llk) ? uH(m.Llk) : null,
+      circuitos_T: (m.T || []).map((t) => ({ enrolamento: ctx.wind[t.j].name, Lm_uH: uH(t.Lm), Lsigma1_uH: uH(t.Lk1), Lsigma2_ref_uH: uH(t.Lk2) })),
+      Pcu_W: num(m.Pcu), Pcu_enrolamentos_W: m.Pw.map((v) => num(v)),
+    };
   },
 
   // magnético da API → projeto do motor { ci, mi, N, arr, wires } no contexto ctx (lança erro com
@@ -162,7 +202,9 @@ const MagAPI = {
       magnetico,
       viavel: R.ok, motivos: R.reasons.slice(), alertas: R.flags.slice(),
       nota: R.score !== undefined ? num(R.score, 4) : null,
-      Bpk_T: num(ce.Bpk, 4), dB_T: num(ce.dB, 4), entreferro_mm: ce.gap.ok ? num(ce.gap.lg * 1e3, 4) : null, AL_nH: num(ce.gap.AL, 4),
+      Bpk_T: num(ce.Bpk, 4), dB_T: num(ce.dB, 4), entreferro_mm: ce.gap.ok ? num(MODELOS.avaliador.entreferro(R) * 1e3, 4) : null, AL_nH: num(ce.gap.AL, 4),
+      modelo: R.v1d ? "2D" : "1D",
+      valores_1d: R.v1d ? { entreferro_mm: ce.gap.ok ? num(R.v1d.lg * 1e3, 4) : null, Pcu_W: num(R.v1d.Pcu), Ptot_W: num(R.v1d.Ptot), dT_C: num(R.v1d.dT, 4), Llk_uH: isFinite(R.v1d.Llk) ? num(R.v1d.Llk * 1e6) : null } : null,
       Pcu_W: num(R.Pcu), Pnucleo_W: num(R.Pcore), Ptot_W: num(R.Ptot), dT_C: num(R.dT, 4),
       Llk_uH: R.st && isFinite(R.Llk) ? num(R.Llk * 1e6) : null, Llk_pct: isFinite(R.LlkPct) ? num(R.LlkPct, 4) : null,
       ocupacao: R.st ? num(R.fill, 4) : null, volume_cm3: num(R.Vol / 1000, 4), area_placa_cm2: num(R.Afp / 100, 4),
@@ -190,7 +232,7 @@ if (typeof window !== "undefined" && window.addEventListener) {
     let r;
     try {
       if (m.magapi === "carregar") r = typeof carregaProjeto === "function" ? carregaProjeto({ ...(m.entradas || {}), magnetico: m.magnetico !== undefined ? m.magnetico : m.entradas && m.entradas.magnetico }, { base: DEF_STATE }) : { ok: false, erro: _t("tela ainda não carregada") };
-      else r = m.magapi === "catalogo" ? MagAPI.catalogo(m.entradas) : m.magapi === "avaliar" ? MagAPI.avaliar(m.entradas, m.magnetico) : await MagAPI.otimizar(m.entradas, m.opcoes || {});
+      else r = m.magapi === "catalogo" ? MagAPI.catalogo(m.entradas) : m.magapi === "avaliar" ? MagAPI.avaliar(m.entradas, m.magnetico, m.opcoes) : await MagAPI.otimizar(m.entradas, m.opcoes || {});
     }
     catch (err) { r = { ok: false, erro: String((err && err.message) || err) }; }
     (e.source || window).postMessage({ magapi_resposta: m.id === undefined ? null : m.id, ...r }, e.origin && e.origin !== "null" ? e.origin : "*");

@@ -2,3 +2,6 @@
 *.tmp
 ~$*
 __pycache__/
+# artigos e teses de referência (direitos autorais): só locais
+refs/
+ferramenta-de-modelagem-de-magneticos-main.zip

@@ -16,8 +16,10 @@ class Classificador {
     this.ordenar(R);
     return R;
   }
-  // maior nota primeiro; empate (ex.: só o peso de volume, vários projetos no mesmo núcleo) pela perda
-  ordenar(R) { return R.sort((a, b) => b.score - a.score || a.Ptot - b.Ptot); }
+  // maior nota primeiro; empate (ex.: só o peso de volume, vários projetos no mesmo núcleo) pela perda.
+  //  Os reavaliados pelo modelo 2D (R.v1d) vêm antes dos que só têm o 1D: os números dos dois
+  //  modelos não se comparam (o 2D costuma dar mais perda no cobre)
+  ordenar(R) { return R.sort((a, b) => (b.v1d ? 1 : 0) - (a.v1d ? 1 : 0) || b.score - a.score || a.Ptot - b.Ptot); }
   // pesos limitados a 0…1 e normalizados (Σ = 1); sem nenhum peso, todos iguais
   pesosNormalizados(w, hasL) {
     const v = {};
@@ -42,5 +44,16 @@ class Classificador {
       r.scoreParts = sp;
       r.score = 1 / (sp.P + sp.L + sp.M + sp.V + sp.A);
     });
+  }
+  // projetos a guardar de R (já ordenado pela nota): os max primeiros e, para nenhum núcleo × material
+  //  sumir por ter só notas baixas, os porPar melhores de cada par. Devolve uma máscara (1 = guardar)
+  guardados(R, max, porPar = 20) {
+    const m = new Uint8Array(R.length), cont = new Map();
+    R.forEach((r, i) => {
+      const k = r.core.n + "|" + r.mat.n, c = cont.get(k) || 0;
+      cont.set(k, c + 1);
+      if (i < max || c < porPar) m[i] = 1;
+    });
+    return m;
   }
 }
