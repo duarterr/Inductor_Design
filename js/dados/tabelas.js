@@ -23,6 +23,7 @@ class Tabelas {
     return Tabelas.ler(typeof TABELA_NUCLEOS !== "undefined" ? TABELA_NUCLEOS : "").map((r) => ({
       n: r[0], fam: r[1] || "", Ae: n(r[2]), le: n(r[3]), Ve: n(r[4]), MLT: n(r[5]),
       b: n(r[6]), h: n(r[7]), shape: /^rect/i.test(r[8] || "") ? "rect" : /^(oval|obl)/i.test(r[8] || "") ? "oval" : "round", Lx: n(r[9]), Ly: n(r[10]), Lz: n(r[11]), tA: n(r[12]), tB: n(r[13]), src: r[14] || "",
+      ...(n(r[16]) > 0 ? { geo: { fam: r[1] || "", ...Object.fromEntries(GEO_CHAVES.map((k, i) => [k, n(r[15 + i])]).filter(([, v]) => v > 0)) } } : {}),
     })).filter((c) => c.n && c.Ae > 0 && c.le > 0 && c.Ve > 0 && c.b > 0 && c.h > 0 && c.MLT > 0);
   }
   // banco de materiais (MATERIAIS, em materiais.js)
@@ -40,9 +41,6 @@ class Tabelas {
     };
     if (c && Tabelas.curvasValidas(c.pv)) {
       m.curvas = { tref: n(c.tref) || 100, pv: c.pv.map((p) => p.map(Number)), temp: (c.temp || []).map((p) => p.map(Number)) };
-      // medidas por temperatura (MagNet): [[T, pv], …]; quando há, o cálculo usa estas no lugar de pv + temp
-      const pvT = Array.isArray(c.pvT) ? c.pvT.filter((t) => Array.isArray(t) && Number.isFinite(+t[0]) && Tabelas.curvasValidas(t[1])) : [];
-      if (pvT.length) m.curvas.pvT = pvT.map((t) => [+t[0], t[1].map((p) => p.map(Number))]);
     }
     return m.n && (m.curvas || (m.P100 > 0 && m.a > 0 && m.bt > 0)) ? m : null;
   }
@@ -70,6 +68,35 @@ class Tabelas {
   static extras(k) {
     try { const v = localStorage.getItem(k); const a = v ? JSON.parse(v) : []; return Array.isArray(a) ? a : []; } catch (e) { return []; }
   }
+}
+
+// ---- geometria do núcleo (colunas C a cov de nucleos.js, ou geo de um núcleo acrescentado) ----
+// medidas, na ordem das colunas
+const GEO_CHAVES = ["C", "D", "E", "F", "F2", "G", "A", "B", "Sv", "St", "cov"];
+// famílias cuja janela e perna central o modelo em camadas sabe montar
+const GEOMETRIA_FAMILIAS = ["E", "EFD", "ETD", "PQ", "RM", "ATQ"];
+// geometria completa (mm, mm²): St, Sv e cov que faltarem saem das fórmulas do cabeçalho de nucleos.js
+//  (contorno retangular A × C). null se a família não é conhecida ou falta medida da janela ou da perna
+function completarGeometria(g0) {
+  const fam = g0 && g0.fam;
+  if (!GEOMETRIA_FAMILIAS.includes(fam)) return null;
+  const n = (v) => (v === "" || v === null || v === undefined || !isFinite(+v) || +v <= 0 ? null : +v);
+  const g = { fam };
+  GEO_CHAVES.forEach((k) => (g[k] = n(g0[k])));
+  const aberta = fam === "PQ" || fam === "RM" || fam === "ATQ";
+  if (!(g.D && g.E && g.F && g.E > g.F)) return null;
+  if (fam !== "RM" && fam !== "ATQ" && !g.C) return null;
+  if (aberta && !g.G) return null;
+  if (fam === "EFD" && !g.F2) return null;
+  if (g.A && g.C && !g.St) g.St = g.A * g.C;
+  if (g.A && g.B && g.C && !g.Sv) g.Sv = 2 * 2 * g.B * (g.A + g.C) - 2 * (aberta ? g.G : g.E) * 2 * g.D;
+  if (!g.cov) g.cov = aberta ? 1 - (2 * Math.asin(Math.min(1, g.G / g.E))) / Math.PI : g.C ? (2 * g.C) / (2 * (g.F + g.C) + Math.PI * (g.E - g.F)) : null;
+  return g;
+}
+// geometria de um núcleo (informada = núcleo acrescentado na aba Tabelas); null se não tem
+function geometriaNucleo(core) {
+  const g = core && core.geo && completarGeometria(core.geo);
+  return g ? { ...g, informada: !!core.user } : null;
 }
 
 // bancos de dados usados por todo o programa

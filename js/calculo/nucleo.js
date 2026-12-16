@@ -23,4 +23,9 @@ class AvaliadorNucleo {
       : MODELOS.entreferro.calcular(core, mat, N1, L);
     return { Bpk, dB, Pv, Pcore, gap, lossModel };
   }
+  // perda no núcleo (W) com o ponto ce de avaliar, à temperatura T (°C)
+  perdaEm(core, mat, ce, ctx, T) {
+    const m = ctx.mag, PN = MODELOS.perdasNucleo;
+    return PN.total(core, PN.volumetrica(mat, ce.dB, ctx.op.f, m.D1, m.D2, ce.Bpk, T, m.mode));
+  }
 }

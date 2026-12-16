@@ -191,7 +191,9 @@ function mostraAWGs(r) {
 function field(label, input, unit, tip) {
   // caixa numérica sem unidade ganha a coluna de unidade vazia, para ficar alinhada com as demais
   const comUn = unit || (input.tagName === "INPUT" && input.type === "number");
-  return h("label", { class: "fld", title: tip || "" }, h("span", { class: "fl" }, label), input, comUn ? h("span", { class: "un" }, unit || "") : null);
+  // rótulo com "/" pode quebrar depois da barra (espaço de largura zero), em vez de no meio da palavra
+  const rot = typeof label === "string" ? label.replace(/\//g, "/\u200b") : label;
+  return h("label", { class: "fld", title: tip || "" }, h("span", { class: "fl" }, rot), input, comUn ? h("span", { class: "un" }, unit || "") : null);
 }
 // caixa de marcar ligada a obj[key] (verdadeiro/falso)
 function chk(obj, key, label, on) {
@@ -225,8 +227,7 @@ const todosNenhum = (todos, nenhum) => [
 // desenha a coluna de entradas inteira a partir do estado S (chamado quando algo estrutural muda,
 // como acrescentar ou remover um enrolamento)
 function renderInputs() {
-  // projetos e estado salvos antes de opt.modelo trazem opt.m2d (true/false)
-  S.opt.modelo = modeloBusca(S.opt); delete S.opt.m2d;
+  S.opt.modelo = modeloBusca(S.opt);
   const box = $("#inputs");
   box.innerHTML = "";
   const soUm = S.wind.length < 2;
@@ -236,9 +237,7 @@ function renderInputs() {
     h("div", { class: "g2" },
       field("fs", num(S.op, "f", { on: updWave }), "kHz"),
       field(_t("L (enr. 1)"), num(S.op, "L"), "µH", S.op.fluxo === "tensao" ? _t("Indutância magnetizante vista do enrolamento 1. 0 = núcleo sem entreferro.") : _t("Indutância magnetizante vista do enrolamento 1")),
-      field(_t("T cobre"), num(S.op, "T", { on: updWave }), "°C"),
-      field(_t("T núcleo"), num(S.op, "Tcore", { on: updWave }), "°C", _t("Temperatura do núcleo usada nas perdas (separada da do cobre); só corrige materiais com curva Pv×T de datasheet.")),
-      field(_t("T ambiente"), num(S.op, "Tamb"), "°C", _t("Ar em volta do componente, para a rede térmica do modelo 2D (convecção natural e radiação). O ΔT é contado a partir dela.")),
+      field(_t("T ambiente"), num(S.op, "Tamb"), "°C", _t("Ar em volta do componente: a única temperatura de entrada. A do cobre e a do núcleo, que mudam as perdas, saem por iteração em cada projeto (perdas → ΔT → perdas), e o ΔT é contado a partir dela.")),
       field(_t("Harmônicos"), num(S.op, "NH", { step: 1 }), "nº"),
       field(_t("Fluxo"), sel(S.op, "fluxo", { corrente: _t("pela corrente"), tensao: _t("pela tensão") }, renderInputs), "",
         _t("Fluxo no núcleo. Pela corrente do enr. 1: indutor, flyback, indutor ressonante (B = L·i/(N·Ae)). Pela tensão do enr. 1: transformador — forward, ponte, LLC, DAB, push-pull (ΔB = volts·segundo/(N·Ae)).")),
@@ -256,7 +255,7 @@ function renderInputs() {
         offIf(h("label", { class: "inl" }, _t("Espiras")), soUm, ""), offIf(h("span", { class: "wc" }, num(w, "N")), soUm, _t("Com um enrolamento só, o cálculo acha as espiras (este valor é ignorado).")),
         h("span", { class: "wdir" },
           h("label", { class: "inl", title: _t("Pino de início (ponto) — opcional") }, _t("pinos "), h("input", { type: "text", class: "pin", value: w.pIni || "", placeholder: _t("início"), oninput: (e) => (w.pIni = e.target.value.trim()), onchange: () => S.cur && renderDetail() })),
-          h("label", { class: "inl", title: _t("Pino de fim — opcional") }, "→ ", h("input", { type: "text", class: "pin", value: w.pFim || "", placeholder: "fim", oninput: (e) => (w.pFim = e.target.value.trim()), onchange: () => S.cur && renderDetail() }))),
+          h("label", { class: "inl", title: _t("Pino de fim — opcional") }, "→ ", h("input", { type: "text", class: "pin", value: w.pFim || "", placeholder: _t("fim"), oninput: (e) => (w.pFim = e.target.value.trim()), onchange: () => S.cur && renderDetail() }))),
         h("label", { class: "inl" }, "Ipk"), h("span", { class: "wc" }, num(w, "ipk", { on: updWave }), h("span", { class: "inl" }, "A")),
         h("label", { class: "inl" }, "Irms"), h("span", { class: "wc" }, num(w, "irms", { on: updWave }), h("span", { class: "inl" }, "A")),
         h("span", { class: "wdir" }, h("label", { class: "inl" }, _t("Forma")), Object.assign(sel(w, "forma", FORMAS_CORRENTE, updWave), { className: "wforma" }))),
@@ -330,8 +329,8 @@ function renderInputs() {
       offIf(field(_t("Tol. N principais"), num(S.opt, "tolS"), "%", _t("Desvio máximo da relação de espiras N1/N dos enrolamentos principais (de potência: 10% ou mais dos ampère-espiras do 1º)")), soUm, SO_UM),
       offIf(field(_t("Tol. N auxiliares"), num(S.opt, "tolA"), "%", _t("Desvio máximo da relação de espiras N1/N dos enrolamentos auxiliares (menos de 10% dos ampère-espiras do 1º, como alimentação e sensoriamento). Com poucas espiras, o arredondamento pede mais folga.")), soUm, SO_UM),
       field(_t("Candidatos/enr."), num(S.opt, "K", { step: 1 }), "", _t("Fios mantidos por enrolamento após a poda de Pareto (perda × altura)")),
-      field(_t("Modelo"), sel(S.opt, "modelo", { "1d": _t("Somente 1D"), "1d2d": _t("1D + refino 2D"), "2d": _t("Somente 2D (lento)") }, () => { autosave(); renderInputs(); }), "", _t("Somente 1D: perdas, ΔT, dispersão e entreferro pelos modelos 1D (rápido). 1D + refino 2D: a busca usa o 1D e os melhores (Projetos no 2D) são reavaliados com o modelo de campo 2D e a rede térmica e reordenados por eles. Somente 2D: todos os projetos guardados da busca são reavaliados com o 2D (0,05 a 0,2 s cada; milhares de projetos levam minutos).")),
-      offIf(field(_t("Projetos no 2D"), num(S.opt, "n2d", { step: 10 }), "", _t("Quantos dos melhores projetos da busca são reavaliados com o modelo de campo 2D (Fr e perdas no cobre, dispersão, entreferro e temperatura) e reordenados por ele. A busca usa o Modelo de Fr 1D (Construção); cada projeto no 2D leva de 0,05 a 0,2 s.")), S.opt.modelo !== "1d2d", _t("Só no modelo “1D + refino 2D”"))),
+      field(_t("Modelo"), sel(S.opt, "modelo", { "1d": _t("Somente 1D"), "1d2d": _t("1D + refino 2D"), "2d": _t("Somente 2D") }, () => { autosave(); renderInputs(); }), "", _t("Somente 1D: perdas, ΔT, dispersão e entreferro pelos modelos 1D (rápido). 1D + refino 2D: a busca usa o 1D e os melhores (Projetos no 2D) são reavaliados com o modelo de campo 2D e a rede térmica e reordenados por eles. Somente 2D: a própria busca calcula cada combinação com o 2D e a rede térmica (muito mais lenta: minutos).")),
+      offIf(field(_t("Projetos no 2D"), num(S.opt, "n2d", { step: 10 }), "", _t("Lote de projetos reavaliados com o modelo de campo 2D (Fr e perdas no cobre, dispersão, entreferro e temperatura) e reordenados por ele: primeiro os melhores da busca; depois, lote a lote, enquanto algum projeto só com o 1D tiver nota maior que o melhor do 2D (o 1D costuma dar menos perda, por não contar o espraiamento do entreferro). Assim o escolhido é o melhor também no 2D. 0 = desliga.")), S.opt.modelo !== "1d2d", _t("Só no modelo “1D + refino 2D”"))),
     h("div", { class: "sub" }, _t("Arranjos")),
     chk(S.opt, "ligExt", _t("Incluir arranjos ligados nos pinos do carretel (P/2*, P‖2)"), () => { autosave(); renderInputs(); }),
     h("div", { class: "chips" }, ...autoL.map((a) => h("label", { class: "chip" + (S.arrOff[a.label] ? "" : " on") },
@@ -493,7 +492,7 @@ async function runOpt() {
     const dt = (performance.now() - t0) / 1000;
     const nv = nTodos - (ref ? ref.fora : 0);
     status(_t("{0} projetos viáveis{1} ({2} combinações núcleo × espiras × arranjo) em {3} s.", [nv, nTodos > nGuard ? _t(" (guardados {0}: os de maior nota, os melhores de cada núcleo × material e a fronteira de Pareto)", [S.res.length]) : "", r.groups, fx(dt, 1)])
-      + (ref ? " " + (todos2d ? _t("Todos os {0} reavaliados com o modelo 2D{1}.", [ref.n + ref.fora, ref.fora ? _t("; {0} deixaram de atender os limites e saíram", [ref.fora]) : ""]) : _t("Os {0} primeiros reavaliados com o modelo 2D{1}.", [ref.n + ref.fora, ref.fora ? _t("; {0} deixaram de atender os limites e saíram", [ref.fora]) : ""])) : ""), null);
+      + (todos2d ? " " + _t("Todas as combinações calculadas com o modelo 2D.") : ref ? " " + _t("Os {0} primeiros reavaliados com o modelo 2D{1}.", [ref.n + ref.fora, ref.fora ? _t("; {0} deixaram de atender os limites e saíram", [ref.fora]) : ""]) + (ref.teto ? " " + _t("O refino parou no teto de {0} projetos: abaixo deles pode haver projetos só com o 1D de nota maior.", [ref.n + ref.fora]) : "") : ""), null);
     if (!S.res.length && r.near && r.near.length) {
       S.res = MODELOS.classificador.classificar(r.near, ctx, true).sort((a, b) => a.dT - b.dT).slice(0, 60);
       S.nearMode = true;
@@ -513,12 +512,34 @@ async function runOpt() {
     btn.classList.remove("cancel");
   }
 }
-// pesos mudados: refaz a nota e a ordem dos resultados já calculados, sem recalcular
-function reclassificar() {
+// pesos mudados: refaz a nota e a ordem dos resultados já calculados, sem refazer a busca. Com o
+//  refino 2D, faz o mesmo que o Calcular: volta todos aos valores 1D, ordena com os pesos novos e
+//  reavalia com o 2D os n2d primeiros (o campo 2D de cada projeto fica guardado: só os novos custam).
+//  Sem isso, os reavaliados com os pesos antigos ficavam na frente (a ordem põe os do 2D primeiro)
+//  e o melhor com os pesos novos podia nem aparecer no topo
+let reclassRodando = false, reclassPendente = false;
+async function reclassificar() {
   autosave();
+  if (optRunning) return;
+  if (reclassRodando) { reclassPendente = true; return; }
+  reclassRodando = true;
+  try { do { reclassPendente = false; await reclassificarUma(); } while (reclassPendente); }
+  finally { reclassRodando = false; }
+}
+async function reclassificarUma() {
   if (!S.res.length || !S.ctx) return;
-  MODELOS.classificador.pontuar(S.res, S.weights);
-  if (!S.nearMode) { MODELOS.classificador.ordenar(S.res); S.cur = S.res[0]; }
+  const C = MODELOS.classificador, ctx = S.ctx;
+  ctx.weights = clone(S.weights);
+  if (S.nearMode) { C.pontuar(S.res, ctx.weights); renderResults(); renderDetail(); return; }
+  const K = ctx.opt.m2d && ctx.opt.modelo !== "2d" ? Math.min(ctx.opt.n2d || 0, S.res.length) : 0;
+  if (K > 0) S.res.forEach((r) => r.v1d && MODELOS.modelo2d.desfazer(r, ctx));
+  C.pontuar(S.res, ctx.weights); C.ordenar(S.res);
+  if (K > 0) {
+    const st = $("#status").textContent;
+    const ref = await MODELOS.modelo2d.refinar(S.res, ctx, K, (i, n) => status(_t("Refinando com o modelo 2D… {0} de {1}", [i, n]), i / n));
+    status(st + (ref.fora ? " " + _t("Com os pesos novos, {0} dos reavaliados com o modelo 2D deixaram de atender os limites e saíram.", [ref.fora]) : ""), null);
+  }
+  S.cur = S.res[0];
   renderResults(); renderDetail();
 }
 // texto da barra de status e, opcionalmente, a fração da barra de progresso (0 a 1)
@@ -679,7 +700,7 @@ function linhasProjeto() {
     [_t("Fios"), (r) => r.d.wires.map((w) => w.label).join(" · ")],
     ["Bpk", (r) => `${fx(r.ce.Bpk, 3)} T`], [_t("Entreferro"), (r) => `${fx(MODELOS.avaliador.entreferro(r) * 1e3, 2)} mm`],
     [_t("Perda no cobre"), (r) => `${fx(r.Pcu, 2)} W`], [_t("Perda no núcleo"), (r) => `${fx(r.Pcore, 2)} W`],
-    [_t("Perda total"), (r) => `${fx(r.Ptot, 2)} W`], [_t("Elevação de temperatura"), (r) => `${fx(r.dT, 0)} °C`],
+    [_t("Perda total"), (r) => `${fx(r.Ptot, 2)} W`], [_t("Elevação de temperatura"), (r) => _t("{0} °C (opera a {1} °C)", [fx(r.dT, 0), fx(S.ctx.op.Tamb + r.dT, 0)])],
     [_t("Dispersão"), fmtLlk], [_t("Ocupação da janela"), (r) => `${fx(r.fill * 100, 0)}%`],
     [_t("Área na placa"), (r) => `${fx(r.Afp / 100, 1)} cm²`], [_t("Dificuldade de fabricação"), (r) => fx(r.manuf, 2)],
     [_t("Nota"), (r) => fx(r.score, 3)],
@@ -1000,7 +1021,7 @@ function desenhaDetalhe() {
     const mmfTit = W.length > 1 ? [_t("Perfil de MMF na comutação"), _t(" — F(x)/(N1·I1); a área sob F² é a dispersão")] : [_t("Perfil de MMF"), _t(" — F(x)/(N1·I1); onde |F| é maior, maior a perda por proximidade")];
     grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, mmfTit[0]), h("span", { class: "muted" }, mmfTit[1])), h("div", { class: "mmfbox" }), windTable(R), coreTable(R)));
     grid.append(h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, _t("Ocupação na placa")), h("span", { class: "muted" }, _t(" — contorno do componente montado (núcleo + carretel), sem os pinos"))), h("div", { class: "fpbox imgc" })));
-    grid.append(h("div", { class: "card full" }, h("div", { class: "ch" }, h("b", {}, _t("Modelo de campo 2D")), h("span", { class: "muted" }, _t(" — entreferro, indutâncias e perdas no cobre com o campo 2D na janela"))), h("div", { class: "m2dbox" }, h("p", { class: "muted" }, _t("calculando…")))));
+    grid.append(h("div", { class: "card full" }, h("div", { class: "ch" }, h("b", {}, _t("Modelo em camadas"))), h("div", { class: "m2dbox" }, h("p", { class: "muted" }, _t("calculando…")))));
   }
   box.append(grid);
   const mb = grid.querySelector(".mmfbox");
@@ -1011,10 +1032,11 @@ function desenhaDetalhe() {
   if (R.pcs) box.append(cardDesenhos(R.core), sheet(R));
   // modelo 2D: dezenas a centenas de ms; preenche depois de desenhar (fica guardado em R.m2d)
   const m2 = grid.querySelector(".m2dbox");
-  if (m2) setTimeout(() => { if (S.cur === R && m2.isConnected) { m2.innerHTML = ""; m2.append(...modelo2dCard(R)); } }, 0);
+  if (m2) setTimeout(() => { if (S.cur === R && m2.isConnected) { m2.innerHTML = ""; m2.append(...modelo2dCard(R));
+    const ch = m2.closest(".card") && m2.closest(".card").querySelector(".ch"); if (ch && modelo2dCard.nota) { ch.title = modelo2dCard.nota; ch.classList.add("dica2d"); } } }, 0);
 }
 // card do modelo de campo 2D (modelo2d.js) do projeto R: compara com os modelos 1D da varredura.
-//  Seções: entreferro, matriz de indutâncias e circuitos T, perdas no cobre e temperaturas, cada uma com
+//  Seções: entreferro, matriz de indutâncias e circuitos Γ, capacitâncias, perdas no cobre e temperaturas, cada uma com
 //  uma linha de ajuda que diz o que é cada número
 function modelo2dCard(R) {
   const ctx = S.ctx, W = ctx.wind, N = R.d.N;
@@ -1025,13 +1047,19 @@ function modelo2dCard(R) {
   const uH = (v) => fx(v * 1e6, 2), pct = (a, b) => (b > 0 ? (a / b - 1) * 100 : NaN);
   // diferença do valor 1D em relação ao 2D, com sinal
   const d1 = (a, b) => { const v = pct(a, b); return isFinite(v) ? `${v >= 0 ? "+" : ""}${fx(v, 0)}%` : "—"; };
-  // linha rótulo / valor, com ajuda opcional embaixo do rótulo
-  const kv = (rows) => h("table", { class: "mt kv2 m2kv" }, h("tbody", {}, rows.map(([a, b, aj]) => h("tr", {}, h("td", {}, a, aj ? h("div", { class: "aj" }, aj) : null), h("td", { class: "mono" }, b)))));
-  const sec = (tit, sub, ...cont) => h("div", { class: "m2s" }, h("h4", {}, tit, sub ? h("span", { class: "muted" }, " — " + sub) : null), ...cont.filter(Boolean));
+  // linha rótulo / valor; a explicação (aj) fica no tooltip da linha
+  const kv = (rows) => h("table", { class: "mt kv2 m2kv" }, h("tbody", {}, rows.map(([a, b, aj]) => h("tr", aj ? { title: aj } : {}, h("td", aj ? { class: "dica2d" } : {}, a), h("td", { class: "mono" }, b)))));
+  // seção; os parágrafos de explicação (p.aj) saem do corpo e vão para o tooltip do título
+  const sec = (tit, sub, ...cont) => {
+    cont = cont.filter(Boolean);
+    const aj = cont.filter((c) => c.tagName === "P" && c.classList.contains("aj")).map((c) => c.textContent);
+    return h("div", { class: "m2s" }, h("h4", aj.length ? { title: aj.join("\n\n"), class: "dica2d" } : {}, tit, sub ? h("span", { class: "muted" }, " — " + sub) : null),
+      ...cont.filter((c) => !(c.tagName === "P" && c.classList.contains("aj"))));
+  };
   const col1 = [], col2 = [];
 
   // ---- entreferro e indutância própria
-  const r1 = [[_t("Geometria da janela"), m.geo.estimada ? _t("estimada pelo carretel ({0} fora da tabela de geometria)", [R.core.n]) : _t("núcleo {0} (medidas IEC do datasheet)", [R.core.n]), _t("medidas usadas para montar a janela no campo 2D")]];
+  const r1 = [[_t("Geometria da janela"), m.geo.estimada ? _t("estimada pelo carretel ({0} sem as medidas de geometria)", [R.core.n]) : _t("núcleo {0} (medidas do datasheet)", [R.core.n]), _t("medidas usadas para montar a janela no campo 2D")]];
   if (m.lg > 0) {
     r1.push([_t("Entreferro (2D)"), fx(m.lg * 1e3, 3) + " mm", _t("comprimento que dá L = {0} µH no campo 2D; é o que vai na folha de enrolamento", [fx(ctx.op.L * 1e6, 1)])]);
     r1.push([_t("Entreferro (1D)"), _t("{0} mm ({1})", [fx(m.lgEmp * 1e3, 3), d1(m.lgEmp, m.lg)]), _t("fórmula com espraiamento usada na busca")]);
@@ -1054,28 +1082,37 @@ function modelo2dCard(R) {
     col2.push(sec(_t("Matriz de indutâncias"), _t("campo 2D com o entreferro 2D"), mat,
       h("p", { class: "aj" }, _t("Diagonal: indutância própria L de cada enrolamento, com os outros em aberto. Fora da diagonal: indutância mútua M entre os dois e coeficiente de acoplamento k = M/√(Li·Lj); 1 − k mede a fração do fluxo que não enlaça o outro enrolamento.")),
       r2.length ? kv(r2) : null));
-    // ---- circuitos T referidos ao 1º enrolamento
-    (m.T || []).forEach((t) => {
-      const wj = W[t.j], n = N[0] / N[t.j];
-      col2.push(sec(_t("Circuito T {0}–{1} (referido a {0})", [W[0].name, wj.name]), null,
-        h("div", { class: "imgc", html: circuitoTSVG(W[0].name, wj.name, t, N[0], N[t.j]) }),
+    // ---- circuitos Γ referidos ao 1º enrolamento
+    (m.G || []).forEach((t) => {
+      const wj = W[t.j];
+      col2.push(sec(_t("Circuito Γ {0}–{1} (referido a {0})", [W[0].name, wj.name]), null,
+        h("p", { class: "aj" }, _t("Circuito Γ (cantiléver): toda a dispersão no lado de {0}. Reproduz as três indutâncias medidas (L{0}, L{1} e M) sem escolher como dividir a dispersão entre os lados, o que no circuito T com a relação de espiras pode dar valores negativos.", [W[0].name, wj.name])),
+        h("div", { class: "imgc", html: circuitoGSVG(W[0].name, wj.name, t) }),
         kv([
-          [_t("Lm"), uH(t.Lm) + " µH", _t("magnetização vista de {0}: n·M, com n = N{0}/N{1} = {2}", [W[0].name, wj.name, fx(n, 3)])],
-          [_t("Lσ{0}", [W[0].name]), uH(t.Lk1) + " µH", _t("dispersão do lado de {0}: L{0} − Lm", [W[0].name])],
-          [_t("Lσ{0}'", [wj.name]), uH(t.Lk2) + " µH", _t("dispersão do lado de {0}, referida a {1}: n²·L{0} − Lm", [wj.name, W[0].name])],
-          [_t("Lcc ({0} em curto)", [wj.name]), uH(t.Lsc) + " µH", _t("o que se mede em {0} com só {1} em curto: L{0} − M²/L{1}", [W[0].name, wj.name])],
+          [_t("Lσ"), uH(t.Ls) + " µH", _t("dispersão: o que se mede em {0} com {1} em curto (L{0} − M²/L{1})", [W[0].name, wj.name])],
+          [_t("Lm'"), uH(t.Lm) + " µH", _t("magnetização: M²/L{0}; Lσ + Lm' = L{1}", [wj.name, W[0].name])],
+          [_t("a"), _t("{0} (espiras: {1})", [fx(t.a, 4), fx(t.n, 4)]), _t("relação do transformador ideal, M/L{0}; difere da de espiras pelo fluxo de {0} que não enlaça {1}", [wj.name, W[0].name])],
         ])));
     });
-    // dispersão negativa num dos circuitos: uma nota só, depois de todos
-    const neg = (m.T || []).find((t) => t.Lk1 < 0 || t.Lk2 < 0);
-    if (neg) col2.push(h("p", { class: "aj" }, _t("Dispersão negativa: a divisão entre Lσ{0} e Lσ{1}' depende da relação n escolhida (aqui a de espiras) e sai negativa quando um enrolamento enlaça mais fluxo por espira que o outro (camadas mais externas, ou espiras muito diferentes). Não é erro; o que se mede é a dispersão em curto (Lcc), que é sempre positiva.", [W[0].name, W[neg.j].name])));
+  }
+
+  // ---- capacitâncias
+  const cp = m.cap;
+  if (cp) {
+    const pF = (c) => (isFinite(c) ? fx(c * 1e12, 1) + " pF" : "—");
+    const r5 = W.map((w, i) => [_t("C própria de {0}", [w.name]), pF(cp.C[i]), W.length > 1 ? _t("vista nos terminais de {0}, com os outros enrolamentos em curto ligados ao início dele", [w.name]) : _t("vista nos terminais, com o núcleo flutuante")]);
+    for (let i = 0; i < W.length; i++) for (let j = i + 1; j < W.length; j++)
+      r5.push([_t("C entre {0} e {1}", [W[i].name, W[j].name]), cp.Cij[i][j] > 1e-16 ? pF(cp.Cij[i][j]) : _t("— (sem camadas vizinhas)"), _t("cada enrolamento em curto, como um nó: a capacitância de isolação entre os dois")]);
+    if (W.length > 1) r5.push([_t("C equivalente vista de {0}", [W[0].name]), pF(cp.Ceq), _t("em operação: todos com a mesma tensão por espira e os inícios no mesmo potencial")]);
+    col1.push(sec(_t("Capacitâncias"), _t("energia elétrica entre camadas"), kv(r5),
+      h("p", { class: "aj" }, _t("Ewald (2026, cap. 5): energia nas camadas isolantes entre camadas de condutores vizinhas e entre a primeira e a última camada e o núcleo, que fica flutuante. Linhas de campo horizontais pelo esmalte, pelo ar e pela fita; potencial crescendo ao longo das espiras de cada camada, em zigue-zague. Supõe-se que todas as bobinas são enroladas no mesmo sentido, cada porção começando pela mesma aba do carretel; o sentido muda a capacitância. Permissividade 3,2 em toda isolação. Não entram a energia entre espiras da mesma camada nem a dos fios de ligação."))));
   }
 
   // ---- perdas no cobre
   const tp = h("table", { class: "mt m2tab" }, h("thead", {}, h("tr", {}, h("th", {}, _t("Enrolamento")), h("th", {}, _t("2D (W)")), h("th", {}, _t("1D (W)")), h("th", {}, _t("1D vs 2D")))),
     h("tbody", {}, [...W.map((w, i) => h("tr", {}, h("td", {}, w.name + (m.folha[i] ? _t(" (folha: fica o 1D)") : "")), h("td", { class: "mono" }, fx(m.Pw[i], 3)), h("td", { class: "mono" }, fx(v1.Pw[i], 3)), h("td", { class: "mono" }, d1(v1.Pw[i], m.Pw[i])))),
       h("tr", { class: "tot" }, h("td", {}, _t("Total")), h("td", { class: "mono" }, fx(m.Pcu, 3)), h("td", { class: "mono" }, fx(v1.Pcu, 3)), h("td", { class: "mono" }, d1(v1.Pcu, m.Pcu)))]));
-  col1.push(sec(_t("Perdas no cobre"), null, tp, h("p", { class: "aj" }, _t("2D: efeito pelicular de Bessel e proximidade pelo campo 2D médio em cada condutor (no litz, também o campo do próprio feixe). 1D: o Modelo de Fr da busca (Construção). A última coluna diz quanto o 1D difere do 2D."))));
+  col1.push(sec(_t("Perdas no cobre"), null, tp, h("p", { class: "aj" }, _t("2D: efeito pelicular de Bessel e proximidade pelo campo médio quadrático de cada camada (no litz, também o campo do próprio feixe), com a resistividade na temperatura da camada. 1D: o Modelo de Fr da busca (Construção), na temperatura do 1D. A última coluna diz quanto o 1D difere do 2D."))));
 
   // ---- temperaturas pela rede térmica
   const t = m.term;
@@ -1084,37 +1121,39 @@ function modelo2dCard(R) {
     const r4 = [
       [_t("Temperatura máxima"), _t("{0} °C em {1}", [fx(t.Tmax, 1), nome(t.imax)]) + (t.ok ? "" : _t(" · não convergiu")), _t("nó mais quente da rede")],
       [_t("Elevação ΔT"), _t("{0} °C (1D: {1} °C)", [fx(t.dT, 1), fx(v1.dT, 1)]), _t("sobre o ambiente de {0} °C; o 1D é Rth(Ve)·Ptot", [fx(t.Tamb, 0)])],
+      [_t("Perda no núcleo"), _t("{0} W a {1} °C (1D: {2} W a {3} °C)", [fx(m.Pcore, 3), fx(m.Tnuc, 0), fx(v1.Pcore, 3), fx(v1.T, 0)]), _t("equilíbrio eletrotérmico em {0} iterações", [m.iterTerm])],
     ];
     if (t.nucEstimado) r4.push([_t("Superfícies do núcleo"), _t("estimadas pelo Ve"), _t("núcleo fora da tabela de geometria")]);
     const linhas = t.T.map((T, i) => h("tr", { class: i === t.imax ? "quente" : "" }, h("td", {}, nome(i)), h("td", { class: "mono" }, fx(t.Q[i], 3)), h("td", { class: "mono" }, fx(T, 1)), h("td", { class: "mono" }, fx(T - t.Tamb, 1))));
     const tt = h("table", { class: "mt m2tab" }, h("thead", {}, h("tr", {}, h("th", {}, _t("Nó")), h("th", {}, _t("Perda (W)")), h("th", {}, "T (°C)"), h("th", {}, "ΔT (°C)"))), h("tbody", {}, linhas));
     col1.push(sec(_t("Temperaturas"), _t("rede térmica"), kv(r4), tt,
-      h("p", { class: "aj" }, _t("Rede de Ewald (2026) como no framework de J. R. Neusser: um nó para o corpo do núcleo, um para a perna central e um por camada, cada um com a sua perda (a do núcleo dividida pelo volume). Condução entre camadas e pelo carretel; convecção natural e radiação nas superfícies. As perdas usam T cobre e T núcleo das entradas, sem realimentar a temperatura calculada. Ver Ajuda > Modelos e premissas."))));
+      h("p", { class: "aj" }, _t("Rede de resistências térmicas de Ewald (2026): um nó para o corpo do núcleo, um para a perna central e um por camada, cada um com a sua perda (a do núcleo dividida pelo volume). Condução entre camadas e pelo carretel; convecção natural e radiação nas superfícies. Perdas no cobre e no núcleo recalculadas nas temperaturas da rede até o equilíbrio. Ver Ajuda > Modelos e premissas."))));
   }
-  const nota = h("p", { class: "muted small" }, _t("Campo de Roth na janela com o entreferro como folha de corrente (Neusser et al., 2026), composto em trechos retos e curvos dentro e fora da janela (Schlesinger et al., 2023). Entre parênteses e na coluna 1D, os modelos 1D da busca; o 2D usa o entreferro que ele próprio calcula."));
-  return [col2.length ? h("div", { class: "m2g" }, h("div", {}, ...col1), h("div", {}, ...col2)) : h("div", {}, ...col1), nota];
+  // nota geral: vai para o tooltip do cabeçalho do card (renderDetail)
+  modelo2dCard.nota = (_t("Modelo em camadas de Ewald (2026): campo da janela por série de cossenos em cada camada, com o entreferro como folha de corrente, composto em trechos retos e curvos dentro e fora da janela (Schlesinger et al., 2023). Entre parênteses e na coluna 1D, os modelos 1D da busca; o 2D usa o entreferro que ele próprio calcula."));
+  return [col2.length ? h("div", { class: "m2g" }, h("div", {}, ...col1), h("div", {}, ...col2)) : h("div", {}, ...col1)];
 }
-// circuito T referido ao 1º enrolamento: Lσ1 em série, Lm em derivação, Lσ2' em série e transformador ideal n:1
-function circuitoTSVG(n1, n2, t, N1, N2) {
+// circuito Γ referido ao 1º enrolamento: Lσ em série, Lm' em derivação e transformador ideal a:1
+function circuitoGSVG(n1, n2, t) {
   const v = (x) => fx(x * 1e6, 2) + " µH", e = esc;
-  const caixa = (x, y, w, hh, neg) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="2" fill="${neg ? "#fbe3e1" : "#e6edf7"}" stroke="currentColor" stroke-width="1.3"/>`;
-  const yT = 34, yB = 124;
-  let s = `<svg class="tcirc" viewBox="0 0 560 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, sans-serif" font-size="12"><g stroke="currentColor" stroke-width="1.3" fill="none">`;
-  s += `<path d="M24 ${yT}H70M150 ${yT}H250M330 ${yT}H392V${yT + 14}M24 ${yB}H392V${yB - 14}M200 ${yT}V58M200 98V${yB}M428 ${yT + 14}V${yT}H492M428 ${yB - 14}V${yB}H492"/>`;
-  s += `<path d="M406 ${yT + 12}V${yB - 12}M414 ${yT + 12}V${yB - 12}"/></g>`;
-  s += caixa(70, yT - 8, 80, 16, t.Lk1 < 0) + caixa(250, yT - 8, 80, 16, t.Lk2 < 0) + caixa(192, 58, 16, 40, false);
-  // enrolamentos do transformador ideal
-  const bob = (x, dir) => { let p = ""; for (let k = 0; k < 4; k++) { const yc = yT + 14 + 9.5 + 19 * k; p += `M${x} ${yc - 9.5}a9.5 9.5 0 0 ${dir} 0 19`; } return `<path d="${p}" fill="none" stroke="currentColor" stroke-width="1.3"/>`; };
-  s += bob(392, 1) + bob(428, 0);
-  s += `<circle cx="384" cy="${yT + 20}" r="2.6" fill="currentColor"/><circle cx="436" cy="${yT + 20}" r="2.6" fill="currentColor"/>`;
-  [[24, yT], [24, yB], [492, yT], [492, yB]].forEach(([x, y]) => (s += `<circle cx="${x}" cy="${y}" r="3.4" fill="#fff" stroke="currentColor" stroke-width="1.3"/>`));
+  const caixa = (x, y, w, hh) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="2" fill="#e6edf7" stroke="currentColor" stroke-width="1.3"/>`;
+  const yT = 34, yB = 124, xm = 250;
+  let s = `<svg class="tcirc" viewBox="0 0 500 150" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, sans-serif" font-size="12"><g stroke="currentColor" stroke-width="1.3" fill="none">`;
+  s += `<path d="M24 ${yT}H80M180 ${yT}H332V${yT + 14}M24 ${yB}H332V${yB - 14}M${xm} ${yT}V58M${xm} 98V${yB}M368 ${yT + 14}V${yT}H432M368 ${yB - 14}V${yB}H432"/>`;
+  s += `<path d="M346 ${yT + 12}V${yB - 12}M354 ${yT + 12}V${yB - 12}"/></g>`;
+  s += caixa(80, yT - 8, 100, 16) + caixa(xm - 8, 58, 16, 40);
+  // enrolamentos do transformador ideal: 4 espiras entre os terminais (yT + 14 a yB − 14)
+  const dd = (yB - yT - 28) / 4;
+  const bob = (x, dir) => { let p = ""; for (let k = 0; k < 4; k++) { const y0 = yT + 14 + dd * k; p += `M${x} ${y0}a${dd / 2} ${dd / 2} 0 0 ${dir} 0 ${dd}`; } return `<path d="${p}" fill="none" stroke="currentColor" stroke-width="1.3"/>`; };
+  s += bob(332, 1) + bob(368, 0);
+  s += `<circle cx="324" cy="${yT + 20}" r="2.6" fill="currentColor"/><circle cx="376" cy="${yT + 20}" r="2.6" fill="currentColor"/>`;
+  [[24, yT], [24, yB], [432, yT], [432, yB]].forEach(([x, y]) => (s += `<circle cx="${x}" cy="${y}" r="3.4" fill="#fff" stroke="currentColor" stroke-width="1.3"/>`));
   s += `<g fill="currentColor" text-anchor="middle">`;
-  s += `<text x="110" y="${yT - 14}">Lσ${e(n1)}</text><text x="110" y="${yT + 24}" class="mono" font-size="11">${v(t.Lk1)}</text>`;
-  s += `<text x="290" y="${yT - 14}">Lσ${e(n2)}'</text><text x="290" y="${yT + 24}" class="mono" font-size="11">${v(t.Lk2)}</text>`;
-  s += `<text x="214" y="76" text-anchor="start">Lm</text><text x="214" y="91" text-anchor="start" class="mono" font-size="11">${v(t.Lm)}</text>`;
-  s += `<text x="410" y="${yT - 14}">${N1} : ${N2}</text>`;
-  s += `<text x="16" y="${(yT + yB) / 2 + 4}" text-anchor="end">${e(n1)}</text><text x="504" y="${(yT + yB) / 2 + 4}" text-anchor="start">${e(n2)}</text>`;
-  s += `<text x="410" y="${yB + 20}" font-size="11">${esc(_t("ideal"))}</text></g></svg>`;
+  s += `<text x="130" y="${yT - 14}">Lσ</text><text x="130" y="${yT + 24}" class="mono" font-size="11">${v(t.Ls)}</text>`;
+  s += `<text x="${xm + 14}" y="76" text-anchor="start">Lm'</text><text x="${xm + 14}" y="91" text-anchor="start" class="mono" font-size="11">${v(t.Lm)}</text>`;
+  s += `<text x="350" y="${yT - 14}">${fx(t.a, 3)} : 1</text>`;
+  s += `<text x="16" y="${(yT + yB) / 2 + 4}" text-anchor="end">${e(n1)}</text><text x="444" y="${(yT + yB) / 2 + 4}" text-anchor="start">${e(n2)}</text>`;
+  s += `<text x="350" y="${yB + 20}" font-size="11">${esc(_t("ideal"))}</text></g></svg>`;
   return s;
 }
 // ---------------- esquema elétrico: indutor / transformador com pontos, espiras, L e pinos
@@ -1139,7 +1178,15 @@ function diagramSVG(R) {
   const Wd = 560, top = 34, hp = nW > 1 ? Math.max(110, Math.min(220, 70 * (nW - 1) + 22 * (nW - 2))) : 110;
   const right = W.slice(1).map((w, k) => k + 1);
   const hs = nW > 1 ? (hp - 22 * (right.length - 1)) / right.length : 0;
-  const nEx = pinosExtras(R).length, H = top + hp + 34 + (nEx ? 18 : 0);
+  // pinos extras: lista quebrada em linhas que cabem na largura (fonte mono de 10,5 px ≈ 6,4 px por caractere)
+  const extras = pinosExtras(R), nEx = extras.length, linEx = [];
+  if (nEx) {
+    const maxC = Math.floor((Wd - 20) / 6.4);
+    let cur = _t("Pinos livres extras (tracejado):");
+    extras.map((e) => e.pinos.join(", ")).forEach((p, k, a) => { const t = p + (k < a.length - 1 ? ";" : ""); if ((cur + " " + t).length > maxC) { linEx.push(cur); cur = t; } else cur += " " + t; });
+    linEx.push(cur, _t("fim de uma parte e início da seguinte"));
+  }
+  const H = top + hp + 34 + linEx.length * 15;
   const xL = nW > 1 ? 210 : 250, xR = 350, xc1 = nW > 1 ? 272 : 290, xc2 = xc1 + 8;
   let s = `<svg class="diag" viewBox="0 0 ${Wd} ${H}" xmlns="http://www.w3.org/2000/svg">`;
   const coil = (x, y0, y1, dir, col) => {
@@ -1152,7 +1199,6 @@ function diagramSVG(R) {
     if (lab) t += `<text class="dpin" x="${anchor === "end" ? x - 8 : x + 8}" y="${y + 4}" text-anchor="${anchor}">${esc(_t("pino {0}", [lab]))}</text>`;
     return t;
   };
-  const extras = pinosExtras(R);
   const wind = (i, x, y0, y1, dir, xt) => {
     const col = COLORS[i % COLORS.length], p = pinos(i);
     let t = coil(x, y0, y1, dir, col);
@@ -1185,7 +1231,7 @@ function diagramSVG(R) {
   right.forEach((i, k) => { const y0 = top + k * (hs + 22); s += wind(i, xR, y0, y0 + hs, -1, 470); });
   s += `<text class="dt2" x="${(xc1 + xc2) / 2}" y="${top + hp + 26}" text-anchor="middle">${esc(R.core.n)} · ${esc(R.mat.n)} · L(${esc(W[0].name)}) = ${fx((MODELOS.nucleo.semEntreferro(ctx) ? R.ce.gap.AL * R.d.N[0] * R.d.N[0] * 1e-9 : ctx.op.L) * 1e6, 1)} µH${R.ce.gap ? ` · AL ${fx(R.ce.gap.AL, 0)} ${_t("nH/esp²")}` : ""}</text>`;
   if (nW > 1) s += `<text class="dpin" x="${(xc1 + xc2) / 2}" y="${top - 16}" text-anchor="middle">${_t("• = início do enrolamento (mesmo sentido)")}</text>`;
-  if (nEx) s += `<text class="dpin" x="${Wd / 2}" y="${top + hp + 46}" text-anchor="middle">${esc(_t("Pinos livres extras (tracejado): {0} — fim de uma parte e início da seguinte", [extras.map((e) => e.pinos.join(", ")).join("; ")]))}</text>`;
+  linEx.forEach((l, k) => (s += `<text class="dpin" x="${Wd / 2}" y="${top + hp + 46 + 15 * k}" text-anchor="middle">${esc(l)}</text>`));
   s += "</svg>";
   return s;
 }
@@ -1374,14 +1420,6 @@ function footprintSVG(R, Wc) {
   const yTop = yBot - Y * s, cx = xa + (X * s) / 2, cy = yBot - (Y * s) / 2;
   s0 += `<text x="${cx}" y="${m.t - 14}" text-anchor="middle" class="axl">${_t("vista de cima (XY)")}</text>`;
   s0 += `<rect x="${xa}" y="${yTop}" width="${X * s}" height="${Y * s}" fill="#dfe6f0" stroke="#5b6b84" stroke-width="1.2" rx="1.5"/>`;
-  // perna central (proporcional a Ae): círculo na perna redonda, quadrado na retangular,
-  //  estádio na oblonga (proporção do tubo A × B; área = π·w²/4 + w·(L − w))
-  if (core.shape === "round") s0 += `<circle cx="${cx}" cy="${cy}" r="${Math.sqrt(core.Ae / Math.PI) * s}" fill="#8d9299" fill-opacity="0.55" stroke="#5b6b84" stroke-dasharray="3 2"/>`;
-  else if (core.shape === "oval") {
-    const k = core.tA > 0 && core.tB > 0 ? Math.max(core.tA, core.tB) / Math.min(core.tA, core.tB) : 1.3, w = Math.sqrt(core.Ae / (Math.PI / 4 + k - 1)), L = k * w;
-    const ww = (core.tA > 0 && core.tB > 0 && core.tB > core.tA ? w : L) * s, hh = (core.tA > 0 && core.tB > 0 && core.tB > core.tA ? L : w) * s;
-    s0 += `<rect x="${cx - ww / 2}" y="${cy - hh / 2}" width="${ww}" height="${hh}" rx="${(w * s) / 2}" fill="#8d9299" fill-opacity="0.55" stroke="#5b6b84" stroke-dasharray="3 2"/>`;
-  } else { const a = Math.sqrt(core.Ae) * s; s0 += `<rect x="${cx - a / 2}" y="${cy - a / 2}" width="${a}" height="${a}" fill="#8d9299" fill-opacity="0.55" stroke="#5b6b84" stroke-dasharray="3 2"/>`; }
   s0 += `<line x1="${cx - 6}" y1="${cy}" x2="${cx + 6}" y2="${cy}" stroke="#1c2127" stroke-width="0.6"/><line x1="${cx}" y1="${cy - 6}" x2="${cx}" y2="${cy + 6}" stroke="#1c2127" stroke-width="0.6"/>`;
   s0 += dimH(xa, xa + X * s, yDim, yBot, `X ${f1(X)} mm`);
   s0 += dimV(yTop, yBot, xa - 18, xa, `Y ${f1(Y)} mm`, -1);
@@ -1446,16 +1484,17 @@ function pinosPasso(R, i) {
 }
 // ---------------- figura das cotas da tabela de núcleos (formulário de acrescentar), conforme a perna
 // sem núcleo: só os nomes das cotas (formulário); com núcleo: nome e valor de cada cota
-function figNucleo(shape, core) {
+// semPlaca: sem a vista "na placa" (o detalhe do projeto já tem o card Ocupação na placa)
+function figNucleo(shape, core, semPlaca) {
   const v = (nome, x, d = 1) => (core && isFinite(x) && x > 0 ? `${nome} ${fx(x, d)}` : nome);
-  const ln = (x1, y1, x2, y2, ex = "") => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1c2127" stroke-width="0.9" ${ex}/>`;
+  const ln = (x1, y1, x2, y2, ex = "") => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1c2127" ${/stroke-width/.test(ex) ? "" : 'stroke-width="0.9" '}${ex}/>`;
   const tx = (x, y, t, a = "middle", cl = "fpd") => `<text x="${x}" y="${y}" text-anchor="${a}" class="${cl}">${t}</text>`;
   const dH = (x0, x1, y, t, abaixo = false) => ln(x0, y, x1, y) + ln(x0, y - 4, x0, y + 4) + ln(x1, y - 4, x1, y + 4) + tx((x0 + x1) / 2, abaixo ? y + 13 : y - 5, t);
   const dV = (y0, y1, x, t, lado = 1) => ln(x, y0, x, y1) + ln(x - 4, y0, x + 4, y0) + ln(x - 4, y1, x + 4, y1) + tx(x + 6 * lado, (y0 + y1) / 2 + 4, t, lado > 0 ? "start" : "end");
   const ext = 'stroke-dasharray="2 2" stroke-width="0.6"';
   const nucleo = 'fill="#c9ced6" stroke="#5b6b84" stroke-width="1.1"', corpo = 'fill="#dfe6f0" stroke="#5b6b84" stroke-width="1"';
   const cobre = 'fill="#e8b66a" fill-opacity="0.45" stroke="#b07a2a" stroke-dasharray="4 3"';
-  let s = `<svg viewBox="0 0 940 222" class="figc" xmlns="http://www.w3.org/2000/svg">`;
+  let s = `<svg viewBox="0 0 ${semPlaca ? 660 : 940} 222" class="figc"${semPlaca ? ' style="max-width:660px"' : ""} xmlns="http://www.w3.org/2000/svg">`;
   // ---- corte do núcleo com o carretel: perna central no meio, janelas dos dois lados
   const X0 = 20, X1 = 250, Y0 = 36, Y1 = 176, t = 22;           // contorno e espessura de perna/culatra
   const cl = 135 - 24, cr = 135 + 24;                            // perna central
@@ -1493,11 +1532,78 @@ function figNucleo(shape, core) {
   s += dH(cx + w / 2, cx + w / 2 + hh, cy - hg / 2 - hh - 6, v("h", core && core.h, 2)) + ln(cx + w / 2, cy - hg / 2 - hh - 10, cx + w / 2, cy - hg / 2, ext);
   const k = r ? (r + hh / 2) * 0.29 : 0, xl = cx + w / 2 + hh / 2 - k, yl = cy + hg / 2 + hh / 2 - k;
   s += ln(xl, yl, xl + 26, yl + 22, 'stroke-width="0.7"') + tx(xl + 29, yl + 30, v("lN", core && core.MLT), "start");
+  if (semPlaca) return s + tx(650, 216, _t("dimensões em mm"), "end", "axl") + "</svg>";
   // ---- na placa: vista de cima (X × Y) e lateral (Z)
   s += tx(760, 16, _t("na placa"), "middle", "axl");
   s += `<rect x="678" y="58" width="104" height="80" rx="2" ${corpo}/>` + dH(678, 782, 152, v(_t("placa X"), core && core.Lx), true) + dV(58, 138, 670, v(_t("placa Y"), core && core.Ly), -1);
   s += tx(930, 216, _t("dimensões em mm"), "end", "axl");
   s += `<rect x="810" y="78" width="30" height="60" rx="2" ${corpo}/>` + ln(800, 138, 870, 138, 'stroke="#6f8f70" stroke-width="2"') + dV(78, 138, 850, v(_t("altura Z"), core && core.Lz));
+  return s + "</svg>";
+}
+
+// ---------------- geometria do núcleo para o modelo em camadas e a rede térmica (colunas C a cov de nucleos.js):
+//  corte pelo meio (A, B, D, E, F) e vista de cima de uma metade (C, F2, G), fora de escala.
+//  fam: E, EFD, ETD, PQ, RM ou ATQ; g: medidas (mm) para mostrar junto das letras (opcional)
+function figGeometria(fam, g) {
+  const v = (nome, k, d = 2) => (g && isFinite(g[k]) && g[k] > 0 ? `${nome} ${fx(g[k], d)}` : nome);
+  const v2 = (k) => (g && isFinite(g[k]) && g[k] > 0 ? `2${k} ${fx(2 * g[k], 2)}` : "2" + k);   // B e D são metades
+  const ln = (x1, y1, x2, y2, ex = "") => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1c2127" ${/stroke-width/.test(ex) ? "" : 'stroke-width="0.9" '}${ex}/>`;
+  const tx = (x, y, t, a = "middle", cl = "fpd") => `<text x="${x}" y="${y}" text-anchor="${a}" class="${cl}">${t}</text>`;
+  const dH = (x0, x1, y, t, abaixo = false) => ln(x0, y, x1, y) + ln(x0, y - 4, x0, y + 4) + ln(x1, y - 4, x1, y + 4) + tx((x0 + x1) / 2, abaixo ? y + 13 : y - 5, t);
+  const dV = (y0, y1, x, t, lado = 1) => ln(x, y0, x, y1) + ln(x - 4, y0, x + 4, y0) + ln(x - 4, y1, x + 4, y1) + tx(x + 6 * lado, (y0 + y1) / 2 + 4, t, lado > 0 ? "start" : "end");
+  const ext = 'stroke-dasharray="2 2" stroke-width="0.6"';
+  const nucleo = 'fill="#c9ced6" stroke="#5b6b84" stroke-width="1.1"', vazio = 'fill="#fff" stroke="#5b6b84" stroke-width="1"';
+  const fE = fam === "E" || fam === "EFD" || fam === "ETD", aberta = fam === "PQ" || fam === "RM" || fam === "ATQ";
+  let s = `<svg viewBox="0 0 710 286" class="figc" style="max-width:710px" xmlns="http://www.w3.org/2000/svg">`;
+  // ---- corte pelo meio do par (plano das pernas): contorno A × 2B, janelas 2D de altura entre E e F
+  const cx = 172, X0 = cx - 105, X1 = cx + 105, Y0 = 52, Y1 = 192, e2 = 78, f2 = 26, wy0 = Y0 + 25, wy1 = Y1 - 25;
+  s += tx(cx, 16, _t("corte pelo meio do par"), "middle", "axl");
+  s += `<rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}" ${nucleo}/>`;
+  s += `<rect x="${cx - e2}" y="${wy0}" width="${e2 - f2}" height="${wy1 - wy0}" ${vazio}/><rect x="${cx + f2}" y="${wy0}" width="${e2 - f2}" height="${wy1 - wy0}" ${vazio}/>`;
+  s += ln(cx - e2, wy0, cx - e2, 30, ext) + ln(cx + e2, wy0, cx + e2, 30, ext) + dH(cx - e2, cx + e2, 34, v("E", "E"));
+  s += dH(cx - f2, cx + f2, (wy0 + wy1) / 2 - 14, v("F", "F"));
+  s += ln(X1, Y0, X1 + 22, Y0, ext) + ln(X1, Y1, X1 + 22, Y1, ext) + dV(Y0, Y1, X1 + 18, v2("B"));
+  s += ln(cx - e2, wy0, X0 - 14, wy0, ext) + ln(cx - e2, wy1, X0 - 14, wy1, ext) + dV(wy0, wy1, X0 - 10, v2("D"), -1);
+  s += ln(X0, Y1, X0, Y1 + 20, ext) + ln(X1, Y1, X1, Y1 + 20, ext) + dH(X0, X1, Y1 + 16, v("A", "A"), true);
+  // ---- vista de cima de uma metade: contorno A × C, janela e perna central
+  const qx = 530, qy = 122, qa = 105, qc = fE ? 48 : 66;          // meia largura e meia profundidade
+  s += tx(qx, 16, _t("vista de cima (uma metade)"), "middle", "axl");
+  // F2 (espessura da perna, EFD e ATQ): cota fora do contorno, à esquerda, com linhas de chamada
+  const cotaF2 = (t2) => ln(qx - f2, qy - t2, qx - qa - 14, qy - t2, ext) + ln(qx - f2, qy + t2, qx - qa - 14, qy + t2, ext) + dV(qy - t2, qy + t2, qx - qa - 10, v("F2", "F2"), -1);
+  if (fam === "RM") {
+    // RM: quadrado girado 45° e cortado na largura A, com cantos chanfrados (contorno do datasheet)
+    const ch = 40;
+    s += `<polygon points="${[[-qa + ch, -qc], [qa - ch, -qc], [qa, -qc + ch], [qa, qc - ch], [qa - ch, qc], [-qa + ch, qc], [-qa, qc - ch], [-qa, -qc + ch]].map(([x, y]) => `${qx + x},${qy + y}`).join(" ")}" ${nucleo}/>`;
+  } else s += `<rect x="${qx - qa}" y="${qy - qc}" width="${2 * qa}" height="${2 * qc}" ${nucleo}/>`;
+  if (fE) {
+    // E, EFD, ETD: janelas abertas na frente e atrás, entre E e F
+    s += `<rect x="${qx - e2}" y="${qy - qc}" width="${e2 - f2}" height="${2 * qc}" ${vazio}/><rect x="${qx + f2}" y="${qy - qc}" width="${e2 - f2}" height="${2 * qc}" ${vazio}/>`;
+    if (fam === "ETD") s += `<rect x="${qx - f2}" y="${qy - qc}" width="${2 * f2}" height="${2 * qc}" ${vazio}/><circle cx="${qx}" cy="${qy}" r="${f2}" ${nucleo}/>`;
+    if (fam === "EFD") {
+      const t2 = 16;
+      s += `<rect x="${qx - f2}" y="${qy - qc}" width="${2 * f2}" height="${2 * qc}" ${vazio}/><rect x="${qx - f2}" y="${qy - t2}" width="${2 * f2}" height="${2 * t2}" ${nucleo}/>`;
+      s += cotaF2(t2);
+    }
+  } else {
+    // PQ, RM, ATQ: janela redonda de Ø E, aberta para fora nas duas aberturas G (frente e atrás)
+    const gg = 34;
+    s += `<rect x="${qx - gg}" y="${qy - qc}" width="${2 * gg}" height="${2 * qc}" fill="#fff"/><circle cx="${qx}" cy="${qy}" r="${e2 - 18}" fill="#fff"/>`;
+    s += ln(qx - gg, qy - qc, qx - gg, qy - qc - 14, ext) + ln(qx + gg, qy - qc, qx + gg, qy - qc - 14, ext) + dH(qx - gg, qx + gg, qy - qc - 10, v("G", "G"));
+    if (fam === "ATQ") {
+      const t2 = 16;
+      s += `<rect x="${qx - f2}" y="${qy - t2}" width="${2 * f2}" height="${2 * t2}" rx="${t2}" ${nucleo}/>` + cotaF2(t2);
+    } else s += `<circle cx="${qx}" cy="${qy}" r="${f2}" ${nucleo}/>`;
+    s += ln(qx - (e2 - 18), qy, qx - (e2 - 18), qy + qc + 14, ext) + ln(qx + (e2 - 18), qy, qx + (e2 - 18), qy + qc + 14, ext) + dH(qx - (e2 - 18), qx + (e2 - 18), qy + qc + 10, "Ø " + v("E", "E"), true);
+  }
+  s += tx(qx, qy + 4, "F");
+  const xC = fam === "RM" ? qx + qa - 40 : qx + qa;   // RM: linha de chamada a partir do topo chanfrado
+  s += ln(xC, qy - qc, qx + qa + 22, qy - qc, ext) + ln(xC, qy + qc, qx + qa + 22, qy + qc, ext) + dV(qy - qc, qy + qc, qx + qa + 18, v("C", "C"));
+  // ---- superfícies da rede térmica
+  const f3 = (k, d) => (g && isFinite(g[k]) && g[k] > 0 ? " = " + fx(g[k], d) + (k === "cov" ? "" : " mm²") : "");
+  s += tx(20, 240, "St" + f3("St", 0) + ": " + _t("área do topo do par (a da base é igual)"), "start");
+  s += tx(20, 256, "Sv" + f3("Sv", 0) + ": " + _t("faces laterais expostas, sem as aberturas da janela"), "start");
+  s += tx(20, 272, "cov" + f3("cov", 3) + ": " + _t("fração do contorno do enrolamento coberta pelas pernas externas"), "start");
+  s += tx(700, 230, _t("fora de escala"), "end", "axl");
   return s + "</svg>";
 }
 
@@ -1518,7 +1624,14 @@ function desenhosDatasheet(core, semImagem) {
 // cotas do núcleo (figura com os valores) e, quando houver, os desenhos do datasheet
 function cardDesenhos(core) {
   return h("div", { class: "card" }, h("div", { class: "ch" }, h("b", {}, _t("Núcleo e carretel"))),
-    h("div", { class: "figw", html: figNucleo(core.shape, core) }), desenhosDatasheet(core));
+    h("div", { class: "figw", html: figNucleo(core.shape, core, true) }), figGeoBox(core), desenhosDatasheet(core));
+}
+// figura e fonte da geometria do núcleo (tabela de núcleos ou informada); sem ela, a nota de estimativa
+function figGeoBox(core) {
+  const g = geometriaNucleo(core);
+  if (!g) return h("p", { class: "muted" }, _t("Sem geometria do núcleo: janela e perna estimadas pelo carretel e superfícies pelo Ve (modelo em camadas e rede térmica)."));
+  return h("div", {}, h("div", { class: "sub" }, _t("Geometria do núcleo ({0})", [g.fam]) + " — " + (g.informada ? _t("informada no núcleo") : _t("tabela de núcleos"))),
+    h("div", { class: "figw", html: figGeometria(g.fam, g) }));
 }
 
 // ---------------- folha de bobinagem
@@ -1602,8 +1715,9 @@ function lerPontos(txt, k) {
 // gera o arquivo de tabela (nucleos.js, materiais.js ou fios.js) com os itens atuais, para substituir o de js/dados
 function exportaTabela(tipo) {
   const hoje = new Date().toLocaleDateString("pt-BR");
-  if (tipo === "cores") baixaTexto("nucleos.js", `// Tabela de núcleos (núcleo + carretel) — gerada pelo app em ${hoje}\n// Colunas: nome; família; Ae (mm²); le (mm); Ve (mm³); lN (mm); b (mm); h (mm); perna (round/rect/oval); placa X (mm); placa Y (mm); altura Z (mm); tubo A (mm); tubo B (mm); fonte\nvar TABELA_NUCLEOS = \`\n# nome; família; Ae; le; Ve; lN; b; h; perna; placa X; placa Y; altura Z; tubo A; tubo B; fonte\n` +
-    CORES.map((c) => [c.n, c.fam, g6(c.Ae), g6(c.le), g6(c.Ve), g6(c.MLT), g6(c.b), g6(c.h), c.shape, g6(c.Lx), g6(c.Ly), g6(c.Lz), g6(c.tA), g6(c.tB), c.src || ""].join("; ")).join("\n") + "\n`;\n");
+  if (tipo === "cores") baixaTexto("nucleos.js", `// Tabela de núcleos (núcleo + carretel) — gerada pelo app em ${hoje}\n// Colunas: nome; família; Ae (mm²); le (mm); Ve (mm³); lN (mm); b (mm); h (mm); perna (round/rect/oval); placa X (mm); placa Y (mm); altura Z (mm); tubo A (mm); tubo B (mm); fonte; geometria do núcleo: C; D; E; F; F2; G; A; B (mm); Sv; St (mm²); cov (formato completo no cabeçalho do nucleos.js original)\nvar TABELA_NUCLEOS = \`\n# nome; família; Ae; le; Ve; lN; b; h; perna; placa X; placa Y; altura Z; tubo A; tubo B; fonte; C; D; E; F; F2; G; A; B; Sv; St; cov\n` +
+    CORES.map((c) => [c.n, c.fam, g6(c.Ae), g6(c.le), g6(c.Ve), g6(c.MLT), g6(c.b), g6(c.h), c.shape, g6(c.Lx), g6(c.Ly), g6(c.Lz), g6(c.tA), g6(c.tB), c.src || "",
+      ...(c.geo ? GEO_CHAVES.map((k) => g6(c.geo[k])) : [])].join("; ")).join("\n") + "\n`;\n");
   if (tipo === "mats") baixaTexto("materiais.js", `// Banco de materiais de ferrite — gerado pelo app em ${hoje}\n` +
     "// Campos: nome; fonte; Bsat (T, 100 °C); mur (µr); obs; nota; curvas { tref (°C); pv [f kHz, B mT pico, Pv kW/m³]; temp [T °C, Pv/Pv(tref)] }\n" +
     "// ou, sem curvas, steinmetz { Pv100 (kW/m³ a 100 kHz, 200 mT); alfa; beta }. Formato completo no cabeçalho do materiais.js original.\n" +
@@ -1618,6 +1732,8 @@ function renderDB() {
   box.innerHTML = "";
   const n1 = (v) => (isFinite(v) ? fx(v, v >= 100 ? 0 : v >= 10 ? 1 : 2) : "—");
   const mm = (v) => (isFinite(v) ? fx(v * 1e3, 3) : "—");
+  // medida da geometria do núcleo (tabela ou informada) para a tabela de núcleos
+  const geoCel = (o, k, d = 2) => { const g = geometriaNucleo(o), x = g && g[k]; return x > 0 ? fx(x, d) : "—"; };
   const refresh = () => { document.querySelectorAll("dialog[open]").forEach((d) => d.close()); salvaExtras(); renderDB(); renderInputs(); autosave(); };
   // tabela + formulário de inclusão
   const bloco = (title, note, tipo, cols, rows, onDel, form, detalhe) => {
@@ -1643,28 +1759,42 @@ function renderDB() {
   // ---- núcleos
   const fc = {
     n: inp("ex.: PQ35/35", "wide", "text"), fam: inp("PQ", "wide", "text"), Ae: inp("mm²"), le: inp("mm"), Ve: inp("mm³"), MLT: inp("mm"), b: inp("mm"), h: inp("mm"), Lx: inp("mm"), Ly: inp("mm"), Lz: inp("mm"), tA: inp("mm"), tB: inp("mm"), src: inp(_t("fabricante"), "wide", "text"),
+    gfam: h("select", {}, h("option", { value: "" }, _t("— (estimar)")), ...GEOMETRIA_FAMILIAS.map((f) => h("option", { value: f }, f))),
+    ...Object.fromEntries(["C", "D", "E", "F", "F2", "G", "A", "B"].map((k) => [k, inp("mm")])), Sv: inp("mm²"), St: inp("mm²"), cov: inp("0–1"),
     shape: h("select", {}, h("option", { value: "round" }, _t("redonda")), h("option", { value: "rect" }, _t("retangular")), h("option", { value: "oval" }, _t("oblonga")))
   };
   const mc = msg();
   const addCore = () => {
     const v = (k) => Tabelas.num(fc[k].value), nome = fc.n.value.trim();
     const c = { n: nome, fam: fc.fam.value.trim() || nome.replace(/[\d\/\s.,-].*$/, "") || "?", Ae: v("Ae"), le: v("le"), Ve: v("Ve"), MLT: v("MLT"), b: v("b"), h: v("h"), shape: fc.shape.value, Lx: v("Lx"), Ly: v("Ly"), Lz: v("Lz"), tA: v("tA"), tB: v("tB"), src: fc.src.value.trim(), user: true };
+    // com geometria, a família do núcleo é a da geometria (como na coluna 2 de nucleos.js)
+    if (fc.gfam.value) {
+      c.fam = fc.gfam.value;
+      c.geo = { fam: c.fam };
+      GEO_CHAVES.forEach((k) => { if (v(k) > 0) c.geo[k] = v(k); });
+    }
     if (!(c.Ve > 0) && c.Ae > 0 && c.le > 0) c.Ve = c.Ae * c.le;
     if (!nome || CORES.some((x) => x.n === nome)) { mc.textContent = _t("Informe um nome que ainda não exista na tabela."); return; }
     if (!(c.Ae > 0 && c.le > 0 && c.MLT > 0 && c.b > 0 && c.h > 0)) { mc.textContent = _t("Ae, le, lN, b e h são obrigatórios."); return; }
+    if (c.geo && !completarGeometria(c.geo)) { mc.textContent = _t("Geometria incompleta: informe D, E e F (E > F); C (E, EFD, ETD, PQ), G (PQ, RM, ATQ) e F2 (EFD)."); return; }
     CORES.push(c); S.coreSel.add(c.n); refresh(); status(_t("Núcleo {0} acrescentado.", [c.n]));
   };
   const figC = h("div", { class: "figw", html: figNucleo(fc.shape.value) });
   fc.shape.addEventListener("change", () => (figC.innerHTML = figNucleo(fc.shape.value)));
+  const figG = h("div", { class: "figw", hidden: true });
+  fc.gfam.addEventListener("change", () => { if (fc.gfam.value) fc.fam.value = fc.gfam.value; figG.hidden = !fc.gfam.value; figG.innerHTML = fc.gfam.value ? figGeometria(fc.gfam.value) : ""; geoCampos.hidden = !fc.gfam.value; });
+  const geoCampos = h("div", { class: "addg", hidden: true }, ...["C", "D", "E", "F", "F2", "G", "A", "B"].map((k) => campo(k + " mm", fc[k])),
+    campo("Sv mm²", fc.Sv), campo("St mm²", fc.St), campo("cov", fc.cov));
   const formCore = h("div", { class: "addf", "data-tit": _t("Acrescentar núcleo") }, figC,
     h("div", { class: "addg" }, campo(_t("Nome"), fc.n), campo(_t("Família"), fc.fam), campo("Ae mm²", fc.Ae), campo(_t("le mm"), fc.le), campo("Ve mm³", fc.Ve),
-      campo("lN mm", fc.MLT), campo(_t("b mm"), fc.b), campo(_t("h mm"), fc.h), campo(_t("Perna"), fc.shape), campo(_t("placa X mm"), fc.Lx), campo(_t("placa Y mm"), fc.Ly), campo(_t("altura Z mm"), fc.Lz), campo(_t("tubo A mm"), fc.tA), campo(_t("tubo B mm"), fc.tB), campo(_t("Fonte"), fc.src)),
+      campo("lN mm", fc.MLT), campo(_t("b mm"), fc.b), campo(_t("h mm"), fc.h), campo(_t("Perna"), fc.shape), campo(_t("placa X mm"), fc.Lx), campo(_t("placa Y mm"), fc.Ly), campo(_t("altura Z mm"), fc.Lz), campo(_t("tubo A mm"), fc.tA), campo(_t("tubo B mm"), fc.tB), campo(_t("Fonte"), fc.src), campo(_t("Geometria"), fc.gfam)),
+    figG, geoCampos,
     h("div", { class: "row" }, h("button", { class: "sm", onclick: addCore }, _t("acrescentar")), mc,
-      h("span", { class: "muted" }, _t("b = largura útil do carretel (axial), h = altura útil (radial), lN = comprimento médio de espira, placa X × Y = contorno do componente montado na placa. Sem Ve, usa Ae·le; sem placa X/Y, estima a área pelo Ve."))));
+      h("span", { class: "muted" }, _t("b = largura útil do carretel (axial), h = altura útil (radial), lN = comprimento médio de espira, placa X × Y = contorno do componente montado na placa. Sem Ve, usa Ae·le; sem placa X/Y, estima a área pelo Ve. Geometria (opcional): medidas do núcleo para o modelo em camadas e a rede térmica; Sv, St e cov vazios saem de A, B, C, D, E (ou G) e F."))));
   box.append(bloco(_t("Núcleos (núcleo + carretel)"), _t("{0} conjuntos", [CORES.length]), "cores",
-    [["n", _t("Núcleo")], ["fam", _t("Família")], ["Ae", "Ae mm²", "", n1], ["le", _t("le mm"), "", n1], ["Ve", "Ve mm³", "", n1], ["MLT", "lN mm", _t("comprimento médio de espira"), n1], ["b", _t("b mm"), _t("largura útil (axial)"), n1], ["h", _t("h mm"), _t("altura útil (radial)"), n1], ["shape", _t("perna"), "", (v) => (v === "rect" ? _t("retangular") : v === "oval" ? _t("oblonga") : _t("redonda"))], ["Lx", _t("placa X mm"), _t("contorno na placa (núcleo + carretel)"), n1], ["Ly", _t("placa Y mm"), _t("contorno na placa (núcleo + carretel)"), n1], ["Lz", _t("altura Z mm"), _t("altura acima da placa, sem os pinos"), n1], ["tA", _t("tubo A mm"), _t("tubo do carretel: diâmetro (perna redonda) ou medida externa na direção X"), n1], ["tB", _t("tubo B mm"), _t("tubo do carretel: medida externa na direção Y (perna retangular ou oblonga)"), n1], ["src", _t("Fonte")]],
+    [["n", _t("Núcleo")], ["fam", _t("Família")], ["Ae", "Ae mm²", "", n1], ["le", _t("le mm"), "", n1], ["Ve", "Ve mm³", "", n1], ["MLT", "lN mm", _t("comprimento médio de espira"), n1], ["b", _t("b mm"), _t("largura útil (axial)"), n1], ["h", _t("h mm"), _t("altura útil (radial)"), n1], ["shape", _t("perna"), "", (v) => (v === "rect" ? _t("retangular") : v === "oval" ? _t("oblonga") : _t("redonda"))], ["Lx", _t("placa X mm"), _t("contorno na placa (núcleo + carretel)"), n1], ["Ly", _t("placa Y mm"), _t("contorno na placa (núcleo + carretel)"), n1], ["Lz", _t("altura Z mm"), _t("altura acima da placa, sem os pinos"), n1], ["tA", _t("tubo A mm"), _t("tubo do carretel: diâmetro (perna redonda) ou medida externa na direção X"), n1], ["tB", _t("tubo B mm"), _t("tubo do carretel: medida externa na direção Y (perna retangular ou oblonga)"), n1], ["geo", _t("geometria"), _t("família da geometria do núcleo usada pelo modelo em camadas e pela rede térmica (colunas C a cov; * = informada no núcleo acrescentado; — = estimada pelo carretel e pelo Ve). Clique no núcleo para ver as medidas"), (v, o) => { const g = geometriaNucleo(o); return g ? g.fam + (g.informada ? " *" : "") : "—"; }], ["gC", "C mm", _t("profundidade do núcleo"), (v, o) => geoCel(o, "C")], ["gD", "D mm", _t("metade da altura da janela (a janela do par tem 2D)"), (v, o) => geoCel(o, "D")], ["gE", "E mm", _t("distância entre as faces internas das pernas externas"), (v, o) => geoCel(o, "E")], ["gF", "F mm", _t("perna central: diâmetro ou largura"), (v, o) => geoCel(o, "F")], ["gF2", "F2 mm", _t("EFD: espessura da perna central; ATQ: eixo menor da perna oblonga"), (v, o) => geoCel(o, "F2")], ["gG", "G mm", _t("abertura entre as pernas externas (PQ, RM, ATQ)"), (v, o) => geoCel(o, "G")], ["gA", "A mm", _t("largura externa do núcleo"), (v, o) => geoCel(o, "A")], ["gB", "B mm", _t("altura externa de uma metade (o par tem 2B)"), (v, o) => geoCel(o, "B")], ["gSv", "Sv mm²", _t("faces laterais expostas, sem as aberturas da janela"), (v, o) => geoCel(o, "Sv", 0)], ["gSt", "St mm²", _t("área do topo do par (a da base é igual)"), (v, o) => geoCel(o, "St", 0)], ["gcov", "cov", _t("fração do contorno do enrolamento coberta pelas pernas externas"), (v, o) => geoCel(o, "cov", 3)], ["src", _t("Fonte")]],
     CORES, (o) => { CORES.splice(CORES.indexOf(o), 1); S.coreSel.delete(o.n); }, formCore,
-    (o) => h("div", {}, h("div", { class: "sub" }, o.n), h("div", { class: "figw", html: figNucleo(o.shape, o) }), desenhosDatasheet(o))));
+    (o) => h("div", {}, h("div", { class: "sub" }, o.n), h("div", { class: "figw", html: figNucleo(o.shape, o) }), figGeoBox(o), desenhosDatasheet(o))));
   // ---- materiais
   const fm = {
     n: inp("ex.: N49", "wide", "text"), src: inp("TDK", "wide", "text"), Bsat: inp("T"), mu: inp("µr"), tref: inp("°C"), P100: inp("kW/m³"), a: inp("α"), bt: inp("β"),

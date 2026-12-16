@@ -4,8 +4,28 @@
 //  d = { ci, mi, N:[], arr:[{w,k}], wires:[fio por enrolamento] }
 // ===================================================================
 class AvaliadorProjeto {
-  // projeto d → resultado R com perdas, dispersão, núcleo, ocupação, alertas e motivos de inviabilidade
+  // projeto d → resultado R com perdas, dispersão, núcleo, ocupação, alertas e motivos de inviabilidade,
+  //  no equilíbrio eletrotérmico: avalia com cobre e núcleo a T, faz T = Tamb + ΔT e repete até T mudar
+  //  menos de 0,5 °C. Parte da estimativa da busca (d.T) ou da temperatura de referência. R.T = a
+  //  temperatura em que as perdas foram calculadas
   avaliar(d, ctx) {
+    const TM = MODELOS.termico, Ta = ctx.op.Tamb, Tlim = Ta + 3 * ctx.tgt.dT;
+    let T = isFinite(d.T) ? d.T : ctx.op.T, R = null;
+    for (let it = 0; it < 12; it++) {
+      R = this.avaliarEm(d, TM.ctxEm(ctx, T));
+      if (!R.pcs || !isFinite(R.dT)) break;
+      const Tn = Ta + R.dT;
+      if (Math.abs(Tn - T) < 0.5) break;
+      // disparo térmico ou muito acima do limite: ΔT da última avaliação já reprova o projeto
+      if (Tn > Tlim) break;
+      T = it < 4 ? Tn : (T + Tn) / 2; // amortece se oscilar
+    }
+    R.T = T;
+    return R;
+  }
+
+  // avaliação com cobre e núcleo a uma temperatura só (a de ctx.op.T e ctx.rho)
+  avaliarEm(d, ctx) {
     const M = MODELOS;
     const core = ctx.cores[d.ci], mat = ctx.mats[d.mi], C = ctx.cons, W = ctx.wind.length;
     const beff = core.b * 1e-3 - 2 * C.margin;

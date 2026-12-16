@@ -35,11 +35,6 @@ class PerdasNucleoIGSE {
     si = this._grade(map.pv);
     const temp = (map.temp || []).map(([T, rel]) => ({ T, rel })).filter((t) => Number.isFinite(t.T) && t.rel > 0).sort((a, b) => a.T - b.T);
     si = { freqs: si, tref: map.tref || 100, temp };
-    // medidas por temperatura (pvT): uma grade por temperatura, interpoladas entre si
-    if (Array.isArray(map.pvT) && map.pvT.length) {
-      si.tabs = map.pvT.map(([T, pv]) => ({ T: +T, freqs: this._grade(pv) })).filter((t) => t.freqs.length >= 2).sort((a, b) => a.T - b.T);
-      if (!si.tabs.length) delete si.tabs;
-    }
     this._si.set(map, si);
     return si;
   }
@@ -70,25 +65,9 @@ class PerdasNucleoIGSE {
     const slope = (ly1 - ly0) / (lx1 - lx0);
     return { y: Math.exp(ly0 + slope * (Math.log(x) - lx0)), slope };
   }
-  // perda senoidal (W/m³) e α/β locais no ponto (f, B) a partir das curvas; null se o mapa não serve.
-  //  Com medidas por temperatura (pvT), interpola entre as duas temperaturas vizinhas de T (log Pv,
-  //  α e β lineares em T); fora da faixa medida, fica na temperatura mais próxima
-  _evalSin(map, f, B, T) {
-    const si = this._prep(map);
-    if (si.tabs && Number.isFinite(T)) {
-      const tb = si.tabs;
-      let i = 0;
-      while (i < tb.length - 2 && T > tb[i + 1].T) i++;
-      if (tb.length === 1 || T <= tb[0].T) return this._evalGrade(tb[0].freqs, f, B);
-      if (T >= tb[tb.length - 1].T) return this._evalGrade(tb[tb.length - 1].freqs, f, B);
-      const a = this._evalGrade(tb[i].freqs, f, B), b = this._evalGrade(tb[i + 1].freqs, f, B);
-      if (!a || !b) return a || b;
-      const u = (T - tb[i].T) / (tb[i + 1].T - tb[i].T);
-      return { Pv: Math.exp((1 - u) * Math.log(a.Pv) + u * Math.log(b.Pv)), alpha: (1 - u) * a.alpha + u * b.alpha, beta: (1 - u) * a.beta + u * b.beta };
-    }
-    return this._evalGrade(si.freqs, f, B);
-  }
-  _evalGrade(freqs, f, B) {
+  // perda senoidal (W/m³) e α/β locais no ponto (f, B) a partir das curvas (na tref); null se o mapa não serve
+  _evalSin(map, f, B) {
+    const freqs = this._prep(map).freqs;
     if (freqs.length < 2) return null;          // precisa de ≥2 frequências para a inclinação α
     const Pf = [], beta = [], fs = [];
     freqs.forEach((g) => { const r = this._loglog(g.B, g.Pv, B); fs.push(g.f); Pf.push(r.y); beta.push(r.slope); });
@@ -99,7 +78,7 @@ class PerdasNucleoIGSE {
   // fator de temperatura relativo ao tref (1 em tref); 1 quando não há curva Pv×T
   _tempRel(map, T) {
     const si = this._prep(map);
-    if (si.tabs || si.temp.length < 2 || !Number.isFinite(T)) return 1;   // pvT já inclui a temperatura
+    if (si.temp.length < 2 || !Number.isFinite(T)) return 1;
     const Ts = si.temp.map((t) => t.T), R = si.temp.map((t) => t.rel);
     const at = (x) => { let i = 0; while (i < Ts.length - 2 && x > Ts[i + 1]) i++; const t = (x - Ts[i]) / (Ts[i + 1] - Ts[i]); return R[i] + t * (R[i + 1] - R[i]); };
     const ref = at(si.tref);
@@ -128,7 +107,6 @@ class PerdasNucleoIGSE {
     const map = this._temMapa(mat, f, Math.max(Bpk, 1e-4));
     if (map) {
       const si = this._prep(map);
-      if (si.tabs) return _t("medidas MagNet por temperatura ({0}) + iGSE", [mat.src || "?"]);
       return _t("curvas de datasheet ({0}) + iGSE", [mat.src || "?"]) + (si.temp.length >= 2 ? "" : _t(" · sem correção de temperatura"));
     }
     return _t("iGSE Steinmetz de tabela (1 ponto)");
@@ -149,7 +127,7 @@ class PerdasNucleoIGSE {
     if (map) {
       // perda senoidal e α/β locais na amplitude ΔB/2 (a que a senoide do datasheet teria com a
       //  mesma excursão); k·f^α·ΔB^β = Pv(ΔB/2)·2^β
-      const sin = this._evalSin(map, f, dB / 2, Tcore);
+      const sin = this._evalSin(map, f, dB / 2);
       const a = Math.min(3, Math.max(1, sin.alpha)), b = Math.min(3.2, Math.max(2, sin.beta));
       const norm = Math.pow(2 * Math.PI, a - 1) * this.intCos(a) * Math.pow(2, b - a);
       const shape = this.fatorForma(a, D1, D2, waveform);

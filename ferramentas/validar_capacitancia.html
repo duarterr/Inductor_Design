@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Validação — capacitância do enrolamento (Ewald, cap. 5 e 8)</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 24px; max-width: 980px; }
+  table { border-collapse: collapse; margin: 8px 0 18px; }
+  td, th { border: 1px solid #ccc; padding: 3px 8px; text-align: right; }
+  th { background: #f2f2f2; } td:first-child, th:first-child { text-align: left; }
+  .ok { color: #070; font-weight: 600; } .falha { color: #b00; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Capacitância do enrolamento — validação</h1>
+<p>Protótipos da tese de Ewald (2026, cap. 8) no carretel ETD 59, com núcleo flutuante, ε = 3,2 em
+toda isolação e 1 no ar, como na tese. Compara a capacitância própria calculada por
+<code>capacitancia.js</code> com a calculada (MATLAB) e as medidas da tese.</p>
+<div id="out"></div>
+<script>window.onerror = (m, s, l) => { document.getElementById("out").textContent += " ERRO: " + m + " (" + l + ")"; };</script>
+<script src="../js/i18n/i18n.js"></script>
+<script src="../js/dados/nucleos.js"></script>
+<script src="../js/dados/materiais.js"></script>
+<script src="../js/dados/fios.js"></script>
+<script src="../js/dados/tabelas.js"></script>
+<script src="../js/calculo/camadas.js"></script>
+<script src="../js/calculo/capacitancia.js"></script>
+<script src="../js/calculo/modelo2d.js"></script>
+<script>
+const out = document.getElementById("out"), mm = 1e-3, CAP = new ModeloCapacitancia(), M2 = new Modelo2D(), MC = new ModeloCamadas();
+const core = DEF_CORES.find((c) => /^ETD59/.test(c.n));
+const geo = M2.geometria(core);
+const ml = (x) => MC.mlt(geo.segs, x, 0), mlIW = (x) => MC.mlt(geo.segs.filter((s) => s.reg === "IW"), x, 0);
+const nuc = { W: geo.ww, ml, mlIW, Lin: [{ t: geo.x0, e: 3.2 }], Lout: [] };
+// camadas em zigue-zague de um enrolamento só; r, d: raio do condutor e isolação; filme entre camadas
+function bobina(nl, nt, r, d, filme) {
+  const pitch = 2 * (r + d), H = nt * pitch, y1 = (geo.hw - H) / 2, cam = [];
+  let x = geo.x0 + r + d;
+  for (let k = 0; k < nl; k++) {
+    cam.push({ w: 0, tipo: "round", xc: x, r, d, nc: nt, N: nt, y1, y2: y1 + H, s0: k * nt, dir: k % 2 ? -1 : 1, Ns: nl * nt });
+    x += pitch + filme;
+  }
+  return cam;
+}
+// litz: a superfície condutora do feixe fica no centro dos fios de fora: isolação = meio fio
+//  (cobre + esmalte) + a cobertura (0,04 mm); como em capacitancia.isolacaoLitz
+const dL = CAP.isolacaoLitz(0.2 * mm);
+const casos = [
+  { nome: "8.1 fio sólido: 3 × 22 esp., Ø1,6 mm, esmalte 0,1 mm, Mylar 0,3 mm", cam: bobina(3, 22, 0.8 * mm, 0.1 * mm, 0.3 * mm), calc: 31.6, med: [30.7, 30.8, 32.1] },
+  { nome: "8.2 litz: 3 × 16 esp., Ø2,3 mm (60 × 0,2 mm), Mylar 0,3 mm", cam: bobina(3, 16, 1.15 * mm - dL, dL, 0.3 * mm), calc: 23.2, med: [23.8, 26.0, 26.6] },
+];
+let h = `<p>ETD59: janela ${(geo.ww / mm).toFixed(2)} × ${(geo.hw / mm).toFixed(2)} mm, parede do carretel ${(geo.x0 / mm).toFixed(2)} mm, espira média na perna ${(ml(0) / mm).toFixed(1)} mm</p>`;
+h += "<table><tr><th>caso</th><th>C calculada aqui (pF)</th><th>C tese, calc. (pF)</th><th>C tese, medida (pF)</th><th>desvio da calc.</th><th>sem núcleo (pF)</th></tr>";
+let falhas = 0;
+casos.forEach((c) => {
+  const r = CAP.calcular(c.cam, nuc, 1, [c.cam.length * c.cam[0].N]);
+  const sem = CAP.calcular(c.cam, { ...nuc, ml: (x) => (x > 0 ? ml(x) : 0), mlIW: () => 0 }, 1, [1]);
+  const C = r.C[0] * 1e12, dv = (C / c.calc - 1) * 100, ok = Math.abs(dv) < 15;
+  if (!ok) falhas++;
+  h += `<tr><td>${c.nome}</td><td>${C.toFixed(1)}</td><td>${c.calc}</td><td>${c.med.join(" / ")}</td><td class="${ok ? "ok" : "falha"}">${dv.toFixed(1)} %</td><td>${(sem.C[0] * 1e12).toFixed(1)}</td></tr>`;
+});
+h += "</table>";
+h += `<p class="${falhas ? "falha" : "ok"}" id="res">${falhas ? falhas + " caso(s) fora de 15 %" : "todos os casos dentro de 15 % do valor calculado na tese"}</p>`;
+out.innerHTML = h;
+</script>
+</body>
+</html>

@@ -47,12 +47,23 @@ class Otimizador {
           if (shouldCancel()) return { list: [], why: reg.why, groups, near: [], cancelled: true };
           groups++;
           const chave = MODELOS.arranjos.chaveEletrica(A.arr), ja = feitos.get(chave);
-          if (ja) { ja.forEach((r) => out.push({ ...r, arr: A.arr })); continue; }
+          if (ja) {
+            // em 2D, o resultado avaliado (R) é refeito com o outro arranjo (nota de fabricação, pinos),
+            //  reaproveitando a montagem e o campo
+            ja.forEach((r) => {
+              if (!r.R) { out.push({ ...r, arr: A.arr }); return; }
+              const R = this.avaliar2D(ctx, { ci: r.ci, mi: r.mi, N: r.N, arr: A.arr, wires: r.wires, T: r.T }, r.pre);
+              if (R && R.ok) out.push({ ...r, arr: A.arr, R, pre: undefined });
+            });
+            continue;
+          }
           const res = this.avaliarArranjo(ctx, ci, core, N, ws, A, opts0, okMats, beff, hav, reg);
           feitos.set(chave, res);
           res.forEach((r) => out.push(r));
           const v = cederVez(); if (v) await v;
         }
+        // as montagens do 2D (com o campo) só servem dentro do grupo de espiras
+        feitos.forEach((rs) => rs.forEach((r) => delete r.pre));
       }
       if (onProgress) await onProgress((ci0 + 1) / ctx.selCores.length, core.n, out.length);
     }
@@ -242,7 +253,7 @@ class Otimizador {
   // um grupo núcleo × N × arranjo: combina os fios candidatos e os materiais viáveis
   //  devolve até 6 projetos da fronteira Ptot × Llk × penalidade dos fios
   avaliarArranjo(ctx, ci, core, N, ws, A, opts0, okMats, beff, hav, reg) {
-    const W = ctx.wind.length, C = ctx.cons, T = ctx.tgt;
+    const W = ctx.wind.length, C = ctx.cons, T = ctx.tgt, em2d = ctx.opt.modelo === "2d";
     const toks = MODELOS.arranjos.dividirEspiras(A.arr, N);
     if (!toks) { reg.bump("arranjo"); return []; }
     // Fb na entrada de cada porção (independe do fio)
@@ -262,17 +273,30 @@ class Otimizador {
         const st = MODELOS.bobinagem.empilhar(core, toks, pcsArr, C, W);
         if (st.build > hav * 1.0001) { reg.bump("altura da janela"); return; }
         const Pcu = st.Pw.reduce((a, b) => a + b, 0);
-        const Llk = ws.hasSec ? MODELOS.dispersao.indutancia(core, st.LI) : 0;
+        const Llk1 = ws.hasSec ? MODELOS.dispersao.indutancia(core, st.LI) : 0;
+        let pre = null; // montagem 2D da combinação de fios, reaproveitada entre os materiais
         for (const cm of okMats) {
-          const Ptot = Pcu + cm.ce.Pcore, dT = MODELOS.termico.elevacao(core, Ptot);
+          // equilíbrio eletrotérmico: cobre e núcleo na temperatura a que as próprias perdas os levam
+          const et = this.equilibrio(ctx, core, cm, Pcu);
+          let Ptot = et.Ptot, dT = et.dT, Llk = Llk1, R = null;
+          if (em2d) {
+            // modelo "2d": a combinação é avaliada com o modelo em camadas e a rede térmica. O 1D só
+            //  corta o que está muito longe do limite de ΔT (mais que o dobro), para não gastar o 2D
+            if (!(et.dT <= 2 * T.dT)) { reg.bump("ΔT"); continue; }
+            R = this.avaliar2D(ctx, { ci, mi: cm.mi, N: N.slice(), arr: A.arr, wires: idx.map((j, k) => cand[k][j].wire), T: et.T }, pre);
+            if (!R) { reg.bump("modelo 2D"); continue; }
+            pre = MODELOS.modelo2d.pre;
+            if (MODELOS.avaliador.entreferro(R) > T.gapMax * 1e-3) { reg.bump("entreferro"); continue; }
+            Ptot = R.Ptot; dT = R.dT; Llk = ws.hasSec ? R.Llk : 0;
+          }
           const LlkPct = ctx.op.L > 0 ? (Llk / ctx.op.L) * 100 : NaN; // sem L (transformador sem entreferro): sem alvo em %
           const vio = (dT > T.dT ? dT / T.dT : 1) * (T.LlkReq && ws.hasSec && LlkPct > T.Llk ? LlkPct / T.Llk : 1);
           if (vio > 1) {
             reg.bump(dT > T.dT ? "ΔT" : "dispersão");
-            if (reg.near.length < 4000) reg.near.push({ ci, mi: cm.mi, N: N.slice(), arr: A.arr, wires: idx.map((j, k) => cand[k][j].wire), Ptot, Llk, vio });
+            if (reg.near.length < 4000) reg.near.push({ ci, mi: cm.mi, N: N.slice(), arr: A.arr, wires: idx.map((j, k) => cand[k][j].wire), Ptot: isFinite(Ptot) ? Ptot : Pcu + cm.ce.Pcore, Llk, vio: isFinite(vio) ? vio : 1e9, T: et.T, R: R || undefined });
             continue;
           }
-          local.push({ mi: cm.mi, wsel: idx.slice(), Ptot, Llk });
+          local.push({ mi: cm.mi, wsel: idx.slice(), Ptot, Llk, T: et.T, R, pre });
         }
         return;
       }
@@ -285,6 +309,31 @@ class Otimizador {
     local.forEach((r) => (r.pen = r.wsel.reduce((s, j, k) => s + F.penalidadeFio(cand[k][j].wire), 0)));
     const P = this.naoDominados(local, [(r) => r.Ptot, (r) => r.Llk, (r) => r.pen]);
     return this.amostrarFronteira(P, 6, (r) => r.Ptot, (r) => r.pen).map((r) =>
-      ({ ci, mi: r.mi, N: N.slice(), arr: A.arr, wires: r.wsel.map((j, k) => cand[k][j].wire), Ptot: r.Ptot, Llk: r.Llk, pen: r.pen }));
+      ({ ci, mi: r.mi, N: N.slice(), arr: A.arr, wires: r.wsel.map((j, k) => cand[k][j].wire), Ptot: r.Ptot, Llk: r.Llk, pen: r.pen, T: r.T, R: r.R || undefined, pre: r.pre || undefined }));
+  }
+
+  // um projeto avaliado com o modelo 2D (modelo "2d" da busca): avaliação completa na temperatura
+  //  estimada pelo 1D (d.T) e o modelo em camadas com a rede térmica, em equilíbrio eletrotérmico.
+  //  pre = montagem de outro material da mesma combinação. Devolve R (com R.v1d) ou null
+  avaliar2D(ctx, d, pre) {
+    const R = MODELOS.avaliador.avaliarEm(d, MODELOS.termico.ctxEm(ctx, d.T));
+    R.T = d.T;
+    if (!R.pcs || !R.ce) return null;
+    return MODELOS.modelo2d.aplicar(R, ctx, pre) ? R : null;
+  }
+
+  // equilíbrio eletrotérmico de um candidato pela Rth (termico.equilibrio): Pcu foi calculada à
+  //  temperatura de referência ctx.op.T; a perda no núcleo a cada T fica guardada em cm (por 0,5 °C)
+  equilibrio(ctx, core, cm, Pcu) {
+    const mat = ctx.mats[cm.mi];
+    if (!cm.pT) cm.pT = new Map();
+    const PnucEm = (T) => {
+      const k = Math.round(T * 2);
+      let p = cm.pT.get(k);
+      if (p === undefined) { p = MODELOS.nucleo.perdaEm(core, mat, cm.ce, ctx, k / 2); cm.pT.set(k, p); }
+      return p;
+    };
+    // acima de 3× a elevação máxima o projeto já está fora: para a iteração (e o disparo térmico)
+    return MODELOS.termico.equilibrio(core, Pcu, ctx.op.T, PnucEm, ctx.op.Tamb, ctx.op.Tamb + 3 * ctx.tgt.dT);
   }
 }

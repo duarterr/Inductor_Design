@@ -14,6 +14,7 @@ header{display:flex;align-items:center;gap:14px;padding:8px 18px;background:var(
 header h1{font-size:15px;font-weight:600;margin:0;letter-spacing:.2px}
 header h1 span{color:var(--accf);font-weight:500}
 .brand{display:flex;align-items:center;gap:12px}.brand .org{font-size:11.5px;color:var(--accf);opacity:.95;margin-top:1px}
+.brand .hsub{font-size:11.5px;color:#c9d6ee;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .logo{display:inline-flex;align-items:center;height:40px}.logo img{max-height:36px;max-width:150px;display:block}.logo.plate{background:#fff;border-radius:6px;padding:3px 6px}.vsep{width:1px;height:30px;background:rgba(255,255,255,.35)}header h1 span{color:#c9d6ee;font-weight:400;font-size:13px}
 header .pn{background:var(--brand2);color:#f3f6fb;border:1px solid var(--brand3);border-radius:6px;padding:5px 8px;font:inherit;width:180px}
 header select{background:var(--brand2);color:#f3f6fb;border:1px solid var(--brand3);border-radius:6px;padding:5px 8px;font:inherit}
@@ -35,7 +36,7 @@ button{font:inherit;cursor:pointer}
 .lcol{position:sticky;top:var(--topo,96px);align-self:start;min-width:0}
 .pjbar{display:flex;align-items:center;gap:8px;background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin-bottom:10px;min-height:48px}.pjbar .sp{flex:1}
 .pjbar .bs,.pvbar .bs{color:var(--ink);border-color:#ccd3de;background:#fff}.pjbar .bs:hover{background:var(--sel)}
-#inputs{max-height:calc(100vh - var(--topo,96px) - 64px);overflow:auto;padding-right:4px}
+#inputs{max-height:calc(100vh - var(--topo,96px) - 64px);overflow:auto;padding-right:4px;container:ent/inline-size}
 /* uma coluna (celular, janela estreita ou zoom alto): as entradas rolam com a página, sem ficar
    por cima dos resultados; só a barra de botões fica presa no topo enquanto se editam as entradas */
 @media (max-width:1100px){
@@ -214,6 +215,7 @@ input.pin{width:52px;text-align:center}
 .diag .dt1{font:600 13px "IBM Plex Sans",sans-serif}.diag .dt2{font:11.5px "IBM Plex Sans",sans-serif;fill:#2e3a4f}.diag .dpin{font:10.5px "IBM Plex Mono",monospace;fill:#2e3a4f}
 /* aba Tabelas: formulários de inclusão e linhas acrescentadas pelo usuário */
 .addf{margin-top:4px}
+.addg[hidden],.figw[hidden]{display:none}
 .addg{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px 10px;margin:4px 0 6px}
 .addg input[type=number],.addg input[type=text],.addg select{width:100%} .addg .ff{justify-content:flex-end} .addg .ff>.fl{flex:0 0 auto}
 .addg.addc{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))} .addc textarea{margin-top:0}
@@ -248,7 +250,7 @@ header .org{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} header h1
 header button,header label.bs{white-space:nowrap;flex:0 0 auto}
 header .sp{min-width:8px}
 @media (max-width:1150px){header h1{font-size:13.5px}}
-@media (max-width:900px){header .vsep,header .org{display:none} header{gap:8px;padding:8px 10px}}
+@media (max-width:900px){header .vsep,header .org,header .hsub{display:none} header{gap:8px;padding:8px 10px}}
 
 /* ajustes gerais: grade de uma coluna, busca, editor dentro do card da tabela, cards do detalhe com a imagem centrada */
 .g1{display:grid;grid-template-columns:1fr;gap:6px;margin-top:6px} .g1 .fld .fl{flex:0 0 110px} .g1 .fld select{flex:1 1 auto;min-width:0}
@@ -286,12 +288,21 @@ header select.lang{background:var(--brand2);color:#f3f6fb;border:1px solid var(-
   .tabs button{white-space:nowrap;padding:8px 10px}
   .g2{grid-template-columns:1fr}
   .awgf>.fl{flex:0 0 calc(100% - 106px)}
-  .wgrid{grid-template-columns:max-content 1fr max-content 1fr}
+}
+/* coluna de entradas estreita (pela largura da própria coluna, não da janela: fonte maior, zoom ou
+   coluna de 400 px): campos em uma coluna; nos enrolamentos, pinos e forma em linhas próprias */
+@container ent (max-width:440px){
+  .g2{grid-template-columns:1fr}
+  .awgf>.fl{flex:0 0 calc(100% - 106px)}
+  .wgrid{grid-template-columns:max-content minmax(0,1fr) max-content minmax(0,1fr)}
   .wgrid .wdir{grid-column:1/-1;justify-self:start}
   .wgrid>label:nth-child(5n+3){margin-left:0}
   .wr .irms{flex:1 1 100%}
   select.wforma{width:auto;max-width:100%}
 }
+/* nada sai do card: caixas e listas encolhem, linhas quebram em vez de vazar */
+#inputs .wdir{flex-wrap:wrap;min-width:0;max-width:100%} #inputs .wgrid .wc{min-width:0}
+#inputs select{max-width:100%;min-width:0} #inputs .irms{overflow-wrap:anywhere}
 
 /* card do modelo de campo 2D */
 .m2dbox .small { font-size: 12px; line-height: 1.4; margin-top: 8px; }
@@ -304,7 +315,10 @@ header select.lang{background:var(--brand2);color:#f3f6fb;border:1px solid var(-
 .m2s{margin-bottom:14px} .m2s h4{margin:4px 0 6px;font-size:13.5px;color:var(--brand)} .m2s h4 .muted{font-weight:400}
 .m2g .aj,.m2s .aj,.m2kv .aj{font-size:11.5px;color:#6b7078;line-height:1.35;margin-top:2px}
 .m2g p.aj,.m2s p.aj{margin:6px 0}
+/* explicações do card 2D nos tooltips: cursor de ajuda, sem sublinhado */
+.m2kv td.dica2d,.m2s h4.dica2d,.ch.dica2d b{cursor:help}
 .m2mat th,.m2mat td{vertical-align:top} .m2mat td.dia{font-weight:600}
 .m2tab tr.tot td{font-weight:600;border-top:1px solid var(--line)} .m2tab tr.quente td{background:#fdecea}
 svg.tcirc{width:100%;max-width:560px;height:auto;color:#1c2127;margin:2px 0 4px}
 figure.fig-rede{margin:10px 0} svg.rede{width:100%;max-width:640px;height:auto;color:#1c2127} figure.fig-rede figcaption{font-size:12px;color:#6b7078}
+figure.fig-fluxo{margin:10px 0} svg.fluxo{width:100%;max-width:700px;height:auto;color:#1c2127} figure.fig-fluxo figcaption{font-size:12px;color:#6b7078}

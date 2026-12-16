@@ -1,7 +1,5 @@
 // ===================================================================
-//  Rede térmica do componente (regime permanente), como no capítulo 7 de Ewald (2026) e no
-//  framework de modelagem de magnéticos de J. R. Neusser (power_magnetics 0.6.0, BSD-3), cujas
-//  resistências esta classe reproduz:
+//  Rede térmica do componente (regime permanente), como no capítulo 7 de Ewald (2026):
 //   nós: corpo do núcleo, perna central e cada bloco de enrolamento (uma camada ou porção);
 //   perna central → corpo: condução com geração uniforme, R = h/(12·κ·A) (h = 2D − entreferro);
 //   corpo → ambiente: convecção natural nas faces verticais, topo e base + radiação;
@@ -18,7 +16,7 @@
 // ===================================================================
 class RedeTermica {
   constructor() {
-    // materiais e contorno padrão do framework
+    // condutividades e emissividades padrão
     this.mat = { kCarretel: 0.2, kCobre: 400, kNucleo: 5, kIsol: 0.41, epsNucleo: 0.9, epsEnrol: 0.8 };
     this.g = 9.80665;
     this.sigma = 5.670374419e-8;
@@ -73,7 +71,7 @@ class RedeTermica {
 
   // condutividade homogeneizada de um bloco de enrolamento (W/m/K): média geométrica entre o cobre
   //  e o isolante, ponderada pela fração de cobre ks (Ewald, 2026, seç. 7.4.4).
-  //  litz: ks = n·ds²/D² (como no framework); fio maciço/TIW: fração de cobre na célula quadrada
+  //  litz: ks = n·ds²/D²; fio maciço/TIW: fração de cobre na célula quadrada
   //  (extensão, sem validação); folha: série (radial) e paralelo (axial) de cobre e isolação
   condutividade(fio) {
     const M = this.mat;
@@ -94,7 +92,7 @@ class RedeTermica {
   //          abaInf, abaSup (y onde começa e termina a câmara: abas do carretel) }
   //  blocos = [{ x1, x2, y1, y2 (m, x a partir da perna central, y a partir da base da janela),
   //             mlt (espira média), kt, ka, P (W) }]
-  //  opcoes.fendaAxial: "ar" (fresta de ar entre a aba e o bloco, como no framework) ou "carretel"
+  //  opcoes.fendaAxial: "ar" (fresta de ar entre a aba e o bloco) ou "carretel"
   montar(nuc, jan, blocos, opcoes = {}) {
     const M = this.mat, nB = blocos.length, tol = 1e-9;
     const N = nB + 2, CORPO = 0, PERNA = 1, nb = (i) => i + 2;
@@ -107,7 +105,7 @@ class RedeTermica {
     arestas.push({ a: CORPO, b: -1, tipo: "nucleo_base", conv: { A: nuc.St, L: nuc.Ltopo, orient: "bottom" }, eps: M.epsNucleo, Rs: 0 });
     const ov = (a1, a2, b1, b2) => Math.max(0, Math.min(a2, b2) - Math.max(a1, b1));
     // comprimentos característicos da convecção: medidos no grupo do bloco (b.grupo; no app, a
-    //  porção de enrolamento, como um bloco do framework), não em cada camada fina, que inflaria
+    //  porção de enrolamento), não em cada camada fina, que inflaria
     //  h = k/L com Nu = 1. Sem grupo, o próprio bloco. Hv = altura do grupo, Wax = espessura
     const grupo = (b, i) => (b.grupo !== undefined ? b.grupo : "#" + i);
     const ext = {};
@@ -181,12 +179,13 @@ class RedeTermica {
 
   // resolve a rede para perdas Pcore (W) e P de cada bloco (W), ambiente Tamb (°C).
   //  Devolve { T: [°C por nó], Tmax, imax, iter, ok, Q (perdas por nó), R (resistências finais) }
-  resolver(rede, Pcore, Pblocos, Tamb) {
+  //  T0 (opcional, °C por nó): ponto de partida (a solução anterior, nas iterações eletrotérmicas)
+  resolver(rede, Pcore, Pblocos, Tamb, T0) {
     const N = rede.N, Ta = Tamb + 273.15;
     const Q = new Array(N).fill(0);
     Q[0] = Pcore * (1 - rede.fcl); Q[1] = Pcore * rede.fcl;
     Pblocos.forEach((p, i) => (Q[i + 2] = p));
-    let T = new Array(N).fill(Ta + 20), it = 0, ok = false, Rf = [];
+    let T = T0 && T0.length === N ? T0.map((t) => t + 273.15) : new Array(N).fill(Ta + 20), it = 0, ok = false, Rf = [];
     for (; it < this.maxIter; it++) {
       const A = Array.from({ length: N }, () => new Array(N).fill(0)), bvec = new Array(N).fill(0);
       Rf = rede.arestas.map((e) => {
@@ -208,7 +207,7 @@ class RedeTermica {
       const Tn = this.gauss(A, bvec);
       let dmax = 0;
       for (let i = 0; i < N; i++) { const v = T[i] + this.relax * (Tn[i] - T[i]); dmax = Math.max(dmax, Math.abs(v - T[i])); T[i] = v; }
-      if (dmax < 1e-6) { ok = true; break; }
+      if (dmax < 1e-3) { ok = true; break; } // 0,001 K: bem abaixo da incerteza da rede
     }
     const Tc = T.map((t) => t - 273.15);
     let imax = 0;

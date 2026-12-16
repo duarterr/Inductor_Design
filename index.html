@@ -19,6 +19,7 @@
           class="vsep"></span>
         <div>
           <h1 data-i18n>Projeto de transformadores e indutores</h1>
+          <div class="hsub" data-i18n>Núcleos de ferrite com carretel e enrolamentos em camadas</div>
           <div class="org" id="orgName"></div>
         </div>
       </div>
@@ -70,8 +71,7 @@
     <ol>
       <li><b>Novo</b> (aba Projeto) volta às entradas de exemplo; <b>Exemplos</b> carrega um indutor, um flyback ou um transformador prontos para calcular. Se for gerar o PDF, preencha o card
         <b>Identificação do projeto</b> (nome, projetista, cliente) na coluna de entradas; ele não afeta o cálculo.</li>
-      <li><b>Operação (pior caso)</b>: frequência de comutação, L vista do enrolamento 1, temperaturas do cobre e do
-        núcleo e o número de harmônicos (15 basta na maioria dos casos). Use o ponto de operação mais exigente: menor
+      <li><b>Operação (pior caso)</b>: frequência de comutação, L vista do enrolamento 1, temperatura ambiente e o número de harmônicos (15 basta na maioria dos casos). Use o ponto de operação mais exigente: menor
         tensão de entrada, maior carga.</li>
       <li><b>Fluxo</b>: <i>pela corrente</i> para indutores, indutores acoplados e flyback (o núcleo guarda energia);
         <i>pela tensão</i> para transformadores (forward, ponte, LLC, DAB, push-pull), informando V e a forma da tensão
@@ -178,6 +178,95 @@
       <li><b>Comparar</b>: marque projetos na tabela e compare lado a lado.</li>
     </ul>
 
+    <h2>Quanto confiar nos resultados</h2>
+    <p>Vale só para o que a ferramenta modela: núcleo de ferrite da tabela (E, EFD, ETD, PQ, RM, ATQ) com carretel,
+      enrolamentos em camadas concêntricas bem arrumadas, um entreferro no centro da perna central e um único ponto de
+      operação (ver <b>Escopo</b> na aba Sobre). Dentro disso, a ferramenta compara bem opções entre si (núcleos,
+      materiais, fios, arranjos), porque usa o mesmo modelo para todas; os valores absolutos, principalmente perdas no
+      núcleo e temperatura, precisam de protótipo. <b>Bom</b>: validado ou com erro pequeno e conhecido.
+      <b>Incerto</b>: suposição forte, sem validação ou com erro conhecido grande. <b>Ruim</b>: efeito real que não
+      está modelado; o resultado sai otimista ou errado onde ele importa.</p>
+    <h3>Indutor (um enrolamento)</h3>
+    <p><b>Bom</b></p>
+    <ul>
+      <li><b>Indutância e entreferro</b> do modelo em camadas: −1,4% contra a solução de referência no E20/10/6; 0,2% a
+        7% das indutâncias medidas na tese [14]. O entreferro da busca 1D costuma diferir 5% a 20% do 2D: use o do 2D.</li>
+      <li><b>Bpk</b> = L·Ipk/(N·Ae), com Ae do datasheet.</li>
+      <li><b>Perdas no cobre em fio redondo e litz</b>: Bessel e proximidade por camada e por harmônico, com o campo do
+        entreferro; na tese, 5% a 21% das resistências CA medidas.</li>
+      <li><b>Ocupação da janela</b>, com os diâmetros reais dos fios e as medidas úteis dos carretéis.</li>
+      <li><b>Capacitância própria</b>: −7% e +1% nos protótipos da tese.</li>
+    </ul>
+    <p><b>Incerto</b></p>
+    <ul>
+      <li><b>Perdas no núcleo</b>: curvas senoidais e típicas de datasheet (±20% entre peças; no N87, medidas abertas
+        deram cerca de 40% a mais a 170 mT e 100 kHz), adaptadas pela iGSE à forma de onda.</li>
+      <li><b>Cobre perto do entreferro</b>: a corrente é espalhada na camada; a camada junto do entreferro pode sair
+        baixa (−11% no E20). A busca 1D não vê o espraiamento; só o 2D.</li>
+      <li><b>Temperatura</b>: a rede térmica confere com uma solução de referência da mesma rede, não com medição;
+        núcleo sozinho no ar parado; condutividade da camada estimada. Na busca 1D, fórmula empírica pelo Ve. Trate o
+        ΔT como ordem de grandeza.</li>
+      <li><b>Bsat e µr fixos</b> (Bsat a 100 °C, µr inicial): não mudam com temperatura nem polarização.</li>
+      <li><b>Geometria de RM e ATQ</b>, em parte estimada no desenho; carretel diferente do do datasheet muda b e h.</li>
+    </ul>
+    <p><b>Ruim (não modelado)</b></p>
+    <ul>
+      <li><b>Polarização CC nas perdas do núcleo</b>: num indutor em CCM com corrente média alta, a perda real é maior.</li>
+      <li><b>Perda no núcleo perto do entreferro</b> e <b>relaxação</b> depois de um tempo morto (DCM).</li>
+      <li><b>Folha perto do entreferro</b>: Dowell 1D sem o campo do entreferro nem efeito de borda; pode subestimar
+        muito.</li>
+      <li><b>Entreferro distribuído</b> ou nas pernas externas, e o ponto quente dentro da camada.</li>
+    </ul>
+    <h3>Indutor acoplado e flyback (fluxo pela corrente)</h3>
+    <p>Tudo o que vale para o indutor, mais:</p>
+    <p><b>Bom</b></p>
+    <ul>
+      <li><b>Matriz de indutâncias</b> (2D): menos de 0,3% da solução de referência num núcleo de três enrolamentos.</li>
+      <li><b>Circuito Γ</b> de cada enrolamento: reproduz L1, Lj e M e nunca dá dispersão negativa.</li>
+      <li><b>Perdas no cobre por enrolamento</b> em condução alternada, com o campo dos que não estão conduzindo.</li>
+    </ul>
+    <p><b>Incerto</b></p>
+    <ul>
+      <li><b>Dispersão em valor absoluto</b> (4% da referência entre P e S1): depende da posição real das camadas,
+        da fita e do abaulamento. Serve para comparar arranjos; a busca usa a do 1D.</li>
+      <li><b>Base de tempo comum das correntes</b> (o 2º enrolamento começa quando o 1º termina, invertido no tempo):
+        escolha desta ferramenta, sem validação à parte.</li>
+      <li><b>Capacitâncias entre enrolamentos</b>: não validadas.</li>
+      <li><b>Ramos em paralelo</b> (P‖2): supõe a corrente dividida igualmente; o app só alerta.</li>
+    </ul>
+    <p><b>Ruim (não modelado)</b></p>
+    <ul>
+      <li><b>Formas de onda reais</b>: sem a oscilação da dispersão, o snubber e a recuperação do diodo.</li>
+      <li><b>Polarização CC e perda no entreferro</b>: o flyback tem as duas.</li>
+    </ul>
+    <h3>Transformador (fluxo pela tensão)</h3>
+    <p>Tudo o que vale para o indutor, mais:</p>
+    <p><b>Bom</b></p>
+    <ul>
+      <li><b>Matriz de indutâncias e circuito Γ</b> (2D), como no indutor acoplado.</li>
+      <li><b>Efeito da intercalação</b> (P/2 S P/2 e afins): o 2D calcula o campo com todos os enrolamentos juntos, e a
+        redução de dispersão e de perdas por proximidade aparece nos números.</li>
+      
+    </ul>
+    <p><b>Incerto</b></p>
+    <ul>
+      <li><b>Dispersão em valor absoluto</b>: mesma ressalva do indutor acoplado; num LLC ou numa ponte com ZVS, meça.</li>
+      <li><b>Indutância magnetizante sem entreferro</b>: depende do µr, que varia com temperatura, indução e de peça
+        para peça (±25% é comum).</li>
+      <li><b>Perdas no núcleo</b>: a mesma incerteza das curvas, mas sem polarização CC; mais perto das condições
+        das curvas que no indutor.</li>
+      <li><b>Perdas no cobre da busca 1D</b>: Dowell por porção supõe que as ampère-espiras se cancelam entre porções;
+        o 2D não precisa dessa suposição.</li>
+      <li><b>Capacitâncias entre enrolamentos e equivalente</b>: não validadas; a equivalente supõe a mesma tensão
+        por espira, todos os enrolamentos no mesmo sentido e os inícios ligados como o app supõe.</li>
+    </ul>
+    <p><b>Ruim (não modelado)</b></p>
+    <ul>
+      <li><b>Isolação</b>: margens, fita e TIW vêm das entradas; a ferramenta não verifica norma, distância de
+        escoamento nem distância através da isolação.</li>
+      <li><b>Desbalanço de fluxo</b> (componente CC por assimetria da ponte) e ruído de modo comum.</li>
+    </ul>
+
     <h2>Abrir e salvar</h2>
     <ul>
       <li><b>Salvar</b> grava em .json as entradas, os núcleos, materiais e fios acrescentados na aba Tabelas e, se
@@ -196,6 +285,17 @@
 
     <h2>Modelos e premissas</h2>
     <p>Números entre colchetes: referências da aba Sobre.</p>
+    <h3>Fluxo da otimização e do cálculo</h3>
+    <figure class="fig-fluxo">
+      <svg class="fluxo" viewBox="0 0 760 804" role="img" aria-label="Fluxograma da otimização e do cálculo" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, sans-serif" font-size="12"><defs><marker id="fa-pt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><rect x="70" y="10" width="460" height="54" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="33" text-anchor="middle" fill="currentColor">Entradas: correntes, L, limites, T ambiente,</text><text x="300.0" y="49" text-anchor="middle" fill="currentColor">núcleos, materiais, fios e arranjos selecionados</text><path d="M300 64V90" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-pt)"/><rect x="40" y="82" width="520" height="292" rx="8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="6 4"/><text x="52" y="100" text-anchor="start" font-size="12" fill="currentColor">para cada núcleo × espiras N1 × arranjo</text><rect x="70" y="110" width="460" height="38" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="133" text-anchor="middle" fill="currentColor">Materiais viáveis: Bpk ≤ Bmax, AL e entreferro ≤ máx.</text><path d="M300 148V164" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-pt)"/><rect x="70" y="164" width="460" height="54" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="187" text-anchor="middle" fill="currentColor">Fios candidatos de cada enrolamento: J, altura, perda 1D (Dowell)</text><text x="300.0" y="203" text-anchor="middle" fill="currentColor">a T ref = T amb + ΔT máx.; fronteira perda × altura × fios</text><path d="M300 218V234" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-pt)"/><rect x="70" y="234" width="460" height="54" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="257" text-anchor="middle" fill="currentColor">Combinações: perdas em equilíbrio eletrotérmico, pela Rth (1D) ou,</text><text x="300.0" y="273" text-anchor="middle" fill="currentColor">em Somente 2D, pelo modelo em camadas e a rede térmica</text><path d="M300 288V304" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-pt)"/><rect x="70" y="304" width="460" height="38" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="327" text-anchor="middle" fill="currentColor">Limites ΔT, dispersão e entreferro; Pareto do grupo (até 6)</text><path d="M530 323H585V130H530" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-pt)"/><text x="592" y="226.5" text-anchor="start" font-size="11" fill="currentColor">próximo grupo</text><path d="M300 342V400" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-pt)"/><rect x="70" y="400" width="460" height="54" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="423" text-anchor="middle" fill="currentColor">Avaliação completa de cada viável na sua temperatura</text><text x="300.0" y="439" text-anchor="middle" fill="currentColor">(repete até T mudar menos de 0,5 °C; em Somente 2D, já feita)</text><path d="M300 454V472" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-pt)"/><rect x="70" y="472" width="460" height="54" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="495" text-anchor="middle" fill="currentColor">Nota e ordenação; guardados: 6000 de maior nota,</text><text x="300.0" y="511" text-anchor="middle" fill="currentColor">20 melhores por núcleo × material, fronteira de Pareto</text><path d="M300 526V542" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-pt)"/><path d="M300 542L370 567.0L300 592L230 567.0Z" fill="#fff" stroke="currentColor" stroke-width="1.4"/><text x="300" y="571.0" text-anchor="middle" font-size="12" fill="currentColor">Refino?</text><path d="M300 592V618" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-pt)"/><text x="308" y="609" text-anchor="start" font-size="11" fill="currentColor">1D + refino 2D: os Projetos no 2D primeiros</text><rect x="70" y="618" width="360" height="54" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="250.0" y="641" text-anchor="middle" fill="currentColor">Modelo em camadas (Ewald): campo na janela, entreferro</text><text x="250.0" y="657" text-anchor="middle" fill="currentColor">para a L alvo, matriz L, perdas por camada</text><rect x="550" y="618" width="190" height="54" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="645.0" y="641" text-anchor="middle" fill="currentColor">Rede térmica: T de</text><text x="645.0" y="657" text-anchor="middle" fill="currentColor">cada camada e do núcleo</text><path d="M430 637.0H550" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-pt)"/><path d="M550 653.0H430" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-pt)"/><text x="490" y="632.0" text-anchor="middle" font-size="10" fill="currentColor">perdas</text><text x="490" y="667.0" text-anchor="middle" font-size="10" fill="currentColor">temperaturas</text><text x="490" y="679.0" text-anchor="middle" font-size="10" fill="currentColor">(até 0,2 °C)</text><path d="M250 672V698" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-pt)"/><rect x="70" y="698" width="460" height="38" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="721" text-anchor="middle" fill="currentColor">Limites conferidos de novo; quem sai é retirado; reordena</text><path d="M300 736V756" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-pt)"/><rect x="70" y="756" width="460" height="38" rx="6" fill="#fff" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="779" text-anchor="middle" fill="currentColor">Tabela, gráfico, detalhe do projeto, relatório PDF</text><path d="M230 567.0H20V775H70" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-pt)"/><text x="224" y="561.0" text-anchor="end" font-size="11" fill="currentColor">Somente 1D / Somente 2D</text></svg>
+      <figcaption>Do pedido ao resultado. A busca (tracejado) testa cada núcleo × espiras × arranjo com os modelos 1D;
+        os viáveis são recalculados por completo na sua temperatura, ordenados pela nota e, conforme o campo Modelo,
+        reavaliados com o modelo em camadas e a rede térmica.</figcaption>
+    </figure>
+    <p>Só a temperatura ambiente é dada. As perdas no cobre (resistividade) e no núcleo (curva Pv×T) dependem da
+      temperatura, e a temperatura depende das perdas; cada projeto é calculado no ponto em que as duas coisas
+      concordam (equilíbrio eletrotérmico, abaixo). Isso custa algumas avaliações a mais por projeto (a busca fica
+      cerca de 20% mais lenta) e tira da tela as temperaturas de cobre e de núcleo, que antes eram chutes.</p>
     <h3>Busca e nota</h3>
     <p>Para cada núcleo e material selecionados, varre, uma a uma, as espiras do enrolamento de referência, de N mínimo
       (Bpk ≤ Bmax) até o limite do entreferro máximo (lg sem espraiamento) ou da janela cheia, mantendo as relações de
@@ -272,14 +372,11 @@
       <li>Bpk = L·Ipk/(N·Ae) com Ipk do 1º enrolamento. Em pulso, ΔB = Bpk; em CCM, ΔB = L·ΔI/(N·Ae).</li>
       <li>Perdas no núcleo: quando o material tem curvas Pv×B de datasheet (no banco <code>materiais.js</code>),
         o app interpola a perda senoidal no ponto de operação em log-log — obtendo α e β locais, que variam com f e B —
-        e a iGSE [3] adapta para a onda triangular/trapezoidal; a curva Pv×T corrige a temperatura do núcleo (informe
-        T cobre e T núcleo separadamente). Materiais sem curva usam o iGSE de Steinmetz [4] de um ponto (Pv100/α/β do
+        e a iGSE [3] adapta para a onda triangular/trapezoidal; a curva Pv×T corrige a perda para a temperatura do núcleo,
+        que sai do equilíbrio eletrotérmico. Materiais sem curva usam o iGSE de Steinmetz [4] de um ponto (Pv100/α/β do
         banco de materiais), sem correção de temperatura. É sempre uma estimativa: as curvas são senoidais e típicas
         (dispersão de ±20% entre peças) e não incluem polarização CC nem a perda extra do entreferro, que o flyback tem.
-        Os materiais “N87 MagNet”, “3C94 MagNet” e “78 MagNet” usam as medidas da base aberta MagNet [18] a 25, 50, 70 e
-        90 °C, interpoladas na temperatura do núcleo (fora da faixa, a mais próxima); no N87, elas dão perdas bem maiores
-        que as curvas do datasheet em indução alta (cerca de +40% a 170 mT, 100 kHz e 70 °C). As curvas e as medidas são lidas
-        na amplitude ΔB/2 da excursão do projeto.</li>
+        As curvas são lidas na amplitude ΔB/2 da excursão do projeto.</li>
       <li>No pulso, o tempo de subida = condução do 1º enrolamento; o tempo de descida = maior condução entre os
         secundários (sem secundário: o resto do período). Em CCM, subida e descida iguais (meio período cada).</li>
       <li>Entreferro: <code>lg = F·µ0N²Ae/L − le/µr</code>, com espraiamento [5] <code>F = 1 + lg/√Ae·ln(2G/lg)</code>
@@ -294,47 +391,92 @@
       litz comerciais). A altura de cada porção é multiplicada pelo fator de abaulamento. Nos núcleos (nucleos.js), Ae,
       le, Ve e lN são de datasheet [9]; a largura b, a altura h (h = AN/b), o tubo e o contorno na placa vêm dos desenhos
       dos carretéis nos datasheets: confira com o seu carretel.</p>
-    <h3>Modelo de campo 2D (reavaliação depois da busca e projeto selecionado)</h3>
-    <p>O modelo de campo 2D refaz um projeto com o campo magnético 2D na janela do núcleo, nas mesmas posições de
-      camadas e espiras do corte desenhado. Leva de 0,05 a 0,2 s por projeto, caro demais para os milhares de
-      candidatos da busca, que usa os modelos 1D. O campo <b>Modelo</b> (Otimização) tem três opções: <b>Somente 1D</b>;
-      <b>1D + refino 2D</b> (padrão), em que depois da busca os <b>Projetos no 2D</b> primeiros (padrão 50, uns 5 s) são
-      reavaliados; e <b>Somente 2D</b>, em que todos os projetos guardados da busca são reavaliados (os 6000 de maior nota, os 20
-      melhores de cada núcleo × material e a fronteira de Pareto: alguns milhares, minutos). Os candidatos continuam saindo da busca 1D, e um projeto que o 1D descartou ou não guardou não chega
-      ao 2D. Nos reavaliados,
-      perdas no cobre, ΔT, dispersão e entreferro passam a ser os do 2D, os limites são conferidos de novo (quem deixa
-      de atender sai) e esses projetos são reordenados pela nota com os valores 2D. Eles ficam no topo da lista, antes
-      dos que só têm o 1D (os números dos dois modelos não se comparam). Na tabela, o entreferro do 2D vem marcado
-      com ²ᴰ; a folha de bobinagem traz esse entreferro, com o do 1D entre parênteses. Em Somente 1D, tudo fica com os
-      modelos 1D, como antes. O card <b>Modelo de campo 2D</b> do detalhe mostra, para o projeto selecionado, os
-      valores 2D ao lado dos 1D.</p>
+    <h3>Temperaturas (equilíbrio eletrotérmico)</h3>
+    <p>A entrada <b>T ambiente</b> (padrão 25 °C) é a única temperatura informada. As do cobre e do núcleo saem por
+      iteração, em três níveis:</p>
     <ul>
-      <li><b>Campo</b>: solução de Roth [15] em série dupla de Fourier, com cada camada como um bloco de densidade de
-        corrente uniforme. O entreferro da perna central vira uma folha fictícia de corrente −N·I (largura 1% da janela),
-        o que permite tratar indutores e transformadores com entreferro [13]. Os trechos dentro (IW) e fora (OW) da janela
-        são somados por comprimento (trechos retos) ou por ângulo (trechos curvos, com o raio de cada ponto) [14].</li>
-      <li><b>Indutâncias</b>: L<sub>ii</sub> = 2·(W<sub>janela</sub> + W<sub>entreferro</sub> + W<sub>núcleo</sub>)/I<sup>2</sup>
-        e L<sub>ij</sub> pelo caso de MMF total zero [13]. Daí saem o entreferro que dá a indutância alvo, a matriz de
-        indutâncias, os circuitos T (Lm, Lσ) e a dispersão com os secundários em curto.</li>
-      <li><b>Perdas no cobre</b>: efeito pelicular de Bessel e proximidade pelo campo 2D médio na seção de cada condutor,
-        em cada harmônico e com o campo de todos os enrolamentos e do entreferro [16], [17]. No litz entra o campo do
-        próprio feixe; no fio maciço, o campo próprio do condutor é descontado (já está no efeito pelicular). Folha
-        continua com Dowell.</li>
-      <li><b>Geometria</b>: janela e perna central dos núcleos E, EFD, ETD e PQ pelas medidas IEC dos datasheets
-        (<code>geometria.js</code>, do framework de modelagem de magnéticos [19]); nos demais (RM, ATQ e acrescentados)
-        são estimadas pelo carretel, e o card avisa.</li>
-      <li><b>Validação</b>: com a geometria e as correntes dos exemplos do framework [19], o cálculo reproduz a matriz de
-        indutâncias (indutor E20/10/6 com entreferro de 0,6 mm: 164,96 µH contra 164,71 µH; transformador PQ32/20 de
-        3 enrolamentos: diferenças abaixo de 0,03%) e as perdas no cobre em litz (0,201 W contra 0,199 W; 0,497 W contra
-        0,497 W). Montado na própria ferramenta, o indutor E20/10/6 pede 0,600 mm de entreferro, o mesmo dos exemplos;
-        a fórmula 1D dá 0,511 mm. O fio maciço não tem exemplo de validação.</li>
+      <li><b>Busca</b>: os coeficientes de perda no cobre de cada fio são calculados uma vez, na temperatura de referência
+        T ambiente + ΔT máx. Em cada combinação, T = T ambiente + Rth·(Pcu(T) + Pnúcleo(T)) é resolvido por ponto fixo,
+        com a perda no cobre escalada por ρ(T)/ρ(Tref) e a do núcleo recalculada em T. Se a temperatura passa de três vezes
+        o ΔT máx. (ou não converge: disparo térmico), a combinação sai por ΔT.</li>
+      <li><b>Avaliação completa</b>: cada viável é recalculado por inteiro (Dowell, resistividade, profundidade
+        pelicular, perda no núcleo) na temperatura que a busca estimou; o novo ΔT dá a próxima temperatura, até ela mudar
+        menos de 0,5 °C (em geral, uma ou duas rodadas). Cobre e núcleo ficam na mesma temperatura, a da Rth(Ve).</li>
+      <li><b>Modelo 2D</b>: cada camada tem a resistividade da sua temperatura na rede térmica, e o núcleo a perda na
+        temperatura média do corpo e da perna; repete até nenhuma temperatura mudar mais de 0,2 °C. Parte da temperatura
+        do 1D.</li>
+    </ul>
+    <p>O detalhe do projeto mostra a elevação e a temperatura de operação (ambiente + ΔT); o relatório traz as duas.</p>
+    <h3>Modelo de campo 2D (reavaliação depois da busca e projeto selecionado)</h3>
+    <p>O modelo 2D refaz um projeto com o campo magnético na janela do núcleo, nas posições de camadas do corte
+      desenhado, e com a rede térmica, em equilíbrio eletrotérmico. Leva de 0,7 a 2 ms por projeto. O campo
+      <b>Modelo</b> (Otimização) tem três opções: <b>Somente 1D</b>; <b>1D + refino 2D</b> (padrão), em que depois da busca
+      1D os <b>Projetos no 2D</b> primeiros (padrão 50) são reavaliados; e <b>Somente 2D</b>, em que a própria busca avalia
+      cada combinação de fios × material com o modelo 2D e a rede térmica, e a fronteira de Pareto de cada grupo e os
+      limites saem dos valores 2D. O 1D fica só na escolha dos fios candidatos de cada enrolamento (que precisa de
+      milhões de porções avulsas, sem os outros enrolamentos) e num corte das combinações com ΔT 1D acima do dobro do
+      limite. Somente 2D é bem mais lento: com todos os núcleos e dois materiais, o exemplo padrão tem cerca de um
+      milhão de combinações (dezenas de minutos); com poucos núcleos selecionados, segundos. Em 1D + refino 2D, um
+      projeto que o 1D descartou ou não guardou não chega ao 2D. Nos reavaliados, perdas no cobre e no núcleo, ΔT, dispersão e entreferro passam a ser os do 2D, os limites
+      são conferidos de novo (quem deixa de atender sai) e esses projetos são reordenados pela nota com os valores 2D.
+      Eles ficam no topo da lista, antes dos que só têm o 1D (os números dos dois modelos não se comparam). Na tabela,
+      o entreferro do 2D vem marcado com ²ᴰ; a folha de bobinagem traz esse entreferro, com o do 1D entre parênteses. O
+      card <b>Modelo de campo 2D</b> do detalhe mostra, para o projeto selecionado, os valores 2D ao lado dos 1D.</p>
+    <ul>
+      <li><b>Campo</b>: modelo em camadas da tese de Ewald [14] (cap. 3 e 4). A janela é uma pilha de camadas na direção
+        radial: não condutoras (carretel, fitas, ar) e condutoras, com a corrente de cada camada espalhada na sua largura
+        de cobre. Em cada camada, o potencial é a parte média (campo de dispersão de Ampère) mais uma série de cossenos na
+        altura, e os coeficientes saem da continuidade do campo entre camadas, resolvida por recorrência (300
+        harmônicos espaciais, com parada quando convergem). O entreferro vira uma folha de corrente na face da perna
+        central [14], com o fator de correção da permeabilidade do núcleo. Extensão desta ferramenta: a camada
+        condutora pode ocupar só parte da altura (camada incompleta, largura útil do carretel) e pode ter trechos de
+        enrolamentos diferentes. Os trechos dentro (IW) e fora (OW) da janela são somados por comprimento (retos) ou
+        por ângulo (curvos, com o raio de cada camada) [13].</li>
+      <li><b>Indutâncias</b>: da energia do campo em cada camada para correntes unitárias de cada enrolamento, mais a do
+        núcleo e do entreferro [14]. Daí saem o entreferro que dá a indutância alvo, a matriz de indutâncias, a
+        dispersão com os secundários em curto e o circuito Γ (cantiléver) de cada secundário, referido ao primeiro
+        enrolamento: dispersão Lσ = L1 − M²/Lj em série (o que se mede no 1 com o j em curto), magnetização Lm' = M²/Lj
+        em derivação e transformador ideal a:1 com a = M/Lj. Ele reproduz L1, Lj e M sem escolher como dividir a
+        dispersão entre os lados; o circuito T com a relação de espiras, usado até a versão 1.0.27, faz essa escolha e
+        pode dar dispersão negativa num dos lados.</li>
+      <li><b>Capacitâncias</b>: energia elétrica nas camadas isolantes, pelo modelo de caminhos de campo da tese [14]
+        (cap. 5). Só guardam energia as camadas entre duas camadas de condutores vizinhas e entre a primeira e a última
+        camada e o núcleo; a energia entre espiras da mesma camada, entre camadas não vizinhas e nos fios de ligação fica
+        de fora. Entre fios redondos, as linhas de campo são horizontais e passam pelo esmalte, pelo ar e pela fita; com
+        fios de tamanhos diferentes, o caminho é corrigido pelo caminho médio de cada lado; fio contra núcleo ou folha é
+        fio contra placa; folha contra folha é capacitor de placas. O potencial cresce ao longo das espiras de cada
+        camada, em zigue-zague dentro de cada porção (a primeira camada de baixo para cima), e a energia de cada par usa a
+        média do quadrado da diferença de potencial na altura em que as camadas se encaram. O núcleo flutua: fica no
+        potencial que minimiza a energia. Saem a capacitância própria de cada enrolamento (os outros em curto, ligados ao
+        início dele), a capacitância entre cada par de enrolamentos (cada um em curto) e a equivalente vista do primeiro
+        em operação (todos com a mesma tensão por espira). Permissividade 3,2 em esmalte, fita e carretel e 1 no ar,
+        como na tese; no litz, a superfície condutora fica no centro dos fios de fora do feixe, mais 0,04 mm de
+        cobertura. Validação (<code>ferramentas/validar_capacitancia.html</code>): nos protótipos do carretel ETD 59 da
+        tese (cap. 8), 29,3 pF no fio sólido (tese: 31,6 pF calculados, 30,7 a 32,1 pF medidos) e 23,5 pF no litz
+        (23,2 pF calculados, 23,8 a 26,6 pF medidos).</li>
+      <li><b>Perdas no cobre</b>: efeito pelicular de Bessel e proximidade pelo campo médio quadrático de cada camada,
+        em cada harmônico e com o campo de todos os enrolamentos e do entreferro [14]; no litz, por filamento, mais o campo
+        interno do feixe [14]. A resistividade é a da temperatura da camada (equilíbrio eletrotérmico). Folha
+        continua com Dowell, corrigida pela temperatura da camada.</li>
+      <li><b>Geometria</b>: janela e perna central de todos os núcleos da tabela (E, EFD, ETD, PQ, RM e ATQ) pelas medidas dos datasheets
+        (colunas C a cov de <code>nucleos.js</code>) [9]; a figura no card "Núcleo e carretel" e na aba Tabelas mostra o que é cada medida
+        (A, B, C, D, E, F, F2, G). Um núcleo acrescentado pode trazer essas medidas (campo "Geometria" do formulário);
+        sem elas, a janela e a perna são estimadas pelo carretel, e o card avisa.</li>
+      <li><b>Validação</b> (<code>ferramentas/validar_modelo2d.html</code>): contra uma solução de referência que resolve cada
+        espira, com a mesma geometria e as mesmas correntes, o indutor E20/10/6 com entreferro de 0,6 mm dá 162,4 µH contra 164,7 µH (−1,4%) e pede 0,588 mm
+        para 164,7 µH; no transformador PQ32/20 de três enrolamentos, a matriz de indutâncias difere menos de 0,3% e a
+        dispersão P–S1 4%. Perdas no cobre em litz, a 22 °C: 0,177 W contra 0,199 W no E20 (−11%) e 0,468 W contra
+        0,497 W no PQ32 (−6%), porque aqui a corrente é espalhada na camada. A dispersão de
+        duas camadas de altura cheia bate com a fórmula 1D µ0·N²·MLT/h·(b1/3 + d + b2/3). Na tese [14] (cap. 8), o
+        modelo ficou de 0,2% a 7% das indutâncias medidas e de 5% a 21% das resistências CA.</li>
     </ul>
     <h3>Rede térmica (modelo 2D)</h3>
     <p>Nos projetos reavaliados com o modelo 2D, o ΔT deixa de vir da fórmula empírica pelo Ve e passa a sair de uma
-      rede de resistências térmicas [20], a mesma do framework de modelagem de magnéticos [19]. Os nós são o corpo do
+      rede de resistências térmicas [14]. Os nós são o corpo do
       núcleo, a perna central e cada camada do enrolamento, cada uma com a perda que o modelo 2D calculou para ela; a
       perda no núcleo se divide entre perna e corpo pelo volume. A temperatura do ar vem da entrada <b>T ambiente</b>
-      (padrão 25 °C), e o ΔT é a elevação do nó mais quente sobre ela.</p>
+      (padrão 25 °C), e o ΔT é a elevação do nó mais quente sobre ela. As temperaturas voltam às perdas (resistividade
+      de cada camada e perda no núcleo) até convergirem.</p>
     <figure class="fig-rede">
       <svg class="rede" viewBox="0 0 760 300" role="img" aria-label="Rede térmica" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, sans-serif" font-size="12">
         <g fill="none" stroke="currentColor" stroke-width="1.4">
@@ -364,7 +506,7 @@
     </figure>
     <ul>
       <li><b>Núcleo</b>: a perna central conduz ao corpo com geração uniforme, <code>R = h/(12·κ·A)</code> (h = 2D − entreferro,
-        κ = 5 W/m·K). O corpo troca com o ar por convecção natural (placa vertical de Churchill e Chu [21] nas faces laterais,
+        κ = 5 W/m·K). O corpo troca com o ar por convecção natural (placa vertical de Churchill e Chu [15] nas faces laterais,
         placas horizontais no topo e na base) e por radiação (ε = 0,9), com as propriedades do ar na temperatura média.</li>
       <li><b>Enrolamento</b>: cada camada é um bloco homogêneo, com condutividade pela média geométrica do cobre e do
         isolante ponderada pela fração de cobre. Entre camadas vizinhas, condução pela metade de cada uma e pela fita.
@@ -372,37 +514,44 @@
         às abas, a fração coberta pelas pernas externas (cov) troca com o núcleo pela fresta de ar e por radiação; o resto
         vai ao ambiente por convecção e radiação (ε = 0,8).</li>
       <li><b>Dados do núcleo</b>: além das medidas da janela, a rede usa a largura e a altura externas (A, 2B), as áreas
-        lateral e de topo (Sv, St) e a fração cov, em <code>geometria.js</code>, tiradas do mesmo framework [19]. Nos
-        núcleos fora da tabela (RM, ATQ, E30, E36, E42, E55/28/25, E70 e acrescentados), as áreas saem do Ve pelas razões
-        medianas da tabela, e o card avisa.</li>
-      <li><b>Validação</b>: com as mesmas perdas e geometria, a rede reproduz as temperaturas do framework [19] nó a nó
+        lateral e de topo (Sv, St) e a fração cov, nas mesmas colunas de <code>nucleos.js</code>. Sv, St e cov vazios saem das fórmulas do cabeçalho de <code>nucleos.js</code>; sem a
+        geometria, as áreas saem do Ve pelas razões medianas da tabela, e o card avisa.</li>
+      <li><b>Validação</b>: com as mesmas perdas e geometria, a rede reproduz nó a nó as temperaturas de uma solução de referência da mesma rede
         em seis casos (E20/10/6, E20 quente, E32/16/9, ETD39, PQ26/20 e o transformador PQ32/20 de três enrolamentos):
         diferença de 0,00 K em quatro e de 0,2 a 0,3 K em dois. Montado na ferramenta, com as camadas e o carretel dela e
         as perdas do exemplo (0,191 W no cobre, 0,683 W no núcleo), o indutor E20/10/6 chega a 60,5 °C, contra 61,1 °C
-        no framework. <code>ferramentas/validar_termico.html</code> refaz a comparação dos seis casos.</li>
+        na referência. <code>ferramentas/validar_termico.html</code> refaz a comparação dos seis casos.</li>
     </ul>
     <h3>Créditos</h3>
-    <p>O modelo de campo 2D, a rede térmica, as medidas e superfícies dos núcleos em <code>geometria.js</code> e os
-      exemplos usados na validação seguem o framework de modelagem de magnéticos de Joshua Rauber Neusser [19]
-      (licença BSD 3-Clause), que implementa os modelos de [13], [14], [16], [17] e [20]. A reconstrução em JavaScript
-      foi feita a partir dos artigos e conferida contra as saídas do framework; diferenças e extensões estão marcadas
-      nos comentários do código e na lista abaixo.</p>
+    <p>O modelo em camadas do campo 2D, a rede térmica e o modelo de capacitância seguem a tese de Thomas Gabriel
+      Ewald [14]; a soma dos trechos dentro e fora da janela segue [13]. Diferenças e extensões estão marcadas nos
+      comentários do código e na lista abaixo.</p>
     <h3>Limitações a investigar (modelo 2D e rede térmica)</h3>
     <ul>
-      <li><b>Fio maciço (esmaltado) e TIW</b>: o framework [19] só aceita litz, então não há caso de validação. Nas
-        perdas 2D, o desconto do campo próprio do condutor é extensão desta ferramenta; na rede térmica, a condutividade
+      <li><b>Corrente espalhada na camada</b>: o modelo em camadas não resolve cada espira; o campo médio da camada vale
+        para todas as espiras dela (e para os trechos de enrolamentos diferentes na mesma coluna). Perto do entreferro,
+        onde o campo varia muito dentro da camada, as perdas podem sair baixas (−11% no indutor E20 de validação).</li>
+      <li><b>Condutividade térmica da camada</b>: na rede
+        térmica, a condutividade
         da camada usa a fração de cobre da célula quadrada, em vez das resistências entre camadas pela analogia com a
-        capacitância da tese [20] (seç. 7.4.2), não implementadas. Comparar com medição ou elementos finitos.</li>
-      <li><b>Folha</b>: perdas pelo Dowell 1D; condutividade térmica em série (radial) e paralelo (axial) sem validação.</li>
-      <li><b>Núcleos sem medidas IEC</b> (RM, ATQ, E30, E36, E42, E55/28/25, E70, acrescentados): janela estimada pelo
-        carretel e superfícies pelo Ve. O framework não modela RM; acrescentar as medidas e a forma de cada família.</li>
-      <li><b>Sem acoplamento eletrotérmico</b>: as perdas usam T cobre e T núcleo das entradas, e a rede não realimenta
-        a temperatura nelas. O framework itera (no exemplo E20: 0,199 → 0,191 W no cobre, 0,651 → 0,683 W no núcleo).</li>
-      <li><b>Ponto quente dentro da camada</b> (seç. 7.6 de [20]): não calculado; cada camada tem a temperatura média.</li>
+        capacitância da tese [14] (seç. 7.4.2), não implementadas. Comparar com medição ou elementos finitos.</li>
+            <li><b>Capacitâncias</b>: validadas só pela capacitância própria de dois indutores de três camadas da tese
+        [14] (−7% e +1%). Fora do modelo: arranjo ortocíclico (espiras de uma camada nos vãos da outra, que aumenta a
+        capacitância), energia entre espiras da mesma camada e nos fios de ligação, ar entre fita e fio quando a camada
+        não fica justa. Supõe-se que todas as bobinas são enroladas no mesmo sentido, cada porção começando pela mesma aba
+        do carretel, com as camadas em zigue-zague; outro sentido, ou outra ligação dos inícios e fins, muda a
+        capacitância.</li>
+      <li><b>Folha</b>: perdas pelo Dowell 1D (as camadas de folha da tese [14], eq. 3.54 a 3.58, ainda não estão
+        implementadas); condutividade térmica em série (radial) e paralelo (axial) sem validação.</li>
+      <li><b>Geometria aproximada de RM e ATQ</b>: RM com C, St e o perímetro medidos no desenho do datasheet; ATQ com
+        contorno retangular A × C (o desenho não tem escala). Núcleos acrescentados sem as medidas: janela pelo
+        carretel e superfícies pelo Ve.</li>
+      <li><b>Temperatura única no 1D</b>: na busca e na avaliação completa, cobre e núcleo ficam na mesma temperatura
+        (a da Rth pelo Ve); só o 2D separa camadas e núcleo.</li>
+      <li><b>Ponto quente dentro da camada</b> (seç. 7.6 de [14]): não calculado; cada camada tem a temperatura média.</li>
       <li><b>Montagem</b>: núcleo isolado no ar parado, sem placa, gabinete, ventilação forçada nem orientação; fitas e
         margem contam como material do carretel (0,2 W/m·K) e as frestas como ar parado.</li>
-      <li><b>Polarização CC nas perdas do núcleo</b>: as medidas MagNet com Hdc só cobrem fluxo baixo (até ~95 mT a 15 A/m
-        no N87), fora da faixa dos indutores em CCM; não há modelo.</li>
+      <li><b>Polarização CC nas perdas do núcleo</b>: as curvas de datasheet são sem polarização CC; não há modelo.</li>
       <li><b>Entreferro</b>: um só, no centro da perna central; distribuído ou nas pernas externas não está modelado.</li>
       <li><b>Escopo da reclassificação</b>: em “1D + refino 2D”, só os Projetos no 2D primeiros da busca 1D são reavaliados; em todos os modos os candidatos saem da busca 1D.</li>
     </ul>
@@ -433,17 +582,18 @@
       <li><b>otimizar(entradas, { max })</b>: a mesma busca do botão Calcular; devolve os <code>max</code> melhores
         projetos (padrão 20; 0 = todos). Sem viável, devolve os mais próximos com <code>proximos: true</code>. Com
         <code>opt.modelo</code> = <code>"1d2d"</code> (padrão), os <code>opt.n2d</code> melhores (padrão 50) são reclassificados
-        com o modelo de campo 2D, como na tela (<code>"2d"</code>: todos; <code>"1d"</code>: nenhum); cada projeto diz <code>modelo: "2D"</code> ou <code>"1D"</code> e traz
-        <code>valores_1d</code>. Arquivos antigos com <code>opt.m2d: false</code> valem como <code>"1d"</code>.</li>
+        com o modelo de campo 2D, como na tela, e o refino continua em lotes de <code>opt.n2d</code> enquanto algum projeto só com o 1D tiver nota maior que o melhor do 2D (<code>"2d"</code>: a própria busca em 2D; <code>"1d"</code>: nenhum); cada projeto diz <code>modelo: "2D"</code> ou <code>"1D"</code> e traz
+        <code>valores_1d</code>. </li>
       <li><b>avaliar(entradas, magnetico)</b>: um projeto dado, sem busca (milissegundos; com <code>opt.modelo</code> diferente de <code>"1d"</code>,
-        os valores saem do modelo 2D, de 0,05 a 0,2 s).
+        os valores saem do modelo 2D, cerca de 1 ms a mais).
         <code>magnetico = { nucleo, material, N: [N1, N2, …], arranjo: "P/2 S P/2", fios: [...] }</code>, com cada fio
         <code>{ tipo: "round", awg, npar }</code>, <code>{ tipo: "tiw" | "litz", nome, npar }</code> ou
         <code>{ tipo: "foil", t_mm }</code>. Com <code>avaliar(entradas, magnetico, { modelo2d: true })</code>, o projeto
-        traz também <code>modelo2d</code>: entreferro para a L alvo, matriz de indutâncias, circuitos T, dispersão e
-        perdas no cobre do modelo de campo 2D (dezenas a centenas de ms).</li>
+        traz também <code>modelo2d</code>: entreferro para a L alvo, matriz de indutâncias, circuitos Γ
+        (<code>circuitos_gama</code>), dispersão, perdas no cobre e capacitâncias (<code>capacitancia</code>: própria,
+        entre enrolamentos e equivalente, em pF) do modelo de campo 2D (cerca de 1 ms).</li>
       <li><b>catalogo()</b>: núcleos, materiais, fios (esmaltados, TIW, litz, folhas) e formas de onda disponíveis,
-        com os dados de cada um (Ae, le, Ve, b, h, placa, Bsat, µr…) e as seleções padrão. Os nomes são os que
+        com os dados de cada um (Ae, le, Ve, b, h, placa, tubo, geometria do núcleo, Bsat, µr…) e as seleções padrão. Os nomes são os que
         <code>coreSel</code>, <code>matSel</code>, <code>opt.litzSel</code>, <code>opt.foils</code> e
         <code>magnetico.fios</code> aceitam: filtre o catálogo e passe a seleção nas entradas antes de otimizar.</li>
       <li><b>carregar</b> (mensagem, só de quem abriu a página): mostra um projeto na tela, como o Abrir.
@@ -457,9 +607,9 @@ addEventListener("message", (e) => {
     w.postMessage({ magapi: "carregar", id: 1, entradas, magnetico }, "*");
 });</pre></li>
       <li><b>Resultado</b>: cada projeto traz o próprio <code>magnetico</code> (pode voltar em avaliar),
-        <code>viavel</code>, <code>motivos</code>, <code>alertas</code>, <code>nota</code>, <code>Bpk_T</code>,
-        <code>entreferro_mm</code>, <code>Pcu_W</code>, <code>Pnucleo_W</code>, <code>Ptot_W</code>, <code>dT_C</code>,
-        <code>Llk_uH</code>, <code>ocupacao</code>, <code>volume_cm3</code>, <code>area_placa_cm2</code> e, por
+        <code>viavel</code>, <code>motivos</code>, <code>alertas</code>, <code>nota</code>, <code>Bpk_T</code>, <code>dB_T</code>,
+        <code>entreferro_mm</code>, <code>AL_nH</code>, <code>modelo</code>, <code>valores_1d</code>, <code>Pcu_W</code>, <code>Pnucleo_W</code>, <code>Ptot_W</code>, <code>dT_C</code>, <code>T_operacao_C</code>,
+        <code>Llk_uH</code>, <code>Llk_pct</code>, <code>ocupacao</code>, <code>volume_cm3</code>, <code>area_placa_cm2</code>, <code>placa_mm</code>, <code>fabricacao</code> e, por
         enrolamento, fio, Irms, J, perdas, Rdc, Fr, camadas e comprimento. Erros voltam como
         <code>{ ok: false, erro }</code>.</li>
       <li><b>No console</b> desta página: <code>await MagAPI.otimizar(entradas, { max: 5 })</code> e
@@ -531,7 +681,7 @@ with sync_playwright() as p:
       <li><b>New</b> (Design tab) goes back to the example inputs; <b>Examples</b> loads an inductor, a flyback or a transformer ready to calculate. If you will generate the PDF, fill in the
         <b>Design identification</b> card (name, designer, customer) in the input column; it does not affect the
         calculation.</li>
-      <li><b>Operation (worst case)</b>: switching frequency, L seen from winding 1, copper and core temperatures and the
+      <li><b>Operation (worst case)</b>: switching frequency, L seen from winding 1, ambient temperature and the
         number of harmonics (15 is enough in most cases). Use the most demanding operating point: lowest input voltage,
         highest load.</li>
       <li><b>Flux</b>: <i>from current</i> for inductors, coupled inductors and flyback (the core stores energy);
@@ -640,6 +790,96 @@ with sync_playwright() as p:
       <li><b>Compare</b>: check designs in the table and compare them side by side.</li>
     </ul>
 
+    <h2>How much to trust the results</h2>
+    <p>Only for what the tool models: a ferrite core from the table (E, EFD, ETD, PQ, RM, ATQ) with a bobbin, windings
+      in tidy concentric layers, one air gap in the middle of the center leg and a single operating point (see
+      <b>Scope</b> in the About tab). Within that, the tool compares options well (cores, materials, wires,
+      arrangements), because it uses the same model for all of them; absolute values, mainly core losses and
+      temperature, need a prototype. <b>Good</b>: validated or with a small, known error. <b>Uncertain</b>: strong
+      assumption, no validation or a large known error. <b>Bad</b>: a real effect that is not modeled; the result is
+      optimistic or wrong where it matters.</p>
+    <h3>Inductor (one winding)</h3>
+    <p><b>Good</b></p>
+    <ul>
+      <li><b>Inductance and air gap</b> from the layered model: −1.4% against the reference solution on the E20/10/6;
+        0.2% to 7% of the measured inductances in the thesis [14]. The air gap of the 1D search usually differs 5% to
+        20% from the 2D one: use the 2D one.</li>
+      <li><b>Bpk</b> = L·Ipk/(N·Ae), with Ae from the datasheet.</li>
+      <li><b>Copper losses with round wire and litz</b>: Bessel and proximity per layer and per harmonic, with the air
+        gap field; in the thesis, 5% to 21% of the measured AC resistances.</li>
+      <li><b>Window fill</b>, with the real wire diameters and the usable bobbin dimensions.</li>
+      <li><b>Self-capacitance</b>: −7% and +1% on the thesis prototypes.</li>
+    </ul>
+    <p><b>Uncertain</b></p>
+    <ul>
+      <li><b>Core losses</b>: sinusoidal, typical datasheet curves (±20% between parts; for N87, open measurements gave
+        about 40% more at 170 mT and 100 kHz), adapted to the waveform by the iGSE.</li>
+      <li><b>Copper near the air gap</b>: the current is spread over the layer; the layer next to the gap may come out
+        low (−11% on the E20). The 1D search does not see the fringing; only the 2D does.</li>
+      <li><b>Temperature</b>: the thermal network matches a reference solution of the same network, not a measurement;
+        core alone in still air; estimated layer conductivity. In the 1D search, an empirical formula on Ve. Treat ΔT as
+        an order of magnitude.</li>
+      <li><b>Fixed Bsat and µr</b> (Bsat at 100 °C, initial µr): they do not change with temperature or bias.</li>
+      <li><b>RM and ATQ geometry</b>, partly estimated from the drawing; a bobbin other than the datasheet one changes
+        b and h.</li>
+    </ul>
+    <p><b>Bad (not modeled)</b></p>
+    <ul>
+      <li><b>DC bias in core losses</b>: in a CCM inductor with a high average current, the real loss is higher.</li>
+      <li><b>Core loss near the air gap</b> and <b>relaxation</b> after a dead time (DCM).</li>
+      <li><b>Foil near the air gap</b>: 1D Dowell without the gap field or edge effect; it may underestimate a lot.</li>
+      <li><b>Distributed air gap</b> or gaps in the outer legs, and the hot spot inside a layer.</li>
+    </ul>
+    <h3>Coupled inductor and flyback (flux from current)</h3>
+    <p>Everything that holds for the inductor, plus:</p>
+    <p><b>Good</b></p>
+    <ul>
+      <li><b>Inductance matrix</b> (2D): within 0.3% of the reference solution on a three-winding core.</li>
+      <li><b>Γ circuit</b> of each winding: reproduces L1, Lj and M and never gives a negative leakage.</li>
+      <li><b>Copper losses per winding</b> with alternating conduction, including the field of those not conducting.</li>
+    </ul>
+    <p><b>Uncertain</b></p>
+    <ul>
+      <li><b>Absolute leakage</b> (4% from the reference between P and S1): it depends on the real position of the
+        layers, the tape and the bulging. Use it to compare arrangements; the search uses the 1D one.</li>
+      <li><b>Common time base of the currents</b> (winding 2 starts when winding 1 ends, reversed in time): a choice of
+        this tool, not validated on its own.</li>
+      <li><b>Capacitances between windings</b>: not validated.</li>
+      <li><b>Parallel branches</b> (P‖2): the current is assumed to split equally; the app only warns.</li>
+    </ul>
+    <p><b>Bad (not modeled)</b></p>
+    <ul>
+      <li><b>Real waveforms</b>: no leakage ringing, snubber or diode recovery.</li>
+      <li><b>DC bias and air gap loss</b>: a flyback has both.</li>
+    </ul>
+    <h3>Transformer (flux from voltage)</h3>
+    <p>Everything that holds for the inductor, plus:</p>
+    <p><b>Good</b></p>
+    <ul>
+      <li><b>Inductance matrix and Γ circuit</b> (2D), as in the coupled inductor.</li>
+      <li><b>Effect of interleaving</b> (P/2 S P/2 and the like): the 2D computes the field with all windings together,
+        and the lower leakage and proximity losses show in the numbers.</li>
+      
+    </ul>
+    <p><b>Uncertain</b></p>
+    <ul>
+      <li><b>Absolute leakage</b>: same caveat as the coupled inductor; in an LLC or a ZVS bridge, measure it.</li>
+      <li><b>Magnetizing inductance without an air gap</b>: it depends on µr, which varies with temperature, flux
+        density and from part to part (±25% is common).</li>
+      <li><b>Core losses</b>: the same uncertainty of the curves, but without DC bias; closer to the conditions of
+        the curves than in the inductor.</li>
+      <li><b>Copper losses in the 1D search</b>: Dowell per portion assumes the ampere-turns cancel between portions;
+        the 2D does not need this assumption.</li>
+      <li><b>Capacitances between windings and equivalent</b>: not validated; the equivalent assumes the same volts per
+        turn, all windings in the same direction and the starts connected as the app assumes.</li>
+    </ul>
+    <p><b>Bad (not modeled)</b></p>
+    <ul>
+      <li><b>Insulation</b>: margins, tape and TIW come from the inputs; the tool does not check standards, creepage
+        or distance through insulation.</li>
+      <li><b>Flux imbalance</b> (DC component from bridge asymmetry) and common-mode noise.</li>
+    </ul>
+
     <h2>Open and save</h2>
     <ul>
       <li><b>Save</b> writes to a .json the inputs, the cores, materials and wires added in the Tables tab and, if a
@@ -659,6 +899,17 @@ with sync_playwright() as p:
 
     <h2>Models and assumptions</h2>
     <p>Numbers in brackets: references in the About tab.</p>
+    <h3>Optimization and calculation flow</h3>
+    <figure class="fig-fluxo">
+      <svg class="fluxo" viewBox="0 0 760 804" role="img" aria-label="Flowchart of the optimization and calculation" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, sans-serif" font-size="12"><defs><marker id="fa-en" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs><rect x="70" y="10" width="460" height="54" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="33" text-anchor="middle" fill="currentColor">Inputs: currents, L, limits, ambient T,</text><text x="300.0" y="49" text-anchor="middle" fill="currentColor">selected cores, materials, wires and arrangements</text><path d="M300 64V90" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-en)"/><rect x="40" y="82" width="520" height="292" rx="8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="6 4"/><text x="52" y="100" text-anchor="start" font-size="12" fill="currentColor">for each core × turns N1 × arrangement</text><rect x="70" y="110" width="460" height="38" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="133" text-anchor="middle" fill="currentColor">Feasible materials: Bpk ≤ Bmax, AL and air gap ≤ max.</text><path d="M300 148V164" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-en)"/><rect x="70" y="164" width="460" height="54" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="187" text-anchor="middle" fill="currentColor">Candidate wires per winding: J, height, 1D loss (Dowell)</text><text x="300.0" y="203" text-anchor="middle" fill="currentColor">at T ref = T amb + max. ΔT; loss × height × wire front</text><path d="M300 218V234" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-en)"/><rect x="70" y="234" width="460" height="54" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="257" text-anchor="middle" fill="currentColor">Combinations: losses in electrothermal equilibrium, via Rth (1D) or,</text><text x="300.0" y="273" text-anchor="middle" fill="currentColor">in 2D only, via the layered model and the thermal network</text><path d="M300 288V304" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-en)"/><rect x="70" y="304" width="460" height="38" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="327" text-anchor="middle" fill="currentColor">ΔT, leakage and air gap limits; group Pareto (up to 6)</text><path d="M530 323H585V130H530" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-en)"/><text x="592" y="226.5" text-anchor="start" font-size="11" fill="currentColor">next group</text><path d="M300 342V400" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-en)"/><rect x="70" y="400" width="460" height="54" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="423" text-anchor="middle" fill="currentColor">Full evaluation of each feasible design at its own temperature</text><text x="300.0" y="439" text-anchor="middle" fill="currentColor">(repeats until T changes less than 0.5 °C; in 2D only, already done)</text><path d="M300 454V472" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-en)"/><rect x="70" y="472" width="460" height="54" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="495" text-anchor="middle" fill="currentColor">Score and ranking; kept: 6000 best scores,</text><text x="300.0" y="511" text-anchor="middle" fill="currentColor">20 best per core × material, Pareto front</text><path d="M300 526V542" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-en)"/><path d="M300 542L370 567.0L300 592L230 567.0Z" fill="#fff" stroke="currentColor" stroke-width="1.4"/><text x="300" y="571.0" text-anchor="middle" font-size="12" fill="currentColor">Refine?</text><path d="M300 592V618" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-en)"/><text x="308" y="609" text-anchor="start" font-size="11" fill="currentColor">1D + 2D refinement: the first Designs in 2D</text><rect x="70" y="618" width="360" height="54" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="250.0" y="641" text-anchor="middle" fill="currentColor">Layered model (Ewald): window field, air gap</text><text x="250.0" y="657" text-anchor="middle" fill="currentColor">for the target L, L matrix, losses per layer</text><rect x="550" y="618" width="190" height="54" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="645.0" y="641" text-anchor="middle" fill="currentColor">Thermal network: T of</text><text x="645.0" y="657" text-anchor="middle" fill="currentColor">each layer and the core</text><path d="M430 637.0H550" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-en)"/><path d="M550 653.0H430" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-en)"/><text x="490" y="632.0" text-anchor="middle" font-size="10" fill="currentColor">losses</text><text x="490" y="667.0" text-anchor="middle" font-size="10" fill="currentColor">temperatures</text><text x="490" y="679.0" text-anchor="middle" font-size="10" fill="currentColor">(to 0.2 °C)</text><path d="M250 672V698" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-en)"/><rect x="70" y="698" width="460" height="38" rx="6" fill="#eef2f8" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="721" text-anchor="middle" fill="currentColor">Limits checked again; failing designs removed; re-ranked</text><path d="M300 736V756" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-en)"/><rect x="70" y="756" width="460" height="38" rx="6" fill="#fff" stroke="currentColor" stroke-width="1.4"/><text x="300.0" y="779" text-anchor="middle" fill="currentColor">Table, chart, design detail, PDF report</text><path d="M230 567.0H20V775H70" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#fa-en)"/><text x="224" y="561.0" text-anchor="end" font-size="11" fill="currentColor">1D only / 2D only</text></svg>
+      <figcaption>From the request to the result. The search (dashed) tests each core × turns × arrangement with the 1D
+        models; the feasible designs are fully recalculated at their own temperature, ranked by score and, depending on
+        the Model field, re-evaluated with the layered model and the thermal network.</figcaption>
+    </figure>
+    <p>Only the ambient temperature is given. Copper losses (resistivity) and core losses (Pv×T curve) depend on the
+      temperature, and the temperature depends on the losses; each design is computed at the point where both agree
+      (electrothermal equilibrium, below). This costs a few more evaluations per design (the search is about 20%
+      slower) and removes from the screen the copper and core temperatures, which used to be guesses.</p>
     <h3>Search and score</h3>
     <p>For each selected core and material, it sweeps the turns of the reference winding one by one, from the minimum N
       (Bpk ≤ Bmax) up to the maximum air gap limit (lg without fringing) or a full window, keeping the turns ratios
@@ -734,14 +985,11 @@ with sync_playwright() as p:
       <li>Bpk = L·Ipk/(N·Ae) with Ipk of the 1st winding. In a pulse, ΔB = Bpk; in CCM, ΔB = L·ΔI/(N·Ae).</li>
       <li>Core losses: when the material has datasheet Pv×B curves (in the <code>materiais.js</code> database),
         the app interpolates the sinusoidal loss at the operating point in log-log — giving local α and β, which vary
-        with f and B — and the iGSE [3] adapts it to the triangular/trapezoidal waveform; the Pv×T curve corrects the core
-        temperature (enter T copper and T core separately). Materials without curves use the single-point Steinmetz iGSE [4]
+        with f and B — and the iGSE [3] adapts it to the triangular/trapezoidal waveform; the Pv×T curve corrects the loss for
+        the core temperature, which comes from the electrothermal equilibrium. Materials without curves use the single-point Steinmetz iGSE [4]
         (Pv100/α/β from the materials database), without temperature correction. It is always an estimate: the curves are
         sinusoidal and typical (±20% spread between parts) and do not include DC bias or the extra air-gap loss that a
-        flyback has. The materials “N87 MagNet”, “3C94 MagNet” and “78 MagNet” use the measurements of the open MagNet
-        database [18] at 25, 50, 70 and 90 °C, interpolated at the core temperature (outside the range, the nearest one);
-        for N87 they give much higher losses than the datasheet curves at high flux density (about +40% at 170 mT,
-        100 kHz and 70 °C). Curves and measurements are read at the amplitude ΔB/2 of the design's flux swing.</li>
+        flyback has. The curves are read at the amplitude ΔB/2 of the design's flux swing.</li>
       <li>In a pulse, rise time = conduction of the 1st winding; fall time = longest conduction among the
         secondaries (no secondary: the rest of the period). In CCM, equal rise and fall (half a period each).</li>
       <li>Air gap: <code>lg = F·µ0N²Ae/L − le/µr</code>, with fringing [5] <code>F = 1 + lg/√Ae·ln(2G/lg)</code>
@@ -756,47 +1004,92 @@ with sync_playwright() as p:
       commercial TIW and litz). The height of each portion is multiplied by the bulging factor. In the cores (nucleos.js), Ae,
       le, Ve and lN come from the datasheet [9]; the bobbin width b, height h (h = AN/b), tube and footprint come from the
       bobbin drawings of the datasheets: check them against your bobbin.</p>
-    <h3>2D field model (re-evaluation after the search and selected design)</h3>
-    <p>The 2D field model recomputes a design with the 2D magnetic field in the core window, at the same layer and turn
-      positions as the drawn section. It takes 0.05 to 0.2 s per design, too slow for the thousands of candidates of the
-      search, which uses the 1D models. The <b>Model</b> field (Optimization) has three options: <b>1D only</b>;
-      <b>1D + 2D refinement</b> (default), where after the search the first <b>Designs in 2D</b> (default 50, about 5 s)
-      are re-evaluated; and <b>2D only</b>, where every stored design of the search is re-evaluated (the 6000 highest
-      scores, the best 20 of each core × material and the Pareto front: a few thousand, minutes). Candidates still come from the 1D search, and a design that 1D discarded or did not store never
-      reaches 2D. In the re-evaluated designs, copper losses, ΔT,
-      leakage and air gap become the 2D ones, the limits are checked again (designs that no longer meet them are
-      dropped) and these designs are re-ranked by the score with the 2D values. They stay at the top of the list, ahead
-      of the 1D-only ones (the numbers of the two models are not comparable). In the table the 2D air gap is marked
-      ²ᴰ; the winding sheet gives this gap, with the 1D one in parentheses. With 1D only, everything uses the 1D
-      models, as before. The <b>2D field model</b> card of the detail shows, for the selected design, the 2D values next
-      to the 1D ones.</p>
+    <h3>Temperatures (electrothermal equilibrium)</h3>
+    <p>The <b>T ambient</b> input (default 25 °C) is the only temperature given. Copper and core temperatures come from
+      iteration, at three levels:</p>
     <ul>
-      <li><b>Field</b>: Roth's solution [15] as a double Fourier series, with each layer as a block of uniform current
-        density. The center-leg air gap becomes a fictitious −N·I current sheet (1% of the window width), which allows
-        gapped inductors and transformers [13]. The sections inside (IW) and outside (OW) the window are added by length
-        (straight sections) or by angle (curved sections, with the radius of each point) [14].</li>
-      <li><b>Inductances</b>: L<sub>ii</sub> = 2·(W<sub>window</sub> + W<sub>gap</sub> + W<sub>core</sub>)/I<sup>2</sup>
-        and L<sub>ij</sub> from the zero total MMF case [13]. From these come the air gap that gives the target
-        inductance, the inductance matrix, the T circuits (Lm, Lσ) and the leakage with the secondaries shorted.</li>
-      <li><b>Copper losses</b>: Bessel skin effect and proximity from the mean 2D field over each conductor's cross
-        section, at each harmonic and with the field of all windings and of the gap [16], [17]. For litz the bundle's own
-        field is included; for solid wire the conductor's own field is subtracted (it is already in the skin effect). Foil
-        keeps Dowell.</li>
-      <li><b>Geometry</b>: window and center leg of the E, EFD, ETD and PQ cores from the IEC dimensions of the datasheets
-        (<code>geometria.js</code>, from the magnetics modeling framework [19]); for the others (RM, ATQ and added ones)
-        they are estimated from the bobbin, and the card says so.</li>
-      <li><b>Validation</b>: with the geometry and currents of the framework examples [19], the calculation reproduces the
-        inductance matrix (E20/10/6 inductor with a 0.6 mm gap: 164.96 µH against 164.71 µH; 3-winding PQ32/20
-        transformer: differences below 0.03%) and the litz copper losses (0.201 W against 0.199 W; 0.497 W against
-        0.497 W). Built in the tool itself, the E20/10/6 inductor needs a 0.600 mm gap, the same as the examples; the 1D
-        formula gives 0.511 mm. Solid wire has no validation example.</li>
+      <li><b>Search</b>: the copper loss coefficients of each wire are computed once, at the reference temperature
+        T ambient + max. ΔT. For each combination, T = T ambient + Rth·(Pcu(T) + Pcore(T)) is solved by fixed point, with
+        the copper loss scaled by ρ(T)/ρ(Tref) and the core loss recomputed at T. If the temperature exceeds three times the
+        max. ΔT (or does not converge: thermal runaway), the combination is dropped for ΔT.</li>
+      <li><b>Full evaluation</b>: each feasible design is fully recalculated (Dowell, resistivity, skin depth, core loss)
+        at the temperature estimated by the search; the new ΔT gives the next temperature, until it changes less than
+        0.5 °C (usually one or two rounds). Copper and core share the same temperature, the one from Rth(Ve).</li>
+      <li><b>2D model</b>: each layer has the resistivity of its temperature in the thermal network, and the core the loss
+        at the mean temperature of body and leg; repeats until no temperature changes more than 0.2 °C. It starts from
+        the 1D temperature.</li>
+    </ul>
+    <p>The design detail shows the rise and the operating temperature (ambient + ΔT); the report shows both.</p>
+    <h3>2D field model (re-evaluation after the search and selected design)</h3>
+    <p>The 2D model recomputes a design with the magnetic field in the core window, at the layer positions of the drawn
+      section, and with the thermal network, in electrothermal equilibrium. It takes 0.7 to 2 ms per design. The
+      <b>Model</b> field (Optimization) has three options: <b>1D only</b>; <b>1D + 2D refinement</b> (default), where after
+      the 1D search the first <b>Designs in 2D</b> (default 50) are re-evaluated; and <b>2D only</b>, where the search itself
+      evaluates each wire × material combination with the 2D model and the thermal network, and each group's Pareto
+      front and the limits come from the 2D values. 1D remains only in the choice of candidate wires per winding (which
+      needs millions of stand-alone portions, without the other windings) and in a cut of combinations whose 1D ΔT is
+      above twice the limit. 2D only is much slower: with all cores and two materials, the default example has about a
+      million combinations (tens of minutes); with a few selected cores, seconds. In 1D + 2D refinement, a design the 1D
+      dropped or did not keep never reaches the 2D. In the re-evaluated designs, copper and core losses, ΔT, leakage and air gap become the 2D ones, the limits
+      are checked again (designs that fail are dropped) and these designs are re-ranked by the score with the 2D values.
+      They stay at the top of the list, before those with only 1D values (the numbers of the two models are not
+      comparable). In the table, the 2D air gap is marked with ²ᴰ; the winding sheet shows this gap, with the 1D one in
+      parentheses. The <b>2D field model</b> card in the detail shows, for the selected design, the 2D values next to the
+      1D ones.</p>
+    <ul>
+      <li><b>Field</b>: layered model of Ewald's thesis [14] (ch. 3 and 4). The window is a stack of layers in the radial
+        direction: non-conductive (bobbin, tapes, air) and conductive, with the current of each layer spread over its
+        copper width. In each layer, the potential is the mean part (Ampère leakage field) plus a cosine series along the
+        height, and the coefficients come from the field continuity between layers, solved by recursion (300 spatial
+        harmonics, stopping when they converge). The air gap becomes a current sheet on the center leg face [14],
+        with the core permeability correction factor. Extension of this tool: a conductive layer may fill only part of
+        the height (incomplete layer, usable bobbin width) and may hold sections of different windings. The sections
+        inside (IW) and outside (OW) the window are added by length (straight) or by angle (curved, with the radius of
+        each layer) [13].</li>
+      <li><b>Inductances</b>: from the field energy in each layer for unit currents of each winding, plus that of the core
+        and the air gap [14]. From these come the air gap that gives the target inductance, the inductance matrix, the
+        leakage with the secondaries shorted and the Γ (cantilever) circuit of each secondary, referred to the first
+        winding: leakage Lσ = L1 − M²/Lj in series (what is measured at winding 1 with j shorted), magnetizing
+        Lm' = M²/Lj in shunt and an ideal a:1 transformer with a = M/Lj. It reproduces L1, Lj and M without choosing how
+        to split the leakage between the sides; the T circuit with the turns ratio, used up to version 1.0.27, makes that
+        choice and can give a negative leakage on one side.</li>
+      <li><b>Capacitances</b>: electric energy in the insulating layers, by the field-path model of the thesis [14]
+        (ch. 5). Only the layers between two neighboring conductor layers and between the first and last layer and the
+        core store energy; the energy between turns of the same layer, between non-neighboring layers and in the
+        connecting leads is left out. Between round wires the field lines are horizontal and cross the enamel, the air
+        and the tape; with wires of different sizes the path is corrected by the mean path of each side; wire against
+        core or foil is wire against a plate; foil against foil is a plate capacitor. The potential grows along the turns
+        of each layer, zigzagging within each portion (the first layer from bottom to top), and the energy of each pair
+        uses the mean square potential difference over the height where the layers face each other. The core floats: it
+        takes the potential that minimizes the energy. The results are the self-capacitance of each winding (the others
+        shorted, tied to its start), the capacitance between each pair of windings (each one shorted) and the equivalent
+        seen from the first winding in operation (all with the same voltage per turn). Permittivity 3.2 in enamel, tape
+        and bobbin and 1 in air, as in the thesis; for litz, the conducting surface is at the center of the outer strands
+        of the bundle, plus 0.04 mm of serving. Validation (<code>ferramentas/validar_capacitancia.html</code>): on the
+        thesis ETD 59 bobbin prototypes (ch. 8), 29.3 pF for solid wire (thesis: 31.6 pF calculated, 30.7 to 32.1 pF
+        measured) and 23.5 pF for litz (23.2 pF calculated, 23.8 to 26.6 pF measured).</li>
+      <li><b>Copper losses</b>: Bessel skin effect and proximity from the mean square field of each layer, at each
+        harmonic and with the field of all windings and of the gap [14]; for litz, per strand, plus the bundle's internal
+        field [14]. The resistivity is that of the layer temperature (electrothermal equilibrium). Foil still
+        uses Dowell, corrected for the layer temperature.</li>
+      <li><b>Geometry</b>: window and center leg of every core in the table (E, EFD, ETD, PQ, RM and ATQ) from the
+        datasheet dimensions (columns C to cov of <code>nucleos.js</code>) [9]; the figure in the "Core and bobbin" card and in the Tables
+        tab shows what each dimension is (A, B, C, D, E, F, F2, G). An added core can carry these dimensions ("Geometry"
+        field of the form); without them, the window and leg are estimated from the bobbin, and the card warns.</li>
+      <li><b>Validation</b> (<code>ferramentas/validar_modelo2d.html</code>): against a reference solution that resolves
+        each turn, with the same geometry and currents, the E20/10/6 inductor with a 0.6 mm gap gives 162.4 µH against 164.7 µH (−1.4%) and asks
+        for 0.588 mm for 164.7 µH; in the three-winding PQ32/20 transformer, the inductance matrix differs by less than 0.3%
+        and the P–S1 leakage by 4%. Litz copper losses at 22 °C: 0.177 W against 0.199 W for the E20 (−11%) and 0.468 W
+        against 0.497 W for the PQ32 (−6%), because here the current is spread over the layer. The leakage of two full-height layers matches the 1D formula µ0·N²·MLT/h·(b1/3 + d + b2/3). In the thesis
+        [14] (ch. 8), the model was within 0.2% to 7% of the measured inductances and 5% to 21% of the AC resistances.</li>
     </ul>
     <h3>Thermal network (2D model)</h3>
     <p>In the designs re-evaluated with the 2D model, ΔT no longer comes from the empirical formula on Ve but from a
-      thermal resistance network [20], the same as in the magnetics modeling framework [19]. The nodes are the core
+      thermal resistance network [14]. The nodes are the core
       body, the center leg and each winding layer, each with the loss the 2D model computed for it; the core loss is
       split between leg and body by volume. The air temperature is the <b>T ambient</b> input (default 25 °C), and ΔT is
-      the rise of the hottest node above it.</p>
+      the rise of the hottest node above it. The temperatures are fed back into the losses (resistivity of each layer
+      and core loss) until they converge.</p>
     <figure class="fig-rede">
       <svg class="rede" viewBox="0 0 760 300" role="img" aria-label="Thermal network" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, sans-serif" font-size="12">
         <g fill="none" stroke="currentColor" stroke-width="1.4">
@@ -826,7 +1119,7 @@ with sync_playwright() as p:
     </figure>
     <ul>
       <li><b>Core</b>: the center leg conducts to the body with uniform generation, <code>R = h/(12·κ·A)</code> (h = 2D − air
-        gap, κ = 5 W/m·K). The body exchanges with the air by natural convection (Churchill and Chu [21] vertical plate on the
+        gap, κ = 5 W/m·K). The body exchanges with the air by natural convection (Churchill and Chu [15] vertical plate on the
         side faces, horizontal plates on top and bottom) and radiation (ε = 0.9), with the air properties at the mean
         temperature.</li>
       <li><b>Winding</b>: each layer is a homogeneous block, with conductivity from the geometric mean of copper and
@@ -835,39 +1128,44 @@ with sync_playwright() as p:
         faces next to the flanges, the fraction covered by the outer legs (cov) exchanges with the core through the air
         gap and by radiation; the rest goes to ambient by convection and radiation (ε = 0.8).</li>
       <li><b>Core data</b>: besides the window dimensions, the network uses the outer width and height (A, 2B), the side
-        and top areas (Sv, St) and the fraction cov, in <code>geometria.js</code>, from the same framework [19]. For cores
-        outside the table (RM, ATQ, E30, E36, E42, E55/28/25, E70 and added ones), the areas come from Ve by the table's
-        median ratios, and the card says so.</li>
-      <li><b>Validation</b>: with the same losses and geometry, the network reproduces the framework [19] temperatures
-        node by node in six cases (E20/10/6, hot E20, E32/16/9, ETD39, PQ26/20 and the 3-winding PQ32/20 transformer):
+        and top areas (Sv, St) and the fraction cov, in the same columns of <code>nucleos.js</code>. Empty Sv, St and cov come from the formulas in the header of <code>nucleos.js</code>; without
+        the geometry, the areas come from Ve by the table's median ratios, and the card says so.</li>
+      <li><b>Validation</b>: with the same losses and geometry, the network reproduces node by node the temperatures
+        of a reference solution of the same network in six cases (E20/10/6, hot E20, E32/16/9, ETD39, PQ26/20 and the 3-winding PQ32/20 transformer):
         0.00 K difference in four and 0.2 to 0.3 K in two. Built in the tool, with its own layers and bobbin and the
         example losses (0.191 W copper, 0.683 W core), the E20/10/6 inductor reaches 60.5 °C, against 61.1 °C in the
-        framework. <code>ferramentas/validar_termico.html</code> repeats the comparison of the six cases.</li>
+        reference. <code>ferramentas/validar_termico.html</code> repeats the comparison of the six cases.</li>
     </ul>
     <h3>Credits</h3>
-    <p>The 2D field model, the thermal network, the core dimensions and surfaces in <code>geometria.js</code> and the
-      examples used for validation follow the magnetics modeling framework by Joshua Rauber Neusser [19] (BSD 3-Clause
-      license), which implements the models of [13], [14], [16], [17] and [20]. The JavaScript reconstruction was made
-      from the papers and checked against the framework outputs; differences and extensions are marked in the code
-      comments and in the list below.</p>
+    <p>The layered 2D field model, the thermal network and the capacitance model follow the thesis of Thomas Gabriel
+      Ewald [14]; the sum of the sections inside and outside the window follows [13]. Differences and extensions are
+      marked in the code comments and in the list below.</p>
     <h3>Limitations to investigate (2D model and thermal network)</h3>
     <ul>
-      <li><b>Solid (enameled) wire and TIW</b>: the framework [19] only accepts litz, so there is no validation case. In
-        the 2D losses, subtracting the conductor's own field is an extension of this tool; in the thermal network, the
-        layer conductivity uses the copper fraction of the square cell instead of the layer-to-layer resistances from the
-        capacitance analogy of the thesis [20] (sec. 7.4.2), not implemented. Compare with measurement or finite
+      <li><b>Current spread over the layer</b>: the layered model does not resolve each turn; the mean field of the layer
+        applies to all its turns (and to sections of different windings in the same column). Near the air gap, where the
+        field varies strongly inside the layer, losses may come out low (−11% in the E20 validation inductor).</li>
+      <li><b>Layer thermal conductivity</b>: in
+        the thermal network, the layer conductivity uses the copper fraction of the square cell instead of the layer-to-layer resistances from the
+        capacitance analogy of the thesis [14] (sec. 7.4.2), not implemented. Compare with measurement or finite
         elements.</li>
-      <li><b>Foil</b>: losses by 1D Dowell; series (radial) and parallel (axial) thermal conductivity not validated.</li>
-      <li><b>Cores without IEC dimensions</b> (RM, ATQ, E30, E36, E42, E55/28/25, E70, added ones): window estimated from
-        the bobbin and surfaces from Ve. The framework does not model RM; add the dimensions and shape of each family.</li>
-      <li><b>No electrothermal coupling</b>: the losses use the copper T and core T inputs, and the network does not feed
-        the temperature back into them. The framework iterates (in the E20 example: 0.199 → 0.191 W copper, 0.651 →
-        0.683 W core).</li>
-      <li><b>Hot spot inside a layer</b> (sec. 7.6 of [20]): not computed; each layer has its mean temperature.</li>
+            <li><b>Capacitances</b>: validated only by the self-capacitance of two three-layer inductors of the thesis
+        [14] (−7% and +1%). Outside the model: orthocyclic arrangement (turns of one layer in the gaps of the other,
+        which raises the capacitance), energy between turns of the same layer and in the connecting leads, air between
+        tape and wire when the layer is not tight. All coils are assumed wound in the same direction, each portion starting at the same bobbin
+        flange, with zigzag layers; another direction, or another connection of starts and ends, changes the
+        capacitance.</li>
+      <li><b>Foil</b>: losses by 1D Dowell (the foil layers of the thesis [14], eq. 3.54 to 3.58, are not implemented yet);
+        series (radial) and parallel (axial) thermal conductivity not validated.</li>
+      <li><b>Approximate RM and ATQ geometry</b>: RM with C, St and the perimeter measured on the datasheet drawing; ATQ
+        with a rectangular A × C outline (the drawing has no scale). Added cores without the dimensions: window from
+        the bobbin and surfaces from Ve.</li>
+      <li><b>Single temperature in 1D</b>: in the search and in the full evaluation, copper and core share the same
+        temperature (the one from Rth on Ve); only the 2D separates layers and core.</li>
+      <li><b>Hot spot inside a layer</b> (sec. 7.6 of [14]): not computed; each layer has its mean temperature.</li>
       <li><b>Mounting</b>: core alone in still air, without board, enclosure, forced cooling or orientation; tapes and
         margin count as bobbin material (0.2 W/m·K) and the gaps as still air.</li>
-      <li><b>DC bias in core losses</b>: the MagNet measurements with Hdc only cover low flux (up to ~95 mT at 15 A/m for
-        N87), outside the range of CCM inductors; there is no model.</li>
+      <li><b>DC bias in core losses</b>: the datasheet curves have no DC bias; there is no model.</li>
       <li><b>Air gap</b>: a single one, in the middle of the center leg; distributed gaps or gaps in the outer legs are not
         modeled.</li>
       <li><b>Re-ranking scope</b>: with “1D + 2D refinement”, only the first Designs in 2D of the 1D search are re-evaluated; in every mode the candidates come from the 1D search.</li>
@@ -899,17 +1197,18 @@ with sync_playwright() as p:
       <li><b>otimizar(inputs, { max })</b>: the same search as the Calculate button; returns the <code>max</code> best
         designs (default 20; 0 = all). With nothing feasible, it returns the closest ones with
         <code>proximos: true</code>. With <code>opt.modelo</code> = <code>"1d2d"</code> (default), the best <code>opt.n2d</code>
-        (default 50) are re-ranked with the 2D field model, as on screen (<code>"2d"</code>: all; <code>"1d"</code>: none); each design says <code>modelo: "2D"</code> or
-        <code>"1D"</code> and carries <code>valores_1d</code>. Old files with <code>opt.m2d: false</code> count as <code>"1d"</code>.</li>
+        (default 50) are re-ranked with the 2D field model, as on screen, and the refinement goes on in batches of <code>opt.n2d</code> while some 1D-only design has a higher score than the best 2D one (<code>"2d"</code>: the search itself in 2D; <code>"1d"</code>: none); each design says <code>modelo: "2D"</code> or
+        <code>"1D"</code> and carries <code>valores_1d</code>. </li>
       <li><b>avaliar(inputs, magnetico)</b>: one given design, no search (milliseconds; with <code>opt.modelo</code> other than <code>"1d"</code>, the
-        values come from the 2D model, 0.05 to 0.2 s).
+        values come from the 2D model, about 1 ms more).
         <code>magnetico = { nucleo, material, N: [N1, N2, …], arranjo: "P/2 S P/2", fios: [...] }</code>, with each wire
         <code>{ tipo: "round", awg, npar }</code>, <code>{ tipo: "tiw" | "litz", nome, npar }</code> or
         <code>{ tipo: "foil", t_mm }</code>. With <code>avaliar(inputs, magnetico, { modelo2d: true })</code>, the design
-        also carries <code>modelo2d</code>: air gap for the target L, inductance matrix, T circuits, leakage and copper
-        losses from the 2D field model (tens to hundreds of ms).</li>
+        also carries <code>modelo2d</code>: air gap for the target L, inductance matrix, Γ circuits
+        (<code>circuitos_gama</code>), leakage, copper losses and capacitances (<code>capacitancia</code>: self, between
+        windings and equivalent, in pF) from the 2D field model (about 1 ms).</li>
       <li><b>catalogo()</b>: available cores, materials, wires (enameled, TIW, litz, foils) and waveforms, with the
-        data of each one (Ae, le, Ve, b, h, board footprint, Bsat, µr…) and the default selections. The names are the
+        data of each one (Ae, le, Ve, b, h, board footprint, bobbin tube, core geometry, Bsat, µr…) and the default selections. The names are the
         ones <code>coreSel</code>, <code>matSel</code>, <code>opt.litzSel</code>, <code>opt.foils</code> and
         <code>magnetico.fios</code> accept: filter the catalog and pass the selection in the inputs before optimizing.</li>
       <li><b>carregar</b> (message, only from whoever opened the page): shows a design on the screen, like Open.
@@ -923,9 +1222,9 @@ addEventListener("message", (e) => {
     w.postMessage({ magapi: "carregar", id: 1, entradas: inputs, magnetico }, "*");
 });</pre></li>
       <li><b>Result</b>: each design carries its own <code>magnetico</code> (it can go back into avaliar),
-        <code>viavel</code>, <code>motivos</code>, <code>alertas</code>, <code>nota</code>, <code>Bpk_T</code>,
-        <code>entreferro_mm</code>, <code>Pcu_W</code>, <code>Pnucleo_W</code>, <code>Ptot_W</code>, <code>dT_C</code>,
-        <code>Llk_uH</code>, <code>ocupacao</code>, <code>volume_cm3</code>, <code>area_placa_cm2</code> and, per
+        <code>viavel</code>, <code>motivos</code>, <code>alertas</code>, <code>nota</code>, <code>Bpk_T</code>, <code>dB_T</code>,
+        <code>entreferro_mm</code>, <code>AL_nH</code>, <code>modelo</code>, <code>valores_1d</code>, <code>Pcu_W</code>, <code>Pnucleo_W</code>, <code>Ptot_W</code>, <code>dT_C</code>, <code>T_operacao_C</code>,
+        <code>Llk_uH</code>, <code>Llk_pct</code>, <code>ocupacao</code>, <code>volume_cm3</code>, <code>area_placa_cm2</code>, <code>placa_mm</code>, <code>fabricacao</code> and, per
         winding, wire, Irms, J, losses, Rdc, Fr, layers and length. Errors come back as
         <code>{ ok: false, erro }</code>.</li>
       <li><b>In the console</b> of this page: <code>await MagAPI.otimizar(inputs, { max: 5 })</code> and
@@ -995,7 +1294,7 @@ with sync_playwright() as p:
       <li>Confira todo projeto antes de usá-lo: dados de datasheet, medidas do carretel que será usado, isolação,
         distâncias de escoamento e normas aplicáveis.</li>
       <li>Perdas, elevação de temperatura e dispersão vêm de modelos simplificados (campo 1D na busca; campo 2D e rede
-        térmica analíticos nos projetos reavaliados; curvas típicas de datasheet ou medidas MagNet; um único ponto de
+        térmica analíticos nos projetos reavaliados; curvas típicas de datasheet; um único ponto de
         operação). Servem de referência para comparar núcleos, materiais, fios e arranjos
         entre si; os valores absolutos muito provavelmente não vão coincidir com o comportamento em bancada. Valide o
         protótipo com medições.</li>
@@ -1011,6 +1310,19 @@ with sync_playwright() as p:
       um modelo de campo 2D da janela e uma rede térmica, que refazem entreferro, indutâncias, perdas no cobre e
       temperaturas. O escolhido sai num relatório de produção em
       PDF. Como usar, exemplos, modelos e premissas: aba Ajuda.</p>
+    <h2>Escopo</h2>
+    <p>Os modelos valem para:</p>
+    <ul>
+      <li>núcleos de ferrite com carretel, das famílias da tabela (E, EFD, ETD, PQ, RM, ATQ) ou acrescentados com as
+        mesmas medidas;</li>
+      <li>enrolamentos em <b>camadas concêntricas</b> bem arrumadas (espira ao lado de espira, camada sobre camada),
+        com as porções de cada enrolamento empilhadas na direção radial; fio esmaltado, TIW, litz ou folha;</li>
+      <li>um entreferro no centro da perna central;</li>
+      <li>um ponto de operação (correntes periódicas dadas).</li>
+    </ul>
+    <p>Ficam de fora: toroides, núcleos de pó, núcleos planares e enrolamentos em placa, carretéis de várias câmaras
+      (seções lado a lado), enrolamento aleatório ou ortocíclico, entreferro distribuído ou nas pernas externas. O que
+      é bom, incerto e ruim dentro do escopo: aba Ajuda, <b>Quanto confiar nos resultados</b>.</p>
     <h2>Autoria</h2>
     <p>Ferramenta desenvolvida por <b>Prof. Renan Duarte</b> para o GEDRE – Inteligência em Iluminação (UFSM).
       Código: <a href="https://github.com/duarterr/Inductor_Design" target="_blank" rel="noopener">github.com/duarterr/Inductor_Design</a>.</p>
@@ -1030,7 +1342,7 @@ with sync_playwright() as p:
       <li>Check every design before using it: datasheet data, dimensions of the bobbin that will be used, insulation,
         creepage distances and applicable standards.</li>
       <li>Losses, temperature rise and leakage come from simplified models (1D field in the search; analytical 2D field and
-        thermal network in the re-evaluated designs; typical datasheet curves or MagNet measurements; a single operating
+        thermal network in the re-evaluated designs; typical datasheet curves; a single operating
         point). They are a reference to compare cores, materials, wires and arrangements with one another; the
         absolute values will most likely not match the behavior on the bench. Validate the prototype with
         measurements.</li>
@@ -1045,6 +1357,19 @@ with sync_playwright() as p:
       and sorts the feasible designs by a weighted score. The best ones (or all) can be re-evaluated with a 2D field
       model of the window and a thermal network, which recompute air gap, inductances, copper losses and temperatures. The chosen one goes into a PDF production report. How to
       use it, examples, models and assumptions: Help tab.</p>
+    <h2>Scope</h2>
+    <p>The models hold for:</p>
+    <ul>
+      <li>ferrite cores with a bobbin, from the families in the table (E, EFD, ETD, PQ, RM, ATQ) or added with the same
+        dimensions;</li>
+      <li>windings in tidy <b>concentric layers</b> (turn beside turn, layer on layer), with the portions of each
+        winding stacked in the radial direction; enameled wire, TIW, litz or foil;</li>
+      <li>one air gap in the middle of the center leg;</li>
+      <li>one operating point (given periodic currents).</li>
+    </ul>
+    <p>Out of scope: toroids, powder cores, planar cores and PCB windings, multi-chamber bobbins (sections side by
+      side), random or orthocyclic winding, distributed air gaps or gaps in the outer legs. What is good, uncertain
+      and bad within the scope: Help tab, <b>How much to trust the results</b>.</p>
     <h2>Authorship</h2>
     <p>Tool developed by <b>Prof. Renan Duarte</b> for GEDRE – Inteligência em Iluminação (UFSM).
       Code: <a href="https://github.com/duarterr/Inductor_Design" target="_blank" rel="noopener">github.com/duarterr/Inductor_Design</a>.</p>
@@ -1081,24 +1406,8 @@ with sync_playwright() as p:
         Instruments, 2016.</li>
       <li>ANTHROPIC. <b>Claude</b>: assistente de inteligência artificial (Claude Code). [<i>S. l.</i>]: Anthropic,
         2026. Disponível em: https://claude.ai. Acesso em: 2 dez. 2026.</li>
-      <li>NEUSSER, J. R.; BANDEIRA, P. A. P.; MENKE, M. F.; DALLA COSTA, M. A. Fast inductance matrix model for gapped
-        magnetic devices with arbitrary winding arrangements. <b>IEEE Transactions on Power Electronics</b>, 2026. No prelo.
-        DOI: 10.1109/TPEL.2026.3753442.</li>
       <li>SCHLESINGER, R.; EWALD, T.; BIELA, J. Analytical hybrid quasi-3D transformer leakage inductance model.
         <b>IEEE Transactions on Power Electronics</b>, v. 38, n. 4, p. 5092-5106, 2023.</li>
-      <li>ROTH, E. Étude analytique du champ de fuites des transformateurs et des efforts mécaniques exercés sur les
-        enroulements. <b>Revue générale de l'électricité</b>, v. 23, p. 773-787, 1928.</li>
-      <li>MENG, Q.; BIELA, J. Analytical model for HF-losses caused by 2D magnetic fields in litz wire. <b>IEEE Open
-          Journal of Power Electronics</b>, v. 4, p. 639-657, 2023. DOI: 10.1109/OJPEL.2023.3309466.</li>
-      <li>MENG, Q.; BIELA, J. Analytical models for HF-losses of litz wire in inductors with arbitrary winding and gap
-        arrangements. <b>IEEE Open Journal of Power Electronics</b>, v. 6, p. 1534-1546, 2025. DOI:
-        10.1109/OJPEL.2025.3604564.</li>
-      <li>LI, H. <i>et al.</i> MagNet: an open-source database for data-driven magnetic core loss modeling. <i>In</i>:
-        IEEE APPLIED POWER ELECTRONICS CONFERENCE AND EXPOSITION (APEC), 2022. <b>Proceedings</b> [...]. [<i>S. l.</i>]:
-        IEEE, 2022. DOI: 10.1109/APEC43599.2022.9773372.</li>
-      <li>NEUSSER, Joshua Rauber. <b>Framework de modelagem de magnéticos</b> (power_magnetics). Versão 0.6.0. [<i>S. l.</i>]:
-        Joshua Rauber Neusser, 2026. Software. Licença BSD 3-Clause. Base do modelo de campo 2D, da rede térmica, das
-        medidas e superfícies dos núcleos e dos exemplos usados na validação.</li>
       <li>EWALD, Thomas Gabriel. <b>A unified analytical multi-physics modelling framework for gapped inductors</b>.
         2026. Tese (Doutorado em Ciências) – ETH Zürich, Zurique, 2026. Diss. ETH Nr. 31826. DOI:
         10.3929/ethz-c-000797423.</li>
@@ -1118,7 +1427,6 @@ with sync_playwright() as p:
   <script src="js/dados/materiais.js"></script>
   <script src="js/dados/fios.js"></script>
   <script src="js/dados/tabelas.js"></script>
-  <script src="js/dados/geometria.js"></script>
   <script src="js/ui/logo_gedre.js"></script>
   <!-- cálculo: uma classe por modelo; modelos.js (por último) registra todas em MODELOS -->
   <script src="js/calculo/cobre.js"></script>
@@ -1139,7 +1447,8 @@ with sync_playwright() as p:
   <script src="js/calculo/avaliador.js"></script>
   <script src="js/calculo/otimizador.js"></script>
   <script src="js/calculo/classificacao.js"></script>
-  <script src="js/calculo/campo2d.js"></script>
+  <script src="js/calculo/camadas.js"></script>
+  <script src="js/calculo/capacitancia.js"></script>
   <script src="js/calculo/redeTermica.js"></script>
   <script src="js/calculo/modelo2d.js"></script>
   <script src="js/calculo/modelos.js"></script>

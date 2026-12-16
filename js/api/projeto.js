@@ -18,15 +18,13 @@ const FOIL_PADRAO = WIRES.foil.map((r) => r.d * 1e3);
 // auxiliar de alimentação — com uma busca ampla
 const AWG_TAB = WIRES.round.map((r) => r.awg).filter((a) => isFinite(a));
 // modelo da busca (opt.modelo): "1d" = só os modelos 1D; "1d2d" = busca 1D e os opt.n2d melhores
-//  reavaliados com o modelo 2D; "2d" = todos os projetos guardados da busca reavaliados com o 2D.
-//  Arquivos antigos trazem opt.m2d (true/false) no lugar: false vira "1d", salvo modelo explícito "2d"
+//  reavaliados com o modelo 2D; "2d" = a própria busca avalia cada combinação com o modelo 2D.
+//  Valor ausente ou desconhecido: "1d2d"
 function modeloBusca(o) {
-  const m = o.modelo;
-  if ((o.m2d === false || o.m2d === "false") && m !== "2d" && m !== "1d") return "1d";
-  return m === "1d" || m === "2d" ? m : "1d2d";
+  return o.modelo === "1d" || o.modelo === "2d" ? o.modelo : "1d2d";
 }
 const DEF_STATE = {
-  op: { f: 60, L: 400, T: 100, Tcore: 90, Tamb: 25, NH: 15, fluxo: "corrente", V: 400, formaV: "quad2" },
+  op: { f: 60, L: 400, Tamb: 25, NH: 15, fluxo: "corrente", V: 400, formaV: "quad2" },
   wind: [
     { name: "P", N: 40, ipk: 3, irms: 0.75, forma: "serra", allow: { E: 1 }, pIni: "1", pFim: "2" },
     { name: "S", N: 40, ipk: 3, irms: 1.5, forma: "serra", allow: { E: 1 }, pIni: "6", pFim: "5" },
@@ -164,10 +162,6 @@ const Projeto = {
       st[k] = o[k] === undefined ? clone(b) : typeof b === "object" && !Array.isArray(b) && b ? { ...clone(b), ...o[k] } : o[k];
     });
     st.wind = o.wind.map((w) => ({ name: w.name, N: w.N, ipk: w.ipk ?? 0, irms: w.irms ?? 0, forma: formaSalva(w), allow: w.allow || { E: 1 }, pIni: w.pIni || "", pFim: w.pFim || "" }));
-    delete st.op.Ilim; delete st.tgt.Blim;
-    // pesos de 0 a 1 (arquivos antigos iam até 2; só a proporção conta, então divide pelo maior)
-    const wmax = Math.max(0, ...Object.values(st.weights).map(Number).filter(isFinite));
-    if (wmax > 1) Object.keys(st.weights).forEach((k) => (st.weights[k] = +st.weights[k] / wmax));
     st.coreSel = new Set((o.coreSel || [...base.coreSel]).filter((n) => CORES.some((c) => c.n === n)));
     st.matSel = new Set((o.matSel || [...base.matSel]).filter((n) => MATS.some((m) => m.n === n)));
     if (!st.coreSel.size) st.coreSel = new Set(CORES.map((c) => c.n));
@@ -177,7 +171,6 @@ const Projeto = {
     st.opt.awgs = o.opt && o.opt.awgs !== undefined ? listaAWGs(o.opt.awgs) : [];
     if (!Array.isArray(st.opt.litzSel)) st.opt.litzSel = LITZ_PADRAO.slice();
     st.opt.litzSel = st.opt.litzSel.filter((n) => WIRES.litz.some((r) => r.nome === n));
-    if (typeof st.opt.foils === "string") st.opt.foils = st.opt.foils.split(/[,;\s]+/).map((t) => parseFloat(t.replace(",", "."))).filter((v) => v > 0);
     if (!Array.isArray(st.opt.foils)) st.opt.foils = FOIL_PADRAO.slice();
     st.opt.foils = st.opt.foils.map(Number).filter((t) => WIRES.foil.some((r) => Math.abs(r.d * 1e3 - t) < 1e-6));
     return st;
@@ -185,7 +178,11 @@ const Projeto = {
 
   // contexto para o motor (unidades SI, papéis, espectros, arranjos, seleção) a partir do estado
   contexto(S) {
-    const op = { f: S.op.f * 1e3, L: (+S.op.L || 0) * 1e-6, T: +S.op.T, Tcore: +S.op.Tcore, Tamb: isFinite(+S.op.Tamb) && S.op.Tamb !== "" ? +S.op.Tamb : 25, fluxo: S.op.fluxo === "tensao" ? "tensao" : "corrente", V: +S.op.V || 0, formaV: S.op.formaV === "pulso" ? "pulso" : "quad2" };
+    const Tamb = isFinite(+S.op.Tamb) && S.op.Tamb !== "" && S.op.Tamb !== null ? +S.op.Tamb : 25;
+    // temperatura de referência da busca (cobre e núcleo): o ambiente mais a elevação máxima. Cada
+    //  projeto converge depois para a sua (equilíbrio eletrotérmico: termico.js)
+    const Tref = Tamb + (+S.tgt.dT > 0 ? +S.tgt.dT : 50);
+    const op = { f: S.op.f * 1e3, L: (+S.op.L || 0) * 1e-6, T: Tref, Tcore: Tref, Tamb, fluxo: S.op.fluxo === "tensao" ? "tensao" : "corrente", V: +S.op.V || 0, formaV: S.op.formaV === "pulso" ? "pulso" : "quad2" };
     const NH = Math.max(1, Math.min(40, Math.round(S.op.NH || 15)));
     // N informado vale só como relação (aceita frações, ex.: 36 : 10 : 2,5); as espiras do projeto saem inteiras
     const wind = S.wind.map((w) => ({ ...w, N: +w.N > 0 ? +w.N : 1, ipk: +w.ipk || 0, irms: +w.irms || 0 }));
@@ -199,7 +196,7 @@ const Projeto = {
     const ctx = {
       cores: CORES, mats: MATS, wind, op, spec, rho, delta1: MODELOS.cobre.profundidadePelicular(rho, op.f), cons,
       tgt: { ...S.tgt, LlkReq: !!S.tgt.LlkReq },
-      opt: { tolS: +o.tolS, tolA: +o.tolA, awgMin: +o.awgMin, awgMax: +o.awgMax, awgs: (o.awgs || []).map(Number), npMax: Math.max(1, +o.npMax), ligExt: !!o.ligExt, K: Math.max(2, +o.K), modelo: modeloBusca(o), m2d: modeloBusca(o) !== "1d", n2d: modeloBusca(o) === "2d" ? Infinity : Math.max(0, Math.floor(+o.n2d) || 0), litzSel: (o.litzSel || []).slice(), foils },
+      opt: { tolS: +o.tolS, tolA: +o.tolA, awgMin: +o.awgMin, awgMax: +o.awgMax, awgs: (o.awgs || []).map(Number), npMax: Math.max(1, +o.npMax), ligExt: !!o.ligExt, K: Math.max(2, +o.K), modelo: modeloBusca(o), m2d: modeloBusca(o) !== "1d", n2d: modeloBusca(o) === "1d2d" ? Math.max(0, Math.floor(+o.n2d) || 0) : 0, litzSel: (o.litzSel || []).slice(), foils },
       weights: S.weights,
     };
     ctx.mag = MODELOS.formaOnda.referenciaMagnetica(wind, spec, op);

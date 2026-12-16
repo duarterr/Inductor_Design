@@ -13,7 +13,7 @@ const PDF_W = { F1: [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278
 const WINANSI_X = { "€": 128, "‚": 130, "ƒ": 131, "„": 132, "…": 133, "†": 134, "‡": 135, "ˆ": 136, "‰": 137, "Š": 138, "‹": 139, "Œ": 140, "Ž": 142, "‘": 145, "’": 146, "“": 147, "”": 148, "•": 149, "–": 150, "—": 151, "˜": 152, "™": 153, "š": 154, "›": 155, "œ": 156, "ž": 158, "Ÿ": 159 };
 // símbolos sem glifo nas fontes padrão: substituídos por texto equivalente
 const PDF_SUB = { "≈": "~", "≥": ">=", "≤": "<=", "→": "->", "←": "<-", "−": "-", "√": "raiz ", "η": "eta", "μ": "µ", "ρ": "rho", "π": "pi", "✓": "ok", "′": "'", "″": "\"", " ": " ", " ": " ", " ": " ", "₁": "1", "₂": "2" };
-const PDF_GREEK = { "Δ": "Delta ", "δ": "delta ", "Ω": "ohm" };
+const PDF_GREEK = { "Δ": "Delta ", "δ": "delta ", "Ω": "ohm", "Γ": "Gama", "σ": "sigma", "κ": "kappa", "ε": "eps" };
 // texto → bytes WinAnsi (o que não tem glifo vira substituto ou "?")
 function pdfEnc(s) {
   let out = "";
@@ -121,7 +121,14 @@ class PdfDoc {
   wrap(s, width, size = 9, bold = false) {
     const out = [];
     String(s).split("\n").forEach((par) => {
-      const words = par.split(/\s+/).filter((w) => w.length);
+      // palavra mais larga que a linha (número longo, nome de fio): partida em pedaços que cabem
+      const words = [];
+      par.split(/\s+/).filter((w) => w.length).forEach((w) => {
+        if (this.tw(w, size, bold) <= width) { words.push(w); return; }
+        let pd = "";
+        for (const ch of w) { if (pd && this.tw(pd + ch, size, bold) > width) { words.push(pd); pd = ""; } pd += ch; }
+        if (pd) words.push(pd);
+      });
       let line = "";
       words.forEach((w) => {
         const t = line ? line + " " + w : w;

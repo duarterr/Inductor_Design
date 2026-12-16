@@ -10,7 +10,8 @@ class Classificador {
   // avalia cada projeto da lista, descarta os inviáveis (a menos de keepBad) e ordena pela nota
   classificar(list, ctx, keepBad) {
     if (!list.length) return [];
-    const R = list.map((d) => MODELOS.avaliador.avaliar(d, ctx)).filter((r) => r.ok || keepBad);
+    // d.R: já avaliado na busca (modo "2d", com o modelo 2D)
+    const R = list.map((d) => d.R || MODELOS.avaliador.avaliar(d, ctx)).filter((r) => r.ok || keepBad);
     if (!R.length) return [];
     this.pontuar(R, ctx.weights);
     this.ordenar(R);

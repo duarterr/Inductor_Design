@@ -5,33 +5,37 @@
 //  Entradas: o mesmo formato do .json do botão Salvar (op, wind, tgt, cons, opt, weights, arrOff,
 //  customArr, coreSel, matSel e, opcional, extras); o que faltar vem dos valores padrão da página.
 //  opt.awgs: AWGs de esmaltado disponíveis, lista de inteiros (ex.: [22,23,24,25,26,27,28,29,34,37]; também
-//      aceita o texto "22-29, 34, 37"). Vazia ou ausente = toda a faixa opt.awgMin–opt.awgMax, como antes.
+//      aceita o texto "22-29, 34, 37"). Vazia ou ausente = toda a faixa opt.awgMin–opt.awgMax.
 //      Com lista, a busca usa só os AWGs da lista que estão na tabela de fios e dentro de awgMin–awgMax
 //      (interseção); o TIW fica entre os diâmetros do menor e do maior AWG que sobram. Litz e folha não
 //      mudam. Em avaliar/carregar (projeto dado), um esmaltado fora da lista só gera um alerta.
 //      Lista ilegível: erro "opt.awgs inválido".
 //  opt.modelo ("1d" | "1d2d" padrão | "2d") e opt.n2d (padrão 50): em "1d2d", depois da busca 1D os n2d
-//      melhores são reavaliados (em "2d", todos, até os 6000 de maior nota mais os 20 melhores de cada núcleo × material; em "1d", nenhum; opt.m2d false antigo = "1d")
-//      com o modelo de campo 2D (Pcu, dispersão, entreferro, ΔT) e reordenados por ele; os que deixam de
-//      atender os limites saem. Em avaliar/carregar, o projeto dado também sai com os valores 2D.
-//      No resumo: modelo ("2D" ou "1D") e valores_1d (entreferro, Pcu, Ptot, ΔT, Llk do 1D). "1d"
-//      false = só os modelos 1D, como antes.
+//      melhores são reavaliados com o modelo de campo 2D (Pcu, dispersão, entreferro, ΔT) e reordenados
+//      por ele, e o refino segue em lotes de n2d enquanto algum só com o 1D tiver nota maior que o melhor
+//      do 2D; os que deixam de atender os limites saem. Em "2d", a própria busca avalia cada combinação
+//      com o 2D (bem mais lenta). Em "1d", só os modelos 1D. Em avaliar/carregar, fora de "1d", o
+//      projeto dado sai com os valores 2D. No resumo: modelo ("2D" ou "1D") e valores_1d (entreferro,
+//      Pcu, Ptot, ΔT, Llk do 1D).
 //
 //  MagAPI.otimizar(entradas, opcoes) → Promise<{ ok, viaveis, proximos, combinacoes, descartes,
 //      modelo2d: { reavaliados, sairam } | null, tempo_s, projetos: [resumo…] }>   varredura completa,
 //      como o botão Calcular
 //      opcoes.max: quantos projetos devolver, do melhor para o pior (padrão 20; 0 = todos)
 //  MagAPI.avaliar(entradas, magnetico, opcoes?) → { ok, projeto: resumo }   um projeto dado, sem busca
-//      opcoes.modelo2d: true acrescenta projeto.modelo2d (modelo de campo 2D, dezenas a centenas de ms):
+//      opcoes.modelo2d: true acrescenta projeto.modelo2d (detalhes do modelo de campo 2D, ~1 ms):
 //      { geometria_estimada, entreferro_mm, entreferro_1d_mm, L_com_entreferro_1d_uH, L_uH (matriz),
-//        Llk_uH (secundários em curto), circuitos_T: [{ enrolamento, Lm_uH, Lsigma1_uH, Lsigma2_ref_uH }],
-//        Pcu_W, Pcu_enrolamentos_W }
+//        Llk_uH (secundários em curto), circuitos_gama: [{ enrolamento, Lsigma_uH, Lm_uH, a, n_espiras }],
+//        Pcu_W, Pcu_enrolamentos_W, capacitancia: { C_propria_pF: [por enrolamento], C_entre_pF (matriz,
+//        diagonal null), C_equivalente_pF (vista do 1º em operação) } }
 //      magnetico = { nucleo, material, N: [N1, N2…] (ou N1), arranjo: "P/2 S P/2", fios: [fio…] }
 //      fio = { tipo: "round", awg, npar } | { tipo: "tiw" | "litz", nome, npar } | { tipo: "foil", t_mm }
 //      O resumo de cada projeto traz o próprio "magnetico", que pode voltar em avaliar.
 //  MagAPI.catalogo(entradas?) → { ok, nucleos, materiais, fios, formas_corrente, formas_tensao, padrao }
 //      o que pode ser escolhido nas entradas (coreSel, matSel, opt.litzSel, opt.foils, forma…), com os
 //      dados de cada item; com entradas.extras, inclui os núcleos, materiais e fios acrescentados
+//      (cada núcleo traz tubo_mm e geometria: { familia, informada, C, D, E, F, F2, G, A, B, Sv, St, cov } ou null;
+//      um núcleo de extras pode trazer geo: { fam: "E"|"EFD"|"ETD"|"PQ"|"RM"|"ATQ", C, D, … } em mm)
 //
 //  Onde roda: na página publicada (https://duarterr.github.io/Inductor_Design/), no navegador de
 //  quem chama: window.MagAPI (console, Playwright) ou mensagens de outra janela/iframe:
@@ -68,6 +72,8 @@ const MagAPI = {
   catalogo(entradas) {
     if (entradas && entradas.extras) Projeto.incorporaExtras(semDoc(entradas.extras));
     const num = (v, k = 5) => (isFinite(v) ? +(+v).toPrecision(k) : null);
+    // geometria do núcleo (colunas de nucleos.js ou geo de um núcleo acrescentado): medidas em mm, Sv e St em mm²
+    const geoApi = (g) => (g ? { familia: g.fam, informada: !!g.informada, ...Object.fromEntries(["C", "D", "E", "F", "F2", "G", "A", "B", "Sv", "St", "cov"].map((k) => [k, g[k] ? num(g[k]) : null])) } : null);
     const mm = (v) => (isFinite(v) ? +(v * 1e3).toPrecision(4) : null);
     return {
       ok: true,
@@ -75,6 +81,8 @@ const MagAPI = {
         nome: c.n, familia: c.fam, Ae_mm2: num(c.Ae), le_mm: num(c.le), Ve_mm3: num(c.Ve), lN_mm: num(c.MLT),
         b_mm: num(c.b), h_mm: num(c.h), perna: c.shape,
         placa_mm: isFinite(c.Lx) && isFinite(c.Ly) ? { x: num(c.Lx), y: num(c.Ly), z: num(c.Lz) } : null,
+        tubo_mm: isFinite(c.tA) ? { a: num(c.tA), b: isFinite(c.tB) ? num(c.tB) : null } : null,
+        geometria: geoApi(geometriaNucleo(c)),
         fonte: c.src || "", acrescentado: !!c.user,
       })),
       materiais: MATS.map((m) => ({
@@ -105,15 +113,10 @@ const MagAPI = {
     const C = MODELOS.classificador;
     let lista = C.classificar(r.list, ctx), proximos = false;
     if (!lista.length && r.near && r.near.length) { lista = C.classificar(r.near, ctx, true).sort((a, b) => a.dT - b.dT); proximos = true; }
-    // opt.m2d: os opt.n2d melhores reavaliados com o modelo de campo 2D e reordenados por ele
+    // "1d2d": os opt.n2d melhores reavaliados com o modelo de campo 2D e reordenados por ele
+    //  (em "2d" a busca já é 2D e n2d = 0: nada a refinar)
     let ref = null;
-    //  ("2d": os 6000 de maior nota e os 20 melhores de cada núcleo × material, como a tela guarda)
-    let K2 = ctx.opt.n2d;
-    if (ctx.opt.modelo === "2d") {
-      const g = C.guardados(lista, 6000);
-      lista = [...lista.filter((r, i) => g[i]), ...lista.filter((r, i) => !g[i])];
-      K2 = g.reduce((s, v) => s + v, 0);
-    }
+    const K2 = ctx.opt.n2d;
     if (!proximos && ctx.opt.m2d && K2 > 0) ref = await MODELOS.modelo2d.refinar(lista, ctx, K2);
     const max = opcoes.max === undefined ? 20 : +opcoes.max;
     return {
@@ -145,8 +148,10 @@ const MagAPI = {
       L_com_entreferro_1d_uH: m.L11emp ? uH(m.L11emp) : null,
       L_uH: m.L.map((r) => r.map(uH)),
       Llk_uH: isFinite(m.Llk) ? uH(m.Llk) : null,
-      circuitos_T: (m.T || []).map((t) => ({ enrolamento: ctx.wind[t.j].name, Lm_uH: uH(t.Lm), Lsigma1_uH: uH(t.Lk1), Lsigma2_ref_uH: uH(t.Lk2) })),
+      circuitos_gama: (m.G || []).map((t) => ({ enrolamento: ctx.wind[t.j].name, Lsigma_uH: uH(t.Ls), Lm_uH: uH(t.Lm), a: +t.a.toFixed(5), n_espiras: +t.n.toFixed(5) })),
       Pcu_W: num(m.Pcu), Pcu_enrolamentos_W: m.Pw.map((v) => num(v)),
+      capacitancia: m.cap ? { C_propria_pF: m.cap.C.map((c) => num(c * 1e12, 4)), C_entre_pF: m.cap.Cij.map((r) => r.map((c) => (isFinite(c) ? num(c * 1e12, 4) : null))),
+        C_equivalente_pF: num(m.cap.Ceq * 1e12, 4) } : null,
     };
   },
 
@@ -205,7 +210,7 @@ const MagAPI = {
       Bpk_T: num(ce.Bpk, 4), dB_T: num(ce.dB, 4), entreferro_mm: ce.gap.ok ? num(MODELOS.avaliador.entreferro(R) * 1e3, 4) : null, AL_nH: num(ce.gap.AL, 4),
       modelo: R.v1d ? "2D" : "1D",
       valores_1d: R.v1d ? { entreferro_mm: ce.gap.ok ? num(R.v1d.lg * 1e3, 4) : null, Pcu_W: num(R.v1d.Pcu), Ptot_W: num(R.v1d.Ptot), dT_C: num(R.v1d.dT, 4), Llk_uH: isFinite(R.v1d.Llk) ? num(R.v1d.Llk * 1e6) : null } : null,
-      Pcu_W: num(R.Pcu), Pnucleo_W: num(R.Pcore), Ptot_W: num(R.Ptot), dT_C: num(R.dT, 4),
+      Pcu_W: num(R.Pcu), Pnucleo_W: num(R.Pcore), Ptot_W: num(R.Ptot), dT_C: num(R.dT, 4), T_operacao_C: num(ctx.op.Tamb + R.dT, 4),
       Llk_uH: R.st && isFinite(R.Llk) ? num(R.Llk * 1e6) : null, Llk_pct: isFinite(R.LlkPct) ? num(R.LlkPct, 4) : null,
       ocupacao: R.st ? num(R.fill, 4) : null, volume_cm3: num(R.Vol / 1000, 4), area_placa_cm2: num(R.Afp / 100, 4),
       placa_mm: R.fp ? { x: R.fp.x, y: R.fp.y, z: num(R.fp.z, 4), estimado: !!(R.fp.estimado || R.fp.zEstimado) } : null,

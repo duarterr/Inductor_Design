@@ -1,6 +1,3 @@
-Para o modelo termico novo: O que mudou? Algo a mais no database de cores precisa ser incluido? Tem figura para mostrar o que é?
-
-
 ====================================================================
 NÚCLEOS E GEOMETRIAS — PENDÊNCIAS
 ====================================================================
@@ -20,21 +17,21 @@ EDR (Ouge) — NÃO ADICIONADO:
 MODELO 2D E REDE TÉRMICA — LIMITAÇÕES A INVESTIGAR
 ====================================================================
 
-- Fio maciço (esmaltado) e TIW: o framework de J. R. Neusser só aceita litz,
-  sem caso de validação. Perdas 2D: desconto do campo próprio do condutor é
-  extensão nossa. Térmico: κ da camada pela fração de cobre da célula
-  quadrada; a tese de Ewald (seç. 7.4.2) usa resistências entre camadas pela
-  analogia com a capacitância — implementar e comparar com FEM ou medição.
+- Térmico: κ da camada pela fração de cobre da célula quadrada; a tese de
+  Ewald (seç. 7.4.2) usa resistências entre camadas pela analogia com a
+  capacitância — implementar e comparar com FEM ou medição.
 - Folha: perdas ficam no Dowell 1D; κ série/paralelo sem validação.
-- Núcleos sem medidas IEC (RM, ATQ, E30, E36, E42, E55/28/25, E70): janela
-  pelo carretel, superfícies (Sv, St, A, B, cov) pelo Ve. Para cada núcleo
-  novo na tabela de geometria: C, D, E, F, F2, G, A, B, Sv, St, cov.
-  O framework não tem RM: definir forma e cov.
-- Acoplamento eletrotérmico: perdas usam T cobre / T núcleo das entradas;
-  o framework itera (E20: 0,199→0,191 W cobre, 0,651→0,683 W núcleo).
+- Geometria de RM (C, St e perímetro medidos no desenho vetorial) e ATQ
+  (contorno retangular A × C, desenho sem escala): conferir com FEM ou com
+  o modelo 3D do fabricante. Núcleo novo em nucleos.js precisa das colunas de geometria (C, D, E, F, F2, G, A, B, Sv, St, cov).
+- Camadas de folha (FC) do modelo em camadas (Ewald eq. 3.54–3.58): folha
+  ainda no Dowell 1D.
+- Modelo em camadas espalha a corrente na camada: perdas perto do entreferro
+  saem baixas (E20 −11% contra uma solução que resolve cada espira). Comparar com medição/FEM.
+- 1D: cobre e núcleo na mesma temperatura (Rth pelo Ve); só o 2D separa.
 - Ponto quente dentro da camada (Ewald seç. 7.6) não calculado.
 - Montagem: núcleo isolado no ar parado; sem placa, gabinete, ventilação
   forçada ou orientação. Fitas e margem como carretel (0,2 W/m·K).
-- Polarização CC nas perdas do núcleo: MagNet com Hdc só a fluxo baixo.
+- Polarização CC nas perdas do núcleo: as curvas de datasheet são sem CC; sem modelo.
 - Entreferro único no centro da perna central.
-- Só os opt.n2d primeiros da busca 1D são reavaliados.
+- Refino 2D em lotes até nenhum projeto só com o 1D ter nota maior que o melhor do 2D (teto 200·n2d).

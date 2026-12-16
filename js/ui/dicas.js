@@ -34,8 +34,6 @@ const DICAS = {
 
   // operação
   "fs": _t("Frequência de comutação. Define as harmônicas de corrente e a perda no núcleo."),
-  "T cobre": _t("Temperatura do cobre para a resistividade e a profundidade pelicular."),
-  "T núcleo": _t("Temperatura do núcleo usada nas perdas (separada da do cobre). Só corrige as perdas nos materiais que têm curva Pv×T de datasheet; nos demais, não há correção de temperatura."),
   "Harmônicos": _t("Nº de harmônicas da corrente usadas no cálculo de Dowell (mais = mais preciso e mais lento)."),
 
   // enrolamentos

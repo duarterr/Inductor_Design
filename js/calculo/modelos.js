@@ -24,7 +24,8 @@ const MODELOS = {
   avaliador: new AvaliadorProjeto(),          // avaliador.js     projeto completo + restrições
   otimizador: new Otimizador(),               // otimizador.js    varredura e poda
   classificador: new Classificador(),         // classificacao.js nota ponderada
-  campo2d: new Campo2D(),                     // campo2d.js       campo 2D de Roth, matriz L, perdas 2D
+  camadas: new ModeloCamadas(),              // camadas.js       modelo em camadas de Ewald: campo, L, perdas 2D
+  capacitancia: new ModeloCapacitancia(),    // capacitancia.js  energia elétrica entre camadas (Ewald, cap. 5): C própria e entre enrolamentos
   modelo2d: new Modelo2D(),                   // modelo2d.js      modelo 2D aplicado aos melhores e ao selecionado
   redeTermica: new RedeTermica(),             // redeTermica.js   rede térmica (convecção, radiação, condução)
 };
